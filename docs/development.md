@@ -128,7 +128,14 @@ static server, as above. Changes to a project's facts go in
 others), with the source cited (that repository's AGENTS.md or roadmap);
 never a benchmark number typed by hand. `/llms.txt` and `/llms-full.txt`
 (https://llmstxt.org) are written from the same data by `tools/llms_txt.py`
-at build time, never by hand; `check_hub.py` checks their links to the site. A change to the game is a change
+at build time, never by hand; `check_hub.py` checks their links to the site.
+Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
+`theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are
+written by `render_hub.py` too, and `check_hub.py` fails a page without them
+or a sitemap that omits a page (#29). The link-preview image and the 32 px
+icon are the only committed drawings (`site/hub/og.png`, `icon-32.png`):
+`test/og-image.mjs` draws both from a built hub, so redraw them with it when
+the map, the logo or the tokens change. A change to the game is a change
 under `site/anthocnet/`; the `learn-site` skill in `.claude/skills/` has the
 full procedure (parity, smokes, README figures).
 

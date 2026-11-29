@@ -28,6 +28,11 @@ writes:
   <out>/404.html                   the one page Pages serves for a missing
                                    address (#32): root-absolute links, and a
                                    "did you mean" for a project's name
+  <out>/robots.txt, /sitemap.xml, /sitemap-hub.xml, /favicon.ico,
+  <out>/arena/{icon.svg,icon-32.png,og.png}
+                                   for search engines and link previews (#29):
+                                   the sitemap index names this build's pages
+                                   and mkdocs' sitemap of AntHocNet's docs
   <out>/arena/arena.{css,js}       the hub's assets (copied from site/hub/)
   <out>/arena/{tokens.css,shell.css,theme.js,shell.js}
                                    the site shell, copied from
@@ -56,6 +61,7 @@ import re
 import shutil
 import subprocess
 import sys
+import struct
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -79,6 +85,9 @@ PROJECTS = "projects"  # where a project page lives: /projects/<id>/ (was /arena
 STATUS = {"live": ("Unlocked", "st-live"), "building": ("Under construction", "st-build"),
           "planned": ("Locked", "st-lock"), "unknown": ("Status not available", "st-none")}
 SITE_REPO = "swarm-routing.github.io"
+SITE = "https://swarm-routing.github.io"  # the site's address: canonical links, Open Graph, the sitemap (#29)
+OG_IMAGE = ("og.png", 1200, 630, "The Colony Arena map: every swarm-routing project as a place in the colony.")
+ICON_PNG = "icon-32.png"  # site/hub/: both PNGs are drawn from the built hub by test/og-image.mjs
 KIND = {"protocol": "Protocol", "foundation": "Shared module", "tooling": "Tooling",
         "infrastructure": "Infrastructure", "data": "Data", "commons": "Org commons",
         "library": "Library", "adapter": "Simulator adapter", "runtime": "Runtime"}
@@ -1134,8 +1143,94 @@ def crumb(root: str, trail, pair: str = "") -> str:
             f'{pair}</div>')
 
 
-def page(title: str, desc: str, root: str, body: str, active: str = "") -> str:
-    head = "".join(f'<link rel="stylesheet" href="{root}arena/{c}">\n' for c in ("tokens.css", "shell.css", "arena.css"))
+def token(name: str, night: bool = False) -> str:
+    """A colour of shell/tokens.css (#97), for the few places CSS cannot reach: the browser's theme-color and
+    the favicon. Day is the first definition, night the last (check_tokens.py keeps the night blocks equal)."""
+    with open(os.path.join(SHELL, "tokens.css"), encoding="utf-8") as f:
+        found = re.findall(rf"(?<![\w-])--{re.escape(name)}:\s*(#[0-9a-fA-F]{{3,8}})\s*;", f.read())
+    if len(found) < 2:
+        raise SystemExit(f"render_hub.py: tokens.css defines --{name} {len(found)} time(s), expected day and night")
+    return found[-1] if night else found[0]
+
+
+def icon_svg() -> str:
+    """The favicon: the top bar's logo (.ahn-logo in shell.css: two dots on a disc), in the day tokens."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="{token("accent-soft")}"/>'
+            f'<circle cx="23" cy="26" r="11" fill="{token("accent")}"/><circle cx="40" cy="38" r="9" fill="{token("accent")}"/></svg>\n')
+
+
+def ico(png: bytes) -> bytes:
+    """/favicon.ico from the 32 px PNG: an ICO file may carry its one image as PNG data."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        raise SystemExit("render_hub.py: the icon is not a PNG file")
+    w, h = struct.unpack(">II", png[16:24])
+    if not (0 < w <= 256 and 0 < h <= 256):
+        raise SystemExit(f"render_hub.py: the icon is {w}x{h}, an ICO image is at most 256x256")
+    return struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, len(png), 22) + png
+
+
+def seo(title: str, desc: str, root: str, path: str | None, ld: dict | None) -> str:
+    """What a page's <head> says to a browser, a search engine and a link preview (#29): the favicon and
+    theme-color on every page; on a page with an address of its own (`path`, under the site root) its
+    canonical link, Open Graph and Twitter tags and its JSON-LD; on any other (the 404 page), noindex."""
+    out = [f'<link rel="icon" href="{root}arena/icon.svg" type="image/svg+xml">',
+           f'<link rel="icon" href="{root}arena/{ICON_PNG}" sizes="32x32" type="image/png">',
+           f'<meta name="theme-color" media="(prefers-color-scheme: light)" content="{token("bg")}">',
+           f'<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{token("bg", night=True)}">']
+    if path is None:
+        return "\n".join(out + ['<meta name="robots" content="noindex">']) + "\n"
+    url = f"{SITE}/{path}"
+    name, w, h, alt = OG_IMAGE
+    out += [f'<link rel="canonical" href="{E(url)}">',
+            '<meta property="og:type" content="website">',
+            '<meta property="og:site_name" content="Colony Arena">',
+            f'<meta property="og:title" content="{E(title)}">',
+            f'<meta property="og:description" content="{E(desc)}">',
+            f'<meta property="og:url" content="{E(url)}">',
+            f'<meta property="og:image" content="{SITE}/arena/{name}">',
+            f'<meta property="og:image:width" content="{w}">', f'<meta property="og:image:height" content="{h}">',
+            f'<meta property="og:image:alt" content="{E(alt)}">',
+            '<meta name="twitter:card" content="summary_large_image">']
+    if ld:
+        doc = json.dumps({"@context": "https://schema.org", **ld, "url": url}, ensure_ascii=False, separators=(",", ":"))
+        out.append('<script type="application/ld+json">' + doc.replace("<", "\\u003c") + "</script>")
+    return "\n".join(out) + "\n"
+
+
+def build_date() -> str | None:
+    """The day of the commit this site is built from (SITE_DATE overrides it; a build outside git has none):
+    the sitemap's lastmod. Never today's date: the same commit gives the same sitemap."""
+    day = os.environ.get("SITE_DATE")
+    if day is None:
+        try:
+            day = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%cs"], capture_output=True, text=True,
+                                 check=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d", day):
+        raise SystemExit(f"render_hub.py: the build date {day!r} is not YYYY-MM-DD")
+    return day
+
+
+def sitemaps(paths, others, day) -> dict:
+    """robots.txt, sitemap.xml (an index) and sitemap-hub.xml, as {file name: text}. `paths` are the pages
+    this build lists itself (addresses under the site root), `others` the sitemaps other generators wrote
+    (mkdocs, for AntHocNet's docs), `day` the lastmod of the listed pages (None: none is given)."""
+    ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    mod = f"<lastmod>{day}</lastmod>" if day else ""
+    urls = "".join(f"<url><loc>{E(SITE)}/{E(p)}</loc>{mod}</url>\n" for p in paths)
+    maps = "".join(f"<sitemap><loc>{E(SITE)}/{E(p)}</loc></sitemap>\n" for p in ["sitemap-hub.xml", *others])
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    return {"sitemap-hub.xml": f"{head}<urlset {ns}>\n{urls}</urlset>\n",
+            "sitemap.xml": f"{head}<sitemapindex {ns}>\n{maps}</sitemapindex>\n",
+            "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n"}
+
+
+def page(title: str, desc: str, root: str, body: str, active: str = "", path: str | None = None, ld: dict | None = None) -> str:
+    """A page of the hub. `path` is its address under the site root ("" the hub, "pipeline/"): None is a
+    page with no address of its own. `ld` is its JSON-LD (schema.org), without @context and url."""
+    head = seo(title, desc, root, path, ld)
+    head += "".join(f'<link rel="stylesheet" href="{root}arena/{c}">\n' for c in ("tokens.css", "shell.css", "arena.css"))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1259,7 +1354,8 @@ immutable tag.</p></article></div>
 """
     return page("Colony Arena — swarm-routing",
                 "The swarm-routing organisation: ant, bee and termite routing protocols, the shared ns-3 module, "
-                "the test bench, the simulator images and the data, as one explorable colony.", "", body)
+                "the test bench, the simulator images and the data, as one explorable colony.", "", body, path="",
+                ld={"@type": "Organization", "name": "swarm-routing", "sameAs": [GH]})
 
 
 CORE_SOURCES = ["pheromone_table.cpp", "pheromone_engine.cpp", "ant_history.cpp",
@@ -1357,7 +1453,9 @@ gates and ships it (<code>.github/workflows/pages.yml</code>). A newer core reac
 """
     return page("Pipeline — Colony Arena",
                 "The site's simulations run the protocol's own C++ core compiled to WebAssembly: how it is compiled, "
-                "proven byte-identical to the native build, packaged and deployed.", root, body, "run")
+                "proven byte-identical to the native build, packaged and deployed.", root, body, "run", path="pipeline/",
+                ld={"@type": "TechArticle", "headline": "How the site runs a protocol's C++ core in the browser",
+                    "publisher": {"@type": "Organization", "name": "swarm-routing", "url": GH}})
 
 
 def project_page(p, pins, data, sink=None) -> str:
@@ -1446,7 +1544,9 @@ def project_page(p, pins, data, sink=None) -> str:
 facts on this page are kept by hand from its <code>AGENTS.md</code> (as of {E(data['asOf'])}).</p></section>
 <nav class="others" aria-label="Other places">{nxt}</nav>
 """
-    return page(f"{p['name']} — Colony Arena", p["tagline"], root, body, "projects")
+    return page(f"{p['name']} — Colony Arena", p["tagline"], root, body, "projects", path=f"{PROJECTS}/{pid}/",
+                ld={"@type": "SoftwareSourceCode", "name": p["name"], "description": p["tagline"],
+                    "codeRepository": f"https://github.com/{p['repo']}"})
 
 
 def group_cards(ps, root, h: str = "h2") -> str:
@@ -1472,7 +1572,7 @@ its quests, how to cite it, and the works it rests on. <a href="{root}references
 {group_cards(data['projects'], root)}
 """
     return page("Projects — Colony Arena", "Every swarm-routing project: what it does, how to cite it and its references.",
-                root, body, "projects")
+                root, body, "projects", path=f"{PROJECTS}/")
 
 
 def not_found_names(data) -> dict:
@@ -1554,8 +1654,7 @@ def not_found(data) -> str:
 <a href="{root}images/">Images</a> have their own.</p></div></section>
 <script>{script}</script>
 """
-    html = page("Page not found — Colony Arena", "This address is not a page of the swarm-routing site.", root, body)
-    return html.replace('<meta name="color-scheme"', '<meta name="robots" content="noindex">\n<meta name="color-scheme"', 1)
+    return page("Page not found — Colony Arena", "This address is not a page of the swarm-routing site.", root, body)
 
 
 def references_page(sink) -> str:
@@ -1573,7 +1672,7 @@ def references_page(sink) -> str:
 Each is read from a repository's <code>docs/references.bib</code> when this site is built, and links its DOI.</p></div></section>
 <section class="reflist" aria-label="All references">{f'<ul class="sources refs">{items}</ul>' if works else '<p class="intro">No project lists a reference yet.</p>'}</section>
 """
-    return page("References — Colony Arena", "Every work the swarm-routing projects cite, with its DOI link.", root, body, "refs")
+    return page("References — Colony Arena", "Every work the swarm-routing projects cite, with its DOI link.", root, body, "refs", path="references/")
 
 
 # -- /images/: the org's container images, from data/images.json (tools/images_data.py) --
@@ -1635,7 +1734,7 @@ def images_page(img, data) -> str:
 (<code>tools/images_data.py</code> writes it from the registry). The packages are listed on
 <a href="https://github.com/orgs/swarm-routing/packages">GitHub</a>.</p></div></section>
 """
-        return page("Images — Colony Arena", "The swarm-routing container images and their tags.", root, body, "images")
+        return page("Images — Colony Arena", "The swarm-routing container images and their tags.", root, body, "images", path="images/")
     pkgs = img["packages"]
     tag_of = {r["digest"]: (p["name"], (r["tags"] or r["rolling"] or [""])[0]) for p in pkgs for r in p["images"]}
     n = sum(len(p["images"]) for p in pkgs)
@@ -1721,7 +1820,7 @@ published number pins the immutable <code>-&lt;sha7&gt;</code> tag or the digest
 frozen predecessors that stay pullable for old pins.</p><ul class="sources">{skipped}</ul></section>
 """
     return page("Images — Colony Arena", "The swarm-routing container images, their tags, digests and sizes.",
-                root, body, "images")
+                root, body, "images", path="images/")
 
 
 def self_test() -> None:
@@ -1897,12 +1996,42 @@ references:
     names = not_found_names(nf)
     assert names["projects"] == {".github": "org-commons", "ara": "ARA", "ns3-tools": "sim-tools",
                                  "org-commons": "org-commons", "sim-tools": "sim-tools"}, names
-    html = not_found(nf)
+    lost = not_found(nf)
     for want in ('<meta name="robots" content="noindex">', 'id="nf-hint" hidden', '"ara":"ARA"', 'href="/projects/"',
-                 'href="/arena/tokens.css"', 'class="ahn-brand" href="/"', 'data-top="play" href="/AntHocNet/"'):
-        assert want in html, want
-    relative = re.findall(r'(?:href|src)="(?!/|https://|#)[^"]*"', html)
+                 'href="/arena/tokens.css"', 'class="ahn-brand" href="/"', 'data-top="play" href="/AntHocNet/"',
+                 'href="/arena/icon.svg"'):
+        assert want in lost, want
+    assert 'rel="canonical"' not in lost and "og:" not in lost, lost  # no address of its own
+    relative = re.findall(r'(?:href|src)="(?!/|https://|#)[^"]*"', lost)
     assert not relative, relative
+    # The head of a page with an address (#29): canonical, Open Graph, Twitter, the icons, theme-color, JSON-LD.
+    head = seo("T & co", 'a "d"', "../", "pipeline/", {"@type": "TechArticle", "headline": "</script><b>"})
+    for want in ('<link rel="canonical" href="https://swarm-routing.github.io/pipeline/">', 'property="og:title" content="T &amp; co"',
+                 'property="og:description" content="a &quot;d&quot;"', 'property="og:url" content="https://swarm-routing.github.io/pipeline/"',
+                 'property="og:image" content="https://swarm-routing.github.io/arena/og.png"', 'name="twitter:card" content="summary_large_image"',
+                 'href="../arena/icon.svg"', 'href="../arena/icon-32.png"', f'content="{token("bg")}"', f'content="{token("bg", night=True)}"'):
+        assert want in head, (want, head)
+    assert token("bg") != token("bg", night=True) and "noindex" not in head
+    ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', head).group(1)
+    assert "<" not in ld and json.loads(ld) == {"@context": "https://schema.org", "@type": "TechArticle", "headline": "</script><b>",
+                                                "url": "https://swarm-routing.github.io/pipeline/"}, ld
+    assert icon_svg().count(token("accent")) == 2 and token("accent-soft") in icon_svg()
+    png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 32, 32) + b"rest"
+    file = ico(png)
+    assert file[:6] == b"\x00\x00\x01\x00\x01\x00" and file[6:8] == b"\x20\x20" and file[22:] == png, file[:22]
+    assert struct.unpack("<II", file[14:22]) == (len(png), 22)
+    for bad in (b"GIF89a" + png, png[:16] + struct.pack(">II", 512, 512)):
+        try:
+            ico(bad)
+        except SystemExit:
+            continue
+        raise AssertionError("ico() took a file that is not a PNG of at most 256 px")
+    maps = sitemaps(["", "projects/A&B/"], ["AntHocNet/docs/sitemap.xml"], "2026-11-29")
+    assert "<loc>https://swarm-routing.github.io/</loc><lastmod>2026-11-29</lastmod>" in maps["sitemap-hub.xml"], maps
+    assert "<loc>https://swarm-routing.github.io/projects/A&amp;B/</loc>" in maps["sitemap-hub.xml"]
+    assert maps["sitemap.xml"].count("<sitemap>") == 2 and "/AntHocNet/docs/sitemap.xml</loc>" in maps["sitemap.xml"]
+    assert maps["robots.txt"].endswith("Sitemap: https://swarm-routing.github.io/sitemap.xml\n")
+    assert "lastmod" not in sitemaps([""], [], None)["sitemap-hub.xml"] and sitemaps([""], [], None)["sitemap.xml"].count("<sitemap>") == 1
     self_test_status()
     self_test_images()
     print("render_hub.py self-test: ok")
@@ -2187,6 +2316,22 @@ def main(argv) -> int:
     write("images", images_page(load_images(), data))
     with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
         f.write(not_found(data))
+    # The favicon, the link-preview image, robots.txt and the sitemaps (#29).
+    with open(os.path.join(out, "arena", "icon.svg"), "w", encoding="utf-8") as f:
+        f.write(icon_svg())
+    for name in (OG_IMAGE[0], ICON_PNG):
+        shutil.copyfile(os.path.join(HUB, name), os.path.join(out, "arena", name))
+    with open(os.path.join(HUB, ICON_PNG), "rb") as f:
+        favicon = ico(f.read())
+    with open(os.path.join(out, "favicon.ico"), "wb") as f:
+        f.write(favicon)
+    paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/"]
+    # AntHocNet's half, when this build has it: the game and the API reference here, its docs in mkdocs' own sitemap.
+    paths += [rel for rel in ("AntHocNet/", "AntHocNet/api/") if os.path.isfile(os.path.join(out, rel, "index.html"))]
+    docs = "AntHocNet/docs/sitemap.xml"
+    for name, text in sitemaps(paths, [docs] if os.path.isfile(os.path.join(out, docs)) else [], build_date()).items():
+        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+            f.write(text)
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "
           f"({len(sink)} works), the images page and {len(old)} redirects from old addresses in {out}")
     return 0

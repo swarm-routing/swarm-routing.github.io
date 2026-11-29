@@ -30,6 +30,8 @@ Usage:  python3 tools/check_hub.py <site-dir>
 """
 from __future__ import annotations
 
+import html
+import json
 import os
 import posixpath
 import re
@@ -51,6 +53,10 @@ class Page(HTMLParser):
         self.own_links: list[str] = []  # the links inside that paragraph
         self.in_own = False
         self.asof: list[str] = []
+        self.meta: dict[str, str] = {}   # <meta name|property> -> content
+        self.rel: dict[str, str] = {}    # <link rel> -> its first href
+        self.ld: list[str] = []          # every JSON-LD block's text
+        self.in_ld = False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -70,6 +76,13 @@ class Page(HTMLParser):
         if tag == "meta" and (a.get("http-equiv") or "").lower() == "refresh":
             m = re.match(r"\s*\d+\s*;\s*url=(.+)$", a.get("content") or "", re.IGNORECASE)
             self.links.append(m.group(1).strip() if m else "#no-refresh-url")  # an old address: its target must exist
+        if tag == "meta" and (a.get("name") or a.get("property")):
+            self.meta.setdefault(a.get("name") or a.get("property"), a.get("content") or "")
+        if tag == "link" and a.get("rel") and a.get("href"):
+            self.rel.setdefault(a["rel"], a["href"])
+        if tag == "script" and a.get("type") == "application/ld+json":
+            self.ld.append("")
+            self.in_ld = True
         if "data-asof" in a:
             self.asof.append(a.get("datetime") or "")
         for k in ("href", "src"):
@@ -81,6 +94,12 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "p":
             self.in_own = False
+        if tag == "script":
+            self.in_ld = False
+
+    def handle_data(self, data):
+        if self.in_ld:
+            self.ld[-1] += data
 
 
 def parse(path: str) -> Page:
@@ -136,6 +155,7 @@ def check(site: str) -> list[str]:
     errs: list[str] = []
     cache: dict[str, Page] = {}
     pages = []
+    listed: list[str] = []  # the address of every page a sitemap must name
     for d, dirs, files in os.walk(site):
         if os.path.abspath(d).startswith(skip):
             dirs[:] = []
@@ -153,6 +173,10 @@ def check(site: str) -> list[str]:
                 errs.append(f"{rel}: duplicate id {i!r}")
             seen.add(i)
         errs += [f"{rel}: {e}" for e in generated(p)]
+        if "http-equiv=\"refresh\"" not in open(page, encoding="utf-8").read():  # an old address has no head of its own
+            errs += [f"{rel}: {e}" for e in head(p, site, rel)]
+            if p.meta.get("robots") != "noindex":
+                listed.append(address(rel))
         for link in p.links:
             f, frag = target(site, page, link)
             if f is None:
@@ -172,6 +196,7 @@ def check(site: str) -> list[str]:
     if not pages:
         errs.append("no pages found")
     errs += check_llms(site, skip)
+    errs += check_sitemap(site, skip, listed)
     # One top bar (#97): every page's, and AntHocNet's when that half is built.
     home = os.path.join(site, "index.html")
     want = bar_of(site, home) if os.path.isfile(home) else None
@@ -216,6 +241,79 @@ def check_llms(site: str, skip: str) -> list[str]:
     return errs
 
 
+def address(rel: str) -> str:
+    """The address of the page at `rel` (a path under the site, to its index.html)."""
+    here = posixpath.dirname(rel.replace(os.sep, "/"))
+    return SITE + "/" + (here + "/" if here else "")
+
+
+def head(p: Page, site: str, rel: str) -> list[str]:
+    """What is wrong with a hub page's <head> for a browser, a search engine and a link preview (#29; none: []).
+    Every page: a description, an icon, theme-color. A page a search engine may index: a canonical link to its
+    own address, Open Graph and Twitter tags, an og:image that is a file of this site, and JSON-LD that parses."""
+    errs = [f"no {what}" for what, ok in (("meta description", p.meta.get("description")), ("icon", p.rel.get("icon")),
+                                           ("theme-color", p.meta.get("theme-color"))) if not ok]
+    if p.meta.get("robots") == "noindex":
+        return errs + (["noindex, yet a canonical link"] if p.rel.get("canonical") else [])
+    url = address(rel)
+    if p.rel.get("canonical") != url:
+        errs.append(f"canonical is {p.rel.get('canonical')!r}, expected {url}")
+    errs += [f"no {k}" for k in ("og:title", "og:description", "og:type", "og:image", "twitter:card") if not p.meta.get(k)]
+    if p.meta.get("og:url") != url:
+        errs.append(f"og:url is {p.meta.get('og:url')!r}, expected {url}")
+    image = p.meta.get("og:image") or ""
+    if image and not (image.startswith(SITE + "/") and os.path.isfile(os.path.join(site, image[len(SITE) + 1:]))):
+        errs.append(f"og:image {image} is not a file of this site")
+    for text in p.ld:
+        try:
+            doc = json.loads(text)
+        except ValueError as e:
+            errs.append(f"JSON-LD does not parse: {e}")
+            continue
+        if not isinstance(doc, dict) or doc.get("@context") != "https://schema.org" or not doc.get("@type"):
+            errs.append("JSON-LD without @context https://schema.org or without @type")
+        elif doc.get("url") != url:
+            errs.append(f"JSON-LD url is {doc.get('url')!r}, expected {url}")
+    return errs
+
+
+LOC = re.compile(r"<loc>([^<]*)</loc>")
+
+
+def check_sitemap(site: str, skip: str, listed: list[str]) -> list[str]:
+    """What is wrong with robots.txt and the sitemaps (#29; none: []): robots.txt names /sitemap.xml, an index
+    whose sitemaps are files of this site; together they name every page in `listed`, and nothing that is missing."""
+    def read(name: str) -> str | None:
+        f = os.path.join(site, name)
+        if not os.path.isfile(f):
+            return None
+        with open(f, encoding="utf-8") as fh:
+            return fh.read()
+    errs = []
+    robots = read("robots.txt")
+    if robots is None or f"Sitemap: {SITE}/sitemap.xml" not in robots.splitlines():
+        errs.append(f"robots.txt: {'missing' if robots is None else 'no line Sitemap: ' + SITE + '/sitemap.xml'}")
+    index = read("sitemap.xml")
+    if index is None:
+        return errs + ["no sitemap.xml"]
+    named: set[str] = set()
+    for loc in LOC.findall(index):
+        loc = html.unescape(loc)
+        text = read(loc[len(SITE) + 1:]) if loc.startswith(SITE + "/") else None
+        if text is None:
+            errs.append(f"sitemap.xml: {loc} is not a file of this site")
+            continue
+        for u in map(html.unescape, LOC.findall(text)):
+            named.add(u)
+            t, _ = target(site, os.path.join(site, "index.html"), u[len(SITE):] or "/") if u == SITE or u.startswith(SITE + "/") else (None, "")
+            if t is None:
+                errs.append(f"{loc[len(SITE) + 1:]}: {u} is not an address of this site")
+            elif not os.path.isfile(t) and not (t.startswith(skip) and not os.path.isdir(skip)):
+                errs.append(f"{loc[len(SITE) + 1:]}: {u} -> missing {os.path.relpath(t, site)}")
+    errs += [f"the sitemaps omit {u}" for u in sorted(set(listed) - named)]
+    return errs
+
+
 STATUSES = ("live", "building", "planned", "unknown")
 ISSUES = re.compile(r"^https://github\.com/[^/]+/[^/]+/issues\b")
 
@@ -238,12 +336,62 @@ def self_test() -> None:
             return (f'<header class="ahn-bar" role="banner">\n  <div class="ahn-row">\n    <a href="{hub}">Colony Arena</a>'
                     f'<a href="{ahn}"{on}>Play</a><a href="https://e.org/">GitHub</a>\n  </div>\n{row2}</header>')
         row2 = '  <div class="ahn-row ahn-row2">\n    <a href="./docs/" aria-current="page">Lab</a>\n  </div>\n'
-        ok = ('<html lang="en"><title>x</title>' + bar("./", "AntHocNet/")
+        def hd(path, root, ld='{"@context":"https://schema.org","@type":"Thing","url":"URL"}'):  # a page's head (#29)
+            url = f"{SITE}/{path}"
+            return (f'<meta name="description" content="d"><link rel="icon" href="{root}og.png"><meta name="theme-color" content="c">'
+                    f'<link rel="canonical" href="{url}"><meta property="og:title" content="t"><meta property="og:description" content="d">'
+                    f'<meta property="og:type" content="website"><meta property="og:url" content="{url}">'
+                    f'<meta property="og:image" content="{SITE}/og.png"><meta name="twitter:card" content="summary">'
+                    f'<script type="application/ld+json">{ld.replace("URL", url)}</script>')
+        def put(name, text):
+            with open(os.path.join(d, name), "w") as f:
+                f.write(text)
+        put("og.png", "")
+        put("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
+        put("sitemap.xml", f"<sitemapindex><sitemap><loc>{SITE}/sitemap-hub.xml</loc></sitemap></sitemapindex>")
+        put("sitemap-hub.xml", f"<urlset><url><loc>{SITE}/</loc></url><url><loc>{SITE}/a/</loc></url></urlset>")
+        ok = ('<html lang="en"><title>x</title>' + hd("", "./") + bar("./", "AntHocNet/")
               + '<main id="m"><a href="a/">a</a><a href="#m">m</a></main></html>')
         with open(os.path.join(d, "index.html"), "w") as f:
             f.write(ok)
+        a_ok = ('<html lang="en"><title>a</title>' + hd("a/", "../") + bar("../", "../AntHocNet/", ' aria-current="page"')
+                + '<main><a href="../#m">x</a><a href="/">r</a><a href="https://e.org/">e</a></main></html>')
+        # The head (#29): each tag is required, the addresses are the page's own, the image and the sitemaps are files.
+        seo = [(a_ok.replace('<meta name="description" content="d">', ""), "a/index.html: no meta description"),
+               (a_ok.replace(f'<link rel="icon" href="../og.png">', ""), "a/index.html: no icon"),
+               (a_ok.replace('<meta name="theme-color" content="c">', ""), "a/index.html: no theme-color"),
+               (a_ok.replace(f'rel="canonical" href="{SITE}/a/"', f'rel="canonical" href="{SITE}/"'), "a/index.html: canonical is"),
+               (a_ok.replace('<meta property="og:title" content="t">', ""), "a/index.html: no og:title"),
+               (a_ok.replace('<meta name="twitter:card" content="summary">', ""), "a/index.html: no twitter:card"),
+               (a_ok.replace(f'property="og:url" content="{SITE}/a/"', 'property="og:url" content="/a/"'), "a/index.html: og:url is"),
+               (a_ok.replace(f"{SITE}/og.png", f"{SITE}/nope.png"), "og:image https://swarm-routing.github.io/nope.png is not a file"),
+               (a_ok.replace(f"{SITE}/og.png", "https://e.org/og.png"), "og:image https://e.org/og.png is not a file"),
+               (a_ok.replace('{"@context"', '{@context'), "a/index.html: JSON-LD does not parse"),
+               (a_ok.replace('"@type":"Thing",', ""), "a/index.html: JSON-LD without"),
+               (a_ok.replace(f'"url":"{SITE}/a/"', f'"url":"{SITE}/"'), "a/index.html: JSON-LD url is"),
+               (a_ok.replace("<title>a</title>", '<title>a</title><meta name="robots" content="noindex">'), "noindex, yet a canonical link")]
+        for text, want in seo:
+            put(os.path.join("a", "index.html"), text)
+            assert any(want in e for e in check(d)), (want, check(d))
+        put(os.path.join("a", "index.html"), a_ok)
+        maps = [("robots.txt", "User-agent: *\n", "robots.txt: no line Sitemap:"),
+                ("sitemap.xml", f"<sitemapindex><sitemap><loc>{SITE}/gone.xml</loc></sitemap></sitemapindex>", "gone.xml is not a file of this site"),
+                ("sitemap-hub.xml", f"<urlset><url><loc>{SITE}/</loc></url></urlset>", "the sitemaps omit https://swarm-routing.github.io/a/"),
+                ("sitemap-hub.xml", f"<urlset><url><loc>{SITE}/</loc></url><url><loc>{SITE}/a/</loc></url><url><loc>{SITE}/b/</loc></url></urlset>",
+                 "sitemap-hub.xml: https://swarm-routing.github.io/b/ -> missing b/index.html"),
+                ("sitemap-hub.xml", f"<urlset><url><loc>{SITE}/</loc></url><url><loc>{SITE}/a/</loc></url><url><loc>https://e.org/</loc></url></urlset>",
+                 "https://e.org/ is not an address of this site")]
+        for name, text, want in maps:
+            with open(os.path.join(d, name)) as f:
+                keep = f.read()
+            put(name, text)
+            assert any(want in e for e in check(d)), (want, check(d))
+            put(name, keep)
+        os.rename(os.path.join(d, "sitemap.xml"), os.path.join(d, "s.xml"))
+        assert "no sitemap.xml" in check(d), check(d)
+        os.rename(os.path.join(d, "s.xml"), os.path.join(d, "sitemap.xml"))
         with open(os.path.join(d, "a", "index.html"), "w") as f:
-            f.write('<html lang="en"><title>a</title>' + bar("../", "../AntHocNet/", ' aria-current="page"')
+            f.write('<html lang="en"><title>a</title>' + hd("a/", "../") + bar("../", "../AntHocNet/", ' aria-current="page"')
                     + '<main><a href="../#m">x</a><a href="/">r</a><a href="https://e.org/">e</a></main></html>')
         for name in ("llms.txt", "llms-full.txt"):
             with open(os.path.join(d, name), "w") as f:
@@ -306,7 +454,7 @@ def self_test() -> None:
         ]
         for body, want in cases:
             with open(os.path.join(d, "a", "index.html"), "w") as f:
-                f.write(f'<html lang="en"><title>a</title><main>{body}</main></html>')
+                f.write(f'<html lang="en"><title>a</title>{hd("a/", "../")}<main>{body}</main></html>')
             got = [e for e in check(d) if "top bar" not in e]  # the bar has its own case above
             assert (got == []) if want is None else any(want in e for e in got), (body, want, got)
     print("check_hub.py self-test: ok")
