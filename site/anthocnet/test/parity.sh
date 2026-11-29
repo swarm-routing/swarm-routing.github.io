@@ -54,6 +54,14 @@ for s in $SEEDS; do
         grep '^# flow' "$OUT/native-$s.txt"
         fail=1
     fi
+    # #376: the upgrades' and the ISL cut's sections are there, and each one
+    # changed its world (live=1): a knob that does nothing proves nothing.
+    for f in lookahead longhaul+cut energy; do
+        grep -qx "# feature $f live=1" "$OUT/native-$s.txt" || {
+            echo "FAIL: seed $s — feature $f is missing from the trace or changed nothing"
+            fail=1
+        }
+    done
 done
 if [ "$fail" -ne 0 ]; then
     echo "parity: FAIL"
