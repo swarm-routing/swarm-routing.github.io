@@ -12,6 +12,8 @@
 #include <span>
 #include <utility>
 
+#include "arena_sim/knobs.h"
+
 namespace hopnet_web {
 
 namespace core = hopnet::core;
@@ -35,52 +37,25 @@ World::World(std::uint64_t seed)
 namespace {
 
 // The Config fields a scenario may change: the zone's radius and the rates
-// and timings of the algorithm that are plain numbers. The bounds guard
-// against a value with no meaning; they are not a recommended range. The
-// sizes of the bounded structures are not here (golden rule 7).
-struct Knob {
-    const char* key;
-    double core::Config::* real;
-    int core::Config::* count;
-    double min;
-    double max;
+// and timings of the algorithm that are plain numbers. The sizes of the
+// bounded structures are not here (golden rule 7). The table's rules are
+// arena_sim/knobs.h's.
+const arena_sim::Knob<core::Config> kKnobs[] = {
+    arena_sim::count("zoneRadius", &core::Config::zoneRadius, 1, 10),
+    arena_sim::real("internalAntPeriod", &core::Config::internalAntPeriod, 0.001, 3600),
+    arena_sim::real("evaporation", &core::Config::evaporation, 0.0, 1.0),
+    arena_sim::real("beta", &core::Config::beta, 0.0, 100.0),
+    arena_sim::real("routeLifetime", &core::Config::routeLifetime, 0.001, 3600),
 };
-const Knob kKnobs[] = {
-    {"zoneRadius", nullptr, &core::Config::zoneRadius, 1, 10},
-    {"internalAntPeriod", &core::Config::internalAntPeriod, nullptr, 0.001, 3600},
-    {"evaporation", &core::Config::evaporation, nullptr, 0.0, 1.0},
-    {"beta", &core::Config::beta, nullptr, 0.0, 100.0},
-    {"routeLifetime", &core::Config::routeLifetime, nullptr, 0.001, 3600},
-};
-
-double read(const core::Config& c, const Knob& k) {
-    return k.real ? c.*k.real : static_cast<double>(c.*k.count);
-}
 
 }  // namespace
 
 std::vector<arena_sim::Tunable> World::tunables() const {
-    const core::Config defaults;
-    std::vector<arena_sim::Tunable> out;
-    for (const Knob& k : kKnobs)
-        out.push_back({k.key, read(config_, k), read(defaults, k), k.min, k.max, {}});
-    return out;
+    return arena_sim::tunablesOf(config_, kKnobs);
 }
 
 bool World::setTunable(const std::string& key, double value) {
-    if (started()) return false;
-    for (const Knob& k : kKnobs) {
-        if (key != k.key) continue;
-        if (!(value >= k.min && value <= k.max)) return false;  // also refuses NaN
-        if (k.real) {
-            config_.*k.real = value;
-        } else {
-            if (value != std::floor(value)) return false;  // a count is a whole number
-            config_.*k.count = static_cast<int>(value);
-        }
-        return true;
-    }
-    return false;
+    return !started() && arena_sim::setKnob(config_, kKnobs, key, value);
 }
 
 // --- IProtocolNode -------------------------------------------------------------------------

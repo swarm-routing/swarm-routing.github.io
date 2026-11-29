@@ -11,10 +11,16 @@
 #ifndef ARENA_SIM_TRACE_H
 #define ARENA_SIM_TRACE_H
 
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
 #include <string>
 #include <vector>
 
+#include "arena_sim/scenarios.h"
 #include "arena_sim/world.h"
 
 namespace arena_sim {
@@ -53,6 +59,56 @@ std::vector<std::string> traceRun(WorldT& w, double seconds, bool frames,
         }
     }
     return out;
+}
+
+/// A protocol's parity runner, whole (its main() returns this):
+///   <runner> [--frames] [seconds=60] [seed=1]   every built-in scenario, traced
+///   <runner> --decode                           hex control bytes per stdin line -> `decode`'s
+///                                               text per line (the X-ray's JSON, for the
+///                                               module test to compare with the page's)
+/// `WorldT` is the glue's World (built from a seed); `decode` reads one
+/// control frame's bytes with the protocol's own codec.
+template <typename WorldT, typename Decode>
+int traceMain(int argc, char** argv, Decode decode) {
+    if (argc > 1 && std::strcmp(argv[1], "--decode") == 0) {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            // Whole bytes in hex, or the line is no message.
+            if (line.size() % 2 != 0 ||
+                line.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+                std::printf("{\"ok\":false}\n");
+                continue;
+            }
+            std::vector<std::uint8_t> bytes;
+            for (std::size_t i = 0; i + 1 < line.size(); i += 2) {
+                bytes.push_back(static_cast<std::uint8_t>(
+                    std::strtoul(line.substr(i, 2).c_str(), nullptr, 16)));
+            }
+            std::printf("%s\n", decode(bytes).c_str());
+        }
+        return 0;
+    }
+    const bool frames = argc > 1 && std::strcmp(argv[1], "--frames") == 0;
+    if (frames) {
+        --argc;
+        ++argv;
+    }
+    const double seconds = argc > 1 ? std::strtod(argv[1], nullptr) : 60.0;
+    if (!std::isfinite(seconds) || seconds <= 0) {
+        // A run of no length traces nothing, and one of infinite length never ends.
+        std::fprintf(stderr, "%s: the run's seconds must be a positive number, not '%s'\n", argv[0],
+                     argv[1]);
+        return 2;
+    }
+    const unsigned long long seed = argc > 2 ? std::strtoull(argv[2], nullptr, 10) : 1ULL;
+    for (const std::string& name : scenarioNames()) {
+        WorldT w(seed);
+        buildScenario(w, name);
+        const std::vector<std::string> t = traceRun(w, seconds, frames);
+        std::printf("## scenario %s seed=%llu %s\n", name.c_str(), seed, t[0].c_str());
+        for (std::size_t i = 1; i < t.size(); ++i) std::printf("%s\n", t[i].c_str());
+    }
+    return 0;
 }
 
 }  // namespace arena_sim

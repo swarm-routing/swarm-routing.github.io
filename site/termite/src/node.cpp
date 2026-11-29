@@ -11,6 +11,8 @@
 #include <span>
 #include <utility>
 
+#include "arena_sim/knobs.h"
+
 namespace termite_web {
 
 namespace core = termite::core;
@@ -34,41 +36,23 @@ World::World(std::uint64_t seed)
 namespace {
 
 // The Config fields a scenario may change: the rates and timings of the
-// algorithm that are plain numbers. The bounds guard against a value with no
-// meaning; they are not a recommended range. The sizes of the bounded
-// structures are not here (golden rule 7).
-struct Knob {
-    const char* key;
-    double core::Config::* field;
-    double min;
-    double max;
-};
-const Knob kKnobs[] = {
-    {"decayRate", &core::Config::decayRate, 0.0, 10.0},
-    {"sensitivity", &core::Config::sensitivity, 0.0, 100.0},
-    {"rreqTimeout", &core::Config::rreqTimeout, 0.001, 3600.0},
-    {"helloPeriod", &core::Config::helloPeriod, 0.001, 3600.0},
+// algorithm that are plain numbers. The sizes of the bounded structures are
+// not here (golden rule 7). The table's rules are arena_sim/knobs.h's.
+const arena_sim::Knob<core::Config> kKnobs[] = {
+    arena_sim::real("decayRate", &core::Config::decayRate, 0.0, 10.0),
+    arena_sim::real("sensitivity", &core::Config::sensitivity, 0.0, 100.0),
+    arena_sim::real("rreqTimeout", &core::Config::rreqTimeout, 0.001, 3600.0),
+    arena_sim::real("helloPeriod", &core::Config::helloPeriod, 0.001, 3600.0),
 };
 
 }  // namespace
 
 std::vector<arena_sim::Tunable> World::tunables() const {
-    const core::Config defaults;
-    std::vector<arena_sim::Tunable> out;
-    for (const Knob& k : kKnobs)
-        out.push_back({k.key, config_.*k.field, defaults.*k.field, k.min, k.max, {}});
-    return out;
+    return arena_sim::tunablesOf(config_, kKnobs);
 }
 
 bool World::setTunable(const std::string& key, double value) {
-    if (started()) return false;
-    for (const Knob& k : kKnobs) {
-        if (key != k.key) continue;
-        if (!(value >= k.min && value <= k.max)) return false;  // also refuses NaN
-        config_.*k.field = value;
-        return true;
-    }
-    return false;
+    return !started() && arena_sim::setKnob(config_, kKnobs, key, value);
 }
 
 // --- TermiteNode: the core's ports ---------------------------------------------------------

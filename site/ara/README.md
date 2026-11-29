@@ -84,8 +84,8 @@ build a page with no trail controls, and both tests pass in that form too.
 ## Run it
 
 ```bash
+source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches ARA at the pin into build/src/ARA
-source /path/to/emsdk/emsdk_env.sh
 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
 # the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI

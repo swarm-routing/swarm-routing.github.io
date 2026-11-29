@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "ara-ant.h"
+#include "arena_sim/knobs.h"
 
 namespace ara_web {
 
@@ -57,51 +58,23 @@ namespace {
 // The Config fields a scenario may change: the paper's parameters and the one
 // switch that needs nothing of the glue. Buffering during discovery and data
 // carried in a FANT are not here: both need the adapter to hold packets, which
-// this glue does not do. The bounds guard against a value with no meaning;
-// they are not a recommended range.
-struct Knob {
-    const char* key;
-    double core::Config::* number;
-    bool core::Config::* flag;
-    double min;
-    double max;
+// this glue does not do. The table's rules are arena_sim/knobs.h's.
+const arena_sim::Knob<core::Config> kKnobs[] = {
+    arena_sim::real("evaporationRate", &core::Config::evaporationRate, 0, 1),
+    arena_sim::real("evaporationPeriod", &core::Config::evaporationPeriod, 0.001, 3600),
+    arena_sim::real("deposit", &core::Config::deposit, 0, 1000),
+    arena_sim::real("discoveryTimeout", &core::Config::discoveryTimeout, 0.001, 3600),
+    arena_sim::flag("statisticalPathSelection", &core::Config::statisticalPathSelection),
 };
-const Knob kKnobs[] = {
-    {"evaporationRate", &core::Config::evaporationRate, nullptr, 0, 1},
-    {"evaporationPeriod", &core::Config::evaporationPeriod, nullptr, 0.001, 3600},
-    {"deposit", &core::Config::deposit, nullptr, 0, 1000},
-    {"discoveryTimeout", &core::Config::discoveryTimeout, nullptr, 0.001, 3600},
-    {"statisticalPathSelection", nullptr, &core::Config::statisticalPathSelection, 0, 1},
-};
-
-double read(const core::Config& c, const Knob& k) {
-    return k.number ? c.*k.number : (c.*k.flag ? 1.0 : 0.0);
-}
 
 }  // namespace
 
 std::vector<arena_sim::Tunable> World::tunables() const {
-    const core::Config defaults;
-    std::vector<arena_sim::Tunable> out;
-    for (const Knob& k : kKnobs)
-        out.push_back({k.key, read(config_, k), read(defaults, k), k.min, k.max, {}});
-    return out;
+    return arena_sim::tunablesOf(config_, kKnobs);
 }
 
 bool World::setTunable(const std::string& key, double value) {
-    if (started()) return false;
-    for (const Knob& k : kKnobs) {
-        if (key != k.key) continue;
-        if (!(value >= k.min && value <= k.max)) return false;  // also refuses NaN
-        if (k.number) {
-            config_.*k.number = value;
-        } else {
-            if (value != 0 && value != 1) return false;
-            config_.*k.flag = value != 0;
-        }
-        return true;
-    }
-    return false;
+    return !started() && arena_sim::setKnob(config_, kKnobs, key, value);
 }
 
 // --- AraNode: the core's ports -------------------------------------------------------------
