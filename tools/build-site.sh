@@ -5,7 +5,7 @@
 #   /                  the Colony Arena hub          (site/hub, tools/render_hub.py)
 #   /<Project>/        a space per org project       (site/hub/projects.json)
 #   /AntHocNet/        AntHocNet's game, /docs/, /api/ (site/anthocnet on the pinned commit)
-#   /ARA/, /BeeAdHoc/, /Termite/  each in the game's shell  (site/ara, site/beeadhoc, site/termite on the pinned commits, tools/protocol_page.py)
+#   /ARA/, /BeeAdHoc/, /Termite/, /HOPNET/  each in the game's shell  (site/<name> on the pinned commit, tools/protocol_page.py)
 #   /llms{,-full}.txt  the site for language models (tools/llms_txt.py, llmstxt.org)
 # AntHocNet's core/, docs/ and API headers come from swarm-routing/AntHocNet at
 # the commit in protocols.lock; this repo's site/anthocnet/ is laid over that
@@ -63,9 +63,9 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # Termite: its core/ at the pin, likewise.
   termite=${TERMITE_SRC:-$ROOT/build/src/Termite}
   pin Termite "$termite" "${TERMITE_SRC:-}"
-  # HOPNET: its core/ at the pin, for tools/protocol_parity.sh. It has no
-  # page yet, so nothing of it is assembled here.
-  pin HOPNET "${HOPNET_SRC:-$ROOT/build/src/HOPNET}" "${HOPNET_SRC:-}"
+  # HOPNET: its core/ at the pin, likewise.
+  hopnet=${HOPNET_SRC:-$ROOT/build/src/HOPNET}
+  pin HOPNET "$hopnet" "${HOPNET_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
@@ -83,6 +83,10 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   emcmake cmake -S site/termite -B build/termite/wasm -DCMAKE_BUILD_TYPE=Release -DTERMITE_SRC="$termite" >/dev/null
   cmake --build build/termite/wasm -j"$(nproc)" --target termite >/dev/null
   python3 tools/protocol_page.py Termite build/termite/wasm "$OUT/Termite"
+  # /HOPNET/: the same shell with HOPNET's own module.
+  emcmake cmake -S site/hopnet -B build/hopnet/wasm -DCMAKE_BUILD_TYPE=Release -DHOPNET_SRC="$hopnet" >/dev/null
+  cmake --build build/hopnet/wasm -j"$(nproc)" --target hopnet >/dev/null
+  python3 tools/protocol_page.py HOPNET build/hopnet/wasm "$OUT/HOPNET"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.

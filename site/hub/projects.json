@@ -467,6 +467,10 @@
       ],
       "links": [
         [
+          "Play in the browser",
+          "/HOPNET/"
+        ],
+        [
           "Repository",
           "https://github.com/swarm-routing/HOPNET"
         ],
