@@ -108,9 +108,9 @@ int main(int argc, char** argv) {
         // Look-ahead (#574, ADR-0025): upgrades.js 'lookahead'.
         {"lookahead", "vanet",
          [](ahn_web::World& w) {
-             w.config().shareKinematics = true;
-             w.config().enableLinkLifetime = true;
-             w.config().linkLifetimeRange = 250;
+             w.setTunable("shareKinematics", 1);
+             w.setTunable("enableLinkLifetime", 1);
+             w.setTunable("linkLifetimeRange", 250);
          },
          nullptr, false},
         // Long-haul (#205): T_hop is the shell's in-plane ISL delay (8 slots at
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
         // cut half way (level 5.3's hazard).
         {"longhaul+cut", "satellite",
          [](ahn_web::World& w) {
-             w.config().hopTimeSec = 2 * (6.371e6 + 1.2e6) * ahn_web::detSin(kPi / 8) / kLight;
+             w.setTunable("hopTimeSec", 2 * (6.371e6 + 1.2e6) * ahn_web::detSin(kPi / 8) / kLight);
          },
          [](ahn_web::World& w) { w.cutIslLink(0, 1); }, false},
         // Battery saver (#145): the energy link metric over the forest's batteries.

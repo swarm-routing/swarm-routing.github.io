@@ -8,6 +8,7 @@
 // (config-fields.json), advances the core, and reads its own counters
 // (flowStats, antTransmissions).
 import { totals, RANGE } from './bench.js';
+import { setTunable } from './tunables.js';
 
 // --- statistics: swarm-routing/ns3-tools python/ns3_tool/stats_util.py -------------
 // t_{0.975, df}: the same table, anchors and 1/df interpolation as _T975,
@@ -102,7 +103,7 @@ export function metric(cell, key) {
 export function runWorld(M, worldId, seed, config, time, step = 5, each = null) {
   const w = new M.World(seed, worldId);
   try {
-    for (const [k, v] of Object.entries(config)) w.setConfig(k, Number(v));
+    for (const [k, v] of Object.entries(config)) setTunable(w, k, v);
     w.start();
     if (each) each(w);
     for (let k = 1; k * step < time; k++) { w.advanceTo(k * step); w.drainEvents(); if (each) each(w); }

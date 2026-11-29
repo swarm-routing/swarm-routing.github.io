@@ -7,6 +7,7 @@
 // it is now the world default, not an upgrade.
 
 import { t } from '../i18n.js';
+import { setTunable } from '../tunables.js';
 
 const LIGHT = 299792458;  // m/s
 
@@ -15,17 +16,17 @@ export const UPGRADES = [
   // predicted remaining link lifetime, at the level's radio range.
   { id: 'lookahead', issue: 574, unlock: '3.3', helps: [3, 4],
     apply: (w, level) => {
-      w.setConfig('shareKinematics', 1);
-      w.setConfig('enableLinkLifetime', 1);
-      w.setConfig('linkLifetimeRange', level.world.range ?? 250);
+      setTunable(w, 'shareKinematics', 1);
+      setTunable(w, 'enableLinkLifetime', 1);
+      setTunable(w, 'linkLifetimeRange', level.world.range ?? 250);
     } },
   // #145: the energy-aware link metric, priced from each node's battery.
-  { id: 'battery', issue: 145, unlock: '4.2', helps: [4], apply: (w) => { if (!w.setLinkMetric('energy')) throw new Error('no energy metric in this core'); } },  // i18n-ok: a build error
+  { id: 'battery', issue: 145, unlock: '4.2', helps: [4], apply: (w) => setTunable(w, 'linkMetric', 'energy') },
   // #205: T_hop = the shell's in-plane ISL propagation delay, not Wi-Fi's 3 ms.
   { id: 'longhaul', issue: 205, unlock: '5.2', helps: [5], only: (level) => !!level.world.shell,
     apply: (w, level, radius) => {
       const s = level.world.shell.slots;
-      w.setConfig('hopTimeSec', 2 * radius * Math.sin(Math.PI / s) / LIGHT);
+      setTunable(w, 'hopTimeSec', 2 * radius * Math.sin(Math.PI / s) / LIGHT);
     } },
 ];
 

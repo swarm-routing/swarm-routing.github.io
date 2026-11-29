@@ -203,7 +203,7 @@ Upgrades (#579, `web/site/js/campaign/upgrades.js`) are real default-off core
 mechanisms. Each is earned by clearing one level: Quiet mode by 2.2,
 Look-ahead by 3.3, Battery saver by 4.2, Long-haul timing by 5.2. The player
 switches an upgrade on per level in the briefing. `LevelRun` applies it
-through `setConfig` or `setLinkMetric` before the world starts, so it is
+through `setTunable` (`web/site/js/tunables.js`) before the world starts, so it is
 mission-scoped and never a world default (ADR-0019). The choices are kept in
 `localStorage` under `ahn-upgrades-v1`. `levels.mjs` checks that each
 upgrade reaches the core.
@@ -259,7 +259,7 @@ CI exports one per world in the pages job and runs each in the ns-3 image
 `World` keeps a copy of the last `kXrayRing` (512) serialized ants in a ring,
 keyed by transmission number (the n-th `TxAnt` event since `start()`, which
 the page counts as it drains events). `antBytes(id)` returns a copy and
-`decodeAnt(bytes)` returns the core codec's decoding as JSON
+the module's `decode(bytes)` returns the core codec's decoding as JSON
 (`ahn_web/xray.h`, shared with the native `ahn-web-trace --decode`). The ring
 is read-only: nothing decides on it, and the parity trace is unchanged.
 
@@ -275,7 +275,9 @@ page's, field for field.
 ## The tuning bench (#638)
 
 A side window of the game (`web/site/js/bench.js`): a slider or switch for
-each `Config` field the adapter's `setConfig` accepts, with the field's
+each `Config` field the adapter lists in `tunables()` (the `kKnobs` table in
+`web/src/node.cpp`; `setTunable(key, value)` writes one before `start()` and
+refuses an unknown key, a value outside its bounds or a started world), with the field's
 `config.h` doc comment, its default and provenance badges, and its ns-3
 attribute. That data is generated at build time by
 `web/tools/config_fields.py json` into `config-fields.json`: each default is

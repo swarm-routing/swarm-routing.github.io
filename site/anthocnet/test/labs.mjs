@@ -24,7 +24,7 @@ const TX_DATA = 3, DROP = 5;
 /** Run a world as the site's playground does, with Config overrides; measure. */
 function run(world, seed, seconds, config = {}) {
   const w = new M.World(seed, world);
-  for (const [k, v] of Object.entries(config)) w.setConfig(k, v);
+  for (const [k, v] of Object.entries(config)) if (!w.setTunable(k, Number(v))) throw new Error(`refused ${k}=${v}`);
   w.start();
   const hops = new Map();  // flow 0's source: next hop -> data packets sent to it
   let src = null, drops = 0;

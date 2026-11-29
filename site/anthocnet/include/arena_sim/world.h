@@ -264,6 +264,19 @@ struct IProtocolNode {
     virtual ~IProtocolNode() = default;
 };
 
+/// One setting a protocol lets a scenario change (ADR-0002 item 7), as its
+/// glue lists it from the core's Config. `options` names the values of an
+/// enumerated setting (then `value` is an index into it); it is empty for a
+/// number, and a switch is a number with min 0 and max 1.
+struct Tunable {
+    std::string key;
+    double value;     ///< as the world stands now
+    double fallback;  ///< the core's default
+    double min;       ///< the bounds a written value is checked against
+    double max;
+    std::vector<std::string> options;
+};
+
 /// Builds the protocol node of the world's node that `host` stands for.
 using NodeFactory = std::function<std::unique_ptr<IProtocolNode>(IHost& host)>;
 

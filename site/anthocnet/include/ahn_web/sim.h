@@ -144,6 +144,15 @@ public:
     /// ("classic", "sinr", "energy"); false if unknown. Before start() only:
     /// an upgrade, like a mission knob, never a world's default.
     bool setLinkMetric(const std::string& name);
+    /// What a scenario may change (ADR-0002 item 7): the Config fields the
+    /// core documents as safe to change (AntHocNet ADR-0019), each with its
+    /// value now, the core's default and the bounds a written value must
+    /// keep, then `linkMetric`, enumerated by the core's registry.
+    std::vector<arena_sim::Tunable> tunables() const;
+    /// Write one of them, before start() only. False, and nothing changes,
+    /// for an unknown key, a value outside its bounds (a switch takes 0 or
+    /// 1, an enumerated one a whole index) or a started world.
+    bool setTunable(const std::string& key, double value);
     /// The protocol Config every node is built with -- the core defaults.
     /// Worlds never change it (AntHocNet ADR-0019); a mission's labelled knob may.
     anthocnet::core::Config& config() { return config_; }

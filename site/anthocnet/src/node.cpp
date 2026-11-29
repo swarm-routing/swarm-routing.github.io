@@ -35,6 +35,98 @@ bool World::setLinkMetric(const std::string& name) {
     return true;
 }
 
+// --- tunables (ADR-0002 item 7) ------------------------------------------------------------
+
+namespace {
+
+// The Config fields a scenario may change: the mission-scoped ones (AntHocNet
+// ADR-0019: worlds never change these). A number has its `number` member, a
+// switch its `flag`. The bounds are the adapter's guard against a value with
+// no meaning (a negative interval, a share outside [0, 1]); they are not a
+// recommended range, which the tuning bench keeps for its sliders.
+// web/tools/config_fields.py reads the keys of this table.
+struct Knob {
+    const char* key;
+    double core::Config::* number;
+    bool core::Config::* flag;
+    double min;
+    double max;
+};
+const Knob kKnobs[] = {
+    {"betaData", &core::Config::betaData, nullptr, 0, 1000},
+    {"betaAnts", &core::Config::betaAnts, nullptr, 0, 1000},
+    {"alpha", &core::Config::alpha, nullptr, 0, 1},
+    {"helloInterval", &core::Config::helloInterval, nullptr, 0.001, 3600},
+    {"proactiveInterval", &core::Config::proactiveInterval, nullptr, 0.001, 3600},
+    {"enableProactive", nullptr, &core::Config::enableProactive, 0, 1},
+    {"enableMultipath", nullptr, &core::Config::enableMultipath, 0, 1},
+    {"enableRepair", nullptr, &core::Config::enableRepair, 0, 1},
+    {"shareKinematics", nullptr, &core::Config::shareKinematics, 0, 1},  // ADR-0025
+    {"enableLinkLifetime", nullptr, &core::Config::enableLinkLifetime, 0, 1},  // #574
+    {"linkLifetimeRange", &core::Config::linkLifetimeRange, nullptr, 1, 1e8},
+    {"enableQuietMode", nullptr, &core::Config::enableQuietMode, 0, 1},  // #571
+    {"enableAdaptiveEvaporation", nullptr, &core::Config::enableAdaptiveEvaporation, 0, 1},  // #572
+    {"hopTimeSec", &core::Config::hopTimeSec, nullptr, 1e-6, 10},  // #205, the long-haul upgrade (#579)
+};
+const char kLinkMetric[] = "linkMetric";
+
+double read(const core::Config& c, const Knob& k) {
+    return k.number ? c.*k.number : (c.*k.flag ? 1.0 : 0.0);
+}
+
+// The core's registered metric names, in the registry's order.
+std::vector<std::string> metricNames() {
+    std::vector<std::string> out;
+    const std::string all = core::metrics::registeredNames();  // "a, b, c"
+    for (std::size_t at = 0; at < all.size();) {
+        const std::size_t end = std::min(all.find(", ", at), all.size());
+        out.push_back(all.substr(at, end - at));
+        at = end + 2;
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<arena_sim::Tunable> World::tunables() const {
+    const core::Config defaults;
+    std::vector<arena_sim::Tunable> out;
+    for (const Knob& k : kKnobs)
+        out.push_back({k.key, read(config_, k), read(defaults, k), k.min, k.max, {}});
+    arena_sim::Tunable metric{kLinkMetric, 0, 0, 0, 0, metricNames()};
+    const core::ILinkMetric* classic = core::metrics::find(core::metrics::kClassic);
+    for (std::size_t i = 0; i < metric.options.size(); ++i) {
+        const core::ILinkMetric* m = core::metrics::find(metric.options[i]);
+        if (m == classic) metric.fallback = static_cast<double>(i);
+        if (m == (metric_ ? metric_ : classic)) metric.value = static_cast<double>(i);
+    }
+    metric.max = metric.options.empty() ? 0 : static_cast<double>(metric.options.size() - 1);
+    out.push_back(metric);
+    return out;
+}
+
+bool World::setTunable(const std::string& key, double value) {
+    if (started()) return false;
+    if (key == kLinkMetric) {
+        const std::vector<std::string> names = metricNames();
+        if (!(value >= 0 && value < static_cast<double>(names.size()))) return false;
+        const std::size_t i = static_cast<std::size_t>(value);
+        return static_cast<double>(i) == value && setLinkMetric(names[i]);
+    }
+    for (const Knob& k : kKnobs) {
+        if (key != k.key) continue;
+        if (!(value >= k.min && value <= k.max)) return false;  // also refuses NaN
+        if (k.number) {
+            config_.*k.number = value;
+        } else {
+            if (value != 0 && value != 1) return false;
+            config_.*k.flag = value != 0;
+        }
+        return true;
+    }
+    return false;
+}
+
 // --- AntNode: the core's ports -------------------------------------------------------------
 
 AntNode::AntNode(arena_sim::IHost& host, const core::Config& config, const core::ILinkMetric* metric)

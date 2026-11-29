@@ -3,8 +3,8 @@
 # Copyright (C) 2026 Daniel Henrique Joppi
 """Field metadata for the tuning bench (#638), generated so it cannot drift.
 
-The browser adapter exposes a few Config fields (setConfig in
-web/src/bindings.cpp). For each one this joins:
+The browser adapter exposes a few Config fields (the tunables table,
+kKnobs, in web/src/node.cpp; ADR-0002 item 7). For each one this joins:
 
   * config_dump (core/tests/config_dump.cpp, AntHocNet#793) -- its default:
     the value the compiler evaluated for core::Config{}, printed as JSON, so
@@ -45,7 +45,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-BINDINGS = REPO / "web/src/bindings.cpp"
+BINDINGS = REPO / "web/src/node.cpp"
 CONFIG_H = REPO / "core/include/anthocnet/core/config.h"
 CONFIG_MD = REPO / "docs/configuration.md"
 NS3_PROTOCOL = REPO / "ns3/anthocnet/model/anthocnet-routing-protocol.cc"
@@ -69,8 +69,8 @@ def time_attrs() -> set[str]:
 
 def exposed() -> list[str]:
     src = BINDINGS.read_text(encoding="utf-8")
-    body = src[src.index("void setConfig(") : src.index("double getConfig(")]
-    return re.findall(r'key == "(\w+)"', body)
+    body = src[src.index("const Knob kKnobs[] = {") : src.index("const char kLinkMetric[]")]
+    return re.findall(r'^\s*\{"(\w+)",', body, re.MULTILINE)
 
 
 def config_dump() -> dict:
