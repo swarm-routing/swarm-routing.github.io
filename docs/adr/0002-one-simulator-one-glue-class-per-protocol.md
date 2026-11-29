@@ -341,3 +341,20 @@ every protocol's `World`, with every world-level call); a protocol's
 `decode`. AntHocNet's keeps its own readers; ARA's module is `ara.js` /
 `ara.wasm` (`createARA`), tested in Node by `site/ara/test/module.test.mjs`,
 which also proves that inspecting a world does not change it.
+
+**Step 7 (a second protocol's page, items 7 and 8).** `/ARA/` is the game's
+shell with ARA's `js/protocol.js`, module and words (`tools/protocol_page.py`).
+The shell reads everything protocol-specific from `protocol.js`: the name, the
+modes the page has, how a control frame is drawn, the legend, the X-ray's
+layout, and an i18n scope, so a protocol's words sit in the same language
+files under its own key and are read first. The shell's `index.html` marks
+what is AntHocNet's (`<!--AHN-ONLY-->`); a protocol's page leaves those blocks
+out, and the builder refuses a shell it no longer understands.
+
+- **Free play only**, as item 8 says: no campaign, drills, bench or kit for
+  ARA. No docs or API beside its page either, so no reader and no search.
+- **No trail overlay and no routes table yet** (`features.trails: false`):
+  swarm-routing/ARA#346. The inspector says so, and shows what the node sent.
+- **The top bar's Play stays AntHocNet's game.** `/ARA/` is reached from ARA's
+  project page. A chooser between playable protocols belongs with duel mode
+  (#100).

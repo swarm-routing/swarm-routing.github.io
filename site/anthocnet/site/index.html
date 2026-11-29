@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="ui.title">Play — AntHocNet — Colony Arena</title>
   <meta name="description" data-i18n-attr="content:ui.description" content="A city-builder for networks and ants: place phones, move them, launch flows, and watch the real AntHocNet routing core, compiled to WebAssembly, find and repair routes.">
+<!--AHN-ONLY-->
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#b4530f">
+<!--/AHN-ONLY-->
   <link rel="stylesheet" href="css/learn.css">
   <script type="module" src="js/app.js"></script>
+<!--AHN-ONLY-->
   <script type="module" src="js/offline.js"></script>
+<!--/AHN-ONLY-->
 </head>
 <body>
   <a class="skip" href="#map" data-i18n="ui.skip">Skip to the map</a>
@@ -51,12 +55,16 @@
       <h1 id="hubTitle" data-i18n="ui.hub.title">Help the ants find the way</h1>
       <p class="hub-lede" data-i18n="ui.hub.intro">Every device on this field runs the real AntHocNet routing code. You break the network. The ants fix it.</p>
       <button type="button" class="bevel primary hub-go" id="hubPlay" data-i18n="ui.hub.playBtn">▶ Play</button>
+<!--AHN-ONLY-->
       <div class="row">
         <button type="button" class="bevel" id="hubCampaign" data-i18n="ui.hub.campaign">Pick a chapter</button>
         <button type="button" class="bevel" id="hubFree" data-i18n="ui.hub.free">Free play</button>
         <button type="button" class="bevel" id="hubMission" data-i18n="ui.hub.drills">Drills</button>
       </div>
+<!--/AHN-ONLY-->
+<!--AHN-ONLY-->
       <p class="hub-note" data-i18n-html="ui.hub.teach">Teaching a class? Five <a href="docs/teaching/">lab sheets</a> with answer keys are built on the game.</p>
+<!--/AHN-ONLY-->
       <p class="hub-note" data-i18n-html="ui.hub.core">The same C++ core as the ns-3 module, compiled to WebAssembly and checked byte for byte: <a href="https://swarm-routing.github.io/pipeline/">how it runs</a>.</p>
     </article>
   </section>
@@ -81,10 +89,14 @@
       </div>
       <div class="titlebar" data-i18n="ui.overlays">Overlays</div>
       <div class="overlays">
+<!--AHN-ONLY-->
         <label><input type="checkbox" id="ovRoute" checked> <span data-i18n="ui.ov.route">strongest route</span></label>
         <label><input type="checkbox" id="ovPheromone" checked> <span data-i18n="ui.ov.pheromone">pheromone</span></label>
+<!--/AHN-ONLY-->
         <label><input type="checkbox" id="ovLinks" checked> <span data-i18n="ui.ov.links">radio links</span></label>
+<!--AHN-ONLY-->
         <label><input type="checkbox" id="ovHello" checked> <span data-i18n="ui.ov.hello">hellos</span></label>
+<!--/AHN-ONLY-->
         <label><input type="checkbox" id="ovLabels"> <span data-i18n="ui.ov.labels">all labels</span></label>
       </div>
     </nav>
@@ -104,17 +116,21 @@
         <span id="stDelivered" data-i18n-attr="title:ui.st.delivered" title="Data packets delivered / sent">✓ 0</span>
         <span id="stDropped" data-i18n-attr="title:ui.st.dropped" title="Data packets dropped">✕ 0</span>
         <span id="stBudget" data-i18n-attr="title:ui.st.budget" title="Control budget: ant transmissions per delivered packet (the routing overhead, NRL)"></span>
+<!--AHN-ONLY-->
         <span id="stRoutes" data-i18n-attr="title:ui.st.routes" title="How often a flow's strongest pheromone route switched to a different path"></span>
+<!--/AHN-ONLY-->
         <span class="health" data-i18n-attr="title:ui.st.health" title="Network health: delivery ratio over the last 10 s"><span class="meter"><span id="healthBar"></span></span><span id="health">—</span></span>
       </div>
       <div class="ticker" data-i18n-attr="aria-label:ui.ticker" aria-label="Network news"><span class="mast" data-i18n="ui.mast">The Daily Pheromone</span><span id="news" data-i18n="ui.newsStart">Reporters are in place. Build, break and watch.</span></div>
     </section>
 
     <aside class="panels">
+<!--AHN-ONLY-->
       <section class="window" id="missionWin" aria-labelledby="missionTitle">
         <div class="titlebar" id="missionTitle" data-i18n="ui.missions">Practice drills</div>
         <div class="body" id="missionBody"></div>
       </section>
+<!--/AHN-ONLY-->
       <section class="window" aria-labelledby="inspTitle">
         <div class="titlebar" id="inspTitle" data-i18n="ui.query">Query</div>
         <div class="body">
@@ -127,13 +143,16 @@
         <div class="body">
           <p id="worldBlurb"></p>
           <p class="muted small" id="worldHonest"></p>
+<!--AHN-ONLY-->
           <p class="small"><span data-i18n="ui.watch">Pheromone to</span> <select id="watch" data-i18n-attr="aria-label:ui.watchLabel" aria-label="Show pheromone toward"></select></p>
           <div class="row kit-row">
             <button type="button" class="bevel" id="kitExport" data-i18n="kit.export" data-i18n-attr="title:kit.exportTitle" title="Download this scene as an ns-3 kit: the movement trace, the flows, run.sh and a README">Export to ns-3</button>
             <button type="button" class="bevel" id="kitCopy" data-i18n="kit.copyCmd">Copy the command</button>
           </div>
+<!--/AHN-ONLY-->
         </div>
       </section>
+<!--AHN-ONLY-->
       <section class="window" id="benchWin" aria-labelledby="benchTitle">
         <div class="titlebar" id="benchTitle" data-i18n="ui.bench">Tuning bench</div>
         <details class="body bench">
@@ -141,6 +160,7 @@
           <div id="benchBody"></div>
         </details>
       </section>
+<!--/AHN-ONLY-->
       <section class="window" aria-labelledby="legendTitle">
         <div class="titlebar" id="legendTitle" data-i18n="ui.legend">Legend</div>
         <ul class="body legend" id="legend"></ul>
@@ -162,6 +182,7 @@
     <ol class="log" id="log" tabindex="0" aria-labelledby="logTitle"></ol>
   </section>
 
+<!--AHN-ONLY-->
   <section class="about" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle" data-i18n="ui.about.title">How the colony routes</h2>
     <p data-i18n="ui.about.intro">AntHocNet is an ant-colony routing protocol for networks with no fixed infrastructure — phones, drones, cars, satellites. This repository implements it once, in a simulator-independent core, and runs that core in ns-3 and in this page.</p>
@@ -172,15 +193,20 @@
       <li class="window"><h3><span class="dot" style="background:var(--ant-pro)"></span><span data-i18n="ui.about.s4h">The colony keeps it fresh</span></h3><p data-i18n="ui.about.s4">Hellos find neighbours, proactive ants re-sample routes in use, and link-failure notices and repair ants patch a route when a phone walks away.</p></li>
     </ol>
   </section>
+<!--/AHN-ONLY-->
   <footer class="foot">
+<!--AHN-ONLY-->
     <a href="docs/" data-i18n="ui.foot.docs">Documentation</a>
     <a href="docs/benchmarks/" data-i18n="ui.foot.results">Measured results</a>
     <a href="api/" data-i18n="ui.foot.api">API reference</a>
     <a href="https://github.com/swarm-routing/AntHocNet" data-i18n="ui.foot.source">Source on GitHub</a>
+<!--/AHN-ONLY-->
     <a href="https://swarm-routing.github.io/pipeline/" data-i18n="ui.foot.pipeline">How it runs: the C++ core in WebAssembly</a>
     <span data-i18n="ui.foot.note">Nothing measured in this game is a benchmark number; the results pages are.</span>
   </footer>
 
+<!--AHN-ONLY-->
   <noscript><p class="window body">This game runs the AntHocNet routing core as WebAssembly and needs JavaScript. The <a href="docs/">documentation</a> explains the protocol without it.</p></noscript>
+<!--/AHN-ONLY-->
 </body>
 </html>

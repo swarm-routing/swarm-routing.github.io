@@ -1596,5 +1596,57 @@
     "cmdCopy": "Copy the command",
     "kit": "Download the kit",
     "ns3Note": "The kit replays the first seed's scene (where every node was, and the flows) on ns-3's radio and MAC, with the chosen value set. That is where a result becomes a measurement."
+  },
+  "ara": {
+    "crumb": {
+      "project": "ARA"
+    },
+    "ui": {
+      "title": "Play — ARA — Colony Arena",
+      "description": "A field of phones, drones, cars and satellites running ARA's own routing core, compiled to WebAssembly: move them, switch them off, launch flows, and watch the forward and backward ants find the routes.",
+      "hub": {
+        "kicker": "ARA · free play",
+        "title": "Watch the ants find the way",
+        "intro": "Every device on this field runs ARA's own routing code. You break the network. The ants find another way."
+      },
+      "inspHint": "Pick <b>Inspect</b> and click a node to read what it has sent.",
+      "foot": {
+        "note": "Nothing measured in this game is a benchmark number."
+      }
+    },
+    "app": {
+      "legend": {
+        "reactive": "forward ant (FANT)",
+        "backward": "backward ant (BANT)"
+      },
+      "news": {
+        "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. The packet looks for another way.",
+        "down": "Node {n} goes dark. Its neighbours find out when a packet to it gets no answer.",
+        "up": "Node {n} is back on the air, with nothing remembered.",
+        "built": "Node {n} built and on the air. It learns a route when an ant passes."
+      },
+      "insp": {
+        "summary": "{q} packet(s) waiting"
+      }
+    },
+    "engine": {
+      "kind": {
+        "reactive": "forward ant (FANT)",
+        "backward": "backward ant (BANT)"
+      }
+    },
+    "xray": {
+      "type": {
+        "fant": "forward ants (FANT)",
+        "bant": "backward ants (BANT)"
+      },
+      "fieldsCaption": "The fields, as ARA's own codec (decodeAnt) reads these bytes",
+      "note": "Every ant the adapter sends is written by ARA's encodeAnt; the game keeps a copy of the last 512 for this view. Nothing reads the copy to decide anything."
+    },
+    "world": {
+      "manet": {
+        "blurb": "30 phones on an open field. Twenty are carried around (random waypoint, 3–15 m/s: walking to cycling) and leave footprints; ten stay put. Links appear and break as people move, and the ants go out again when a route is lost."
+      }
+    }
   }
 }

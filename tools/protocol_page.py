@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+# SPDX-License-Identifier: MIT OR GPL-2.0-only
+"""A protocol's play page from the game shell (ADR-0002 items 4 and 7).
+
+The page at /<Name>/ is the shell under site/anthocnet/site/ (its index.html,
+css/, js/ and i18n/) with three things of the protocol's own:
+
+  * js/protocol.js      site/<name>/site/js/protocol.js, in place of the shell's
+  * <name>.js, .wasm    the protocol's module, built from its own core/ at the
+                        commit protocols.lock pins (site/<name>/CMakeLists.txt)
+  * its words           under "<name>" in the shell's i18n/<lang>.json
+
+index.html is the shell's with every block between <!--AHN-ONLY--> and
+<!--/AHN-ONLY--> left out (the modes that are AntHocNet's: campaign, drills,
+bench, ns-3 kit, docs links, the offline shell), the hub's top bar, and the
+head a hub page has (canonical, Open Graph, icons). The title and the
+description are the protocol's own strings from i18n/en.json, so they are
+written once. Nothing here names a protocol but the argument.
+
+Usage:  protocol_page.py <Name> <module-dir> <out-dir>   write <out-dir> (emptied first)
+        protocol_page.py --self-test
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_hub  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHELL = os.path.join(ROOT, "site", "anthocnet", "site")
+ASSETS = os.path.join(ROOT, "site", "anthocnet", "shell")
+ONLY = re.compile(r"[ \t]*<!--AHN-ONLY-->.*?<!--/AHN-ONLY-->\n", re.DOTALL)
+IMPORT = "import createAntHocNet from '../anthocnet.js';"
+# What app.js looks up by id on every protocol's page: a block dropped by mistake fails here, not in a browser.
+NEEDED = ("view", "map", "world", "seed", "lang", "step", "hub", "hubPlay", "tools", "inspBody", "inspHint", "worldBlurb",
+          "worldHonest", "legend", "log", "news", "toast", "clock", "stDelivered", "stDropped", "stBudget",
+          "health", "healthBar", "share", "reset", "rotL", "rotR", "zoomIn", "zoomOut", "center", "ovLinks", "ovLabels",
+          "logHello", "logData", "logAnts", "logRoutes", "mapTitle", "worldTitle", "menuMore", "hud", "dock", "campaign")
+
+
+def words(name: str) -> dict:
+    """The protocol's own English strings: the "<name>" scope of the shell's i18n/en.json."""
+    with open(os.path.join(SHELL, "i18n", "en.json"), encoding="utf-8") as f:
+        scope = json.load(f).get(name.lower())
+    if not scope:
+        sys.exit(f'protocol_page.py: i18n/en.json has no "{name.lower()}" scope')
+    return scope
+
+
+def flat(scope: dict, prefix: str = "") -> list[tuple[str, str]]:
+    """A scope's strings as (key, text) pairs: {"ui": {"title": "x"}} is [("ui.title", "x")]."""
+    out = []
+    for k, v in scope.items():
+        out += flat(v, f"{prefix}{k}.") if isinstance(v, dict) else [(prefix + k, v)]
+    return out
+
+
+def page(html: str, name: str) -> str:
+    """The shell's index.html as `name`'s page. Fails on a shell it no longer understands."""
+    def need(ok: bool, what: str) -> None:
+        if not ok:
+            sys.exit(f"protocol_page.py: the shell's index.html changed: {what}")
+    own = words(name)
+    title, desc = own.get("ui", {}).get("title"), own.get("ui", {}).get("description")
+    need(bool(title and desc), f'no "{name.lower()}.ui.title" or ".ui.description" in i18n/en.json')
+    html, dropped = ONLY.subn("", html)
+    need(dropped > 0 and "AHN-ONLY" not in html, "no <!--AHN-ONLY--> block, or one that is not closed")
+    for pattern, text in ((r'(<title data-i18n="ui\.title">).*?(</title>)', title),
+                          (r'(<meta name="description" data-i18n-attr="content:ui\.description" content=").*?(">)', desc)):
+        html, n = re.subn(pattern, lambda m: m.group(1) + render_hub.E(text) + m.group(2), html, count=1, flags=re.DOTALL)
+        need(n == 1, f"no {pattern}")
+    # The breadcrumb: the site, this protocol's project page, this page.
+    need(html.count('href="/projects/AntHocNet/"') == 2, "the breadcrumb's two links to the project page")
+    html = html.replace('href="/projects/AntHocNet/"', f'href="/projects/{name}/"')
+    # The protocol's own words, written into the markup too: what a reader without scripts and a
+    # crawler see is what the page shows once its strings load.
+    for key, text in flat(own):
+        html = re.sub(rf'(data-i18n="{re.escape(key)}"[^>]*>)[^<]*(<)', lambda m: m.group(1) + render_hub.E(text) + m.group(2), html)
+        html = re.sub(rf'(<(\w+)[^>]*data-i18n-html="{re.escape(key)}"[^>]*>).*?(</\2>)', lambda m: m.group(1) + text + m.group(3),
+                      html, flags=re.DOTALL)
+    need(html.count("<!--AHN-TOPBAR-->") == 1, "the top bar's marker")
+    html = html.replace("<!--AHN-TOPBAR-->", render_hub.topbar("../"))
+    sheet = '<link rel="stylesheet" href="css/learn.css">'
+    need(html.count(sheet) == 1, "the style sheet link")
+    # The head of a hub page (#29), then the tokens before the page's own sheet; theme.js is a
+    # plain script, so the page never paints in the wrong theme.
+    head = render_hub.seo(title, desc, "../", f"{name}/", None)
+    head += '<link rel="stylesheet" href="shell/tokens.css"><link rel="stylesheet" href="shell/shell.css">\n  ' + sheet
+    head += '\n  <script src="shell/theme.js"></script>'
+    html = html.replace(sheet, head)
+    rest = re.sub(r'<header class="ahn-bar".*?</header>', "", html, flags=re.DOTALL)
+    need("AntHocNet" not in rest and "anthocnet" not in rest, "AntHocNet is named outside an AHN-ONLY block")
+    for i in NEEDED:
+        need(f'id="{i}"' in html, f'id="{i}" is gone, and app.js reads it')
+    return html
+
+
+def build(name: str, module: str, out: str) -> None:
+    low = name.lower()
+    own = os.path.join(ROOT, "site", low, "site", "js", "protocol.js")
+    for f in (own, os.path.join(module, f"{low}.js"), os.path.join(module, f"{low}.wasm")):
+        if not os.path.isfile(f):
+            sys.exit(f"protocol_page.py: {f} is missing")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(os.path.join(out, "css"))
+    shutil.copyfile(os.path.join(SHELL, "css", "learn.css"), os.path.join(out, "css", "learn.css"))
+    shutil.copytree(os.path.join(SHELL, "js"), os.path.join(out, "js"))
+    shutil.copytree(os.path.join(SHELL, "i18n"), os.path.join(out, "i18n"))
+    os.makedirs(os.path.join(out, "shell"))
+    for a in render_hub.SHELL_ASSETS:
+        shutil.copyfile(os.path.join(ASSETS, a), os.path.join(out, "shell", a))
+    shutil.copyfile(own, os.path.join(out, "js", "protocol.js"))
+    # The module and its glue arrive as a pair: both URLs carry the WASM's hash (as AntHocNet's build-site.sh).
+    with open(os.path.join(module, f"{low}.wasm"), "rb") as f:
+        wasm = f.read()
+    v = hashlib.sha256(wasm).hexdigest()[:12]
+    with open(os.path.join(out, f"{low}.wasm"), "wb") as f:
+        f.write(wasm)
+    with open(os.path.join(module, f"{low}.js"), encoding="utf-8") as f:
+        glue = f.read()
+    if f"{low}.wasm" not in glue:
+        sys.exit(f"protocol_page.py: {low}.js does not name {low}.wasm")
+    with open(os.path.join(out, f"{low}.js"), "w", encoding="utf-8") as f:
+        f.write(glue.replace(f"{low}.wasm", f"{low}.wasm?v={v}"))
+    engine = os.path.join(out, "js", "engine.js")
+    with open(engine, encoding="utf-8") as f:
+        src = f.read()
+    if src.count(IMPORT) != 1:
+        sys.exit("protocol_page.py: engine.js no longer imports the module as expected")
+    with open(engine, "w", encoding="utf-8") as f:
+        f.write(src.replace(IMPORT, f"import createAntHocNet from '../{low}.js?v={v}';"))
+    with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
+        html = page(f.read(), name)
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v})")
+
+
+def self_test() -> None:
+    """The real shell, as ARA's page: what must hold without a browser."""
+    with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
+        shell = f.read()
+    html = page(shell, "ARA")
+    own = words("ARA")
+    assert f"<title data-i18n=\"ui.title\">{render_hub.E(own['ui']['title'])}</title>" in html, html[:400]
+    assert f'<link rel="canonical" href="{render_hub.SITE}/ARA/">' in html and 'property="og:title"' in html
+    assert html.count('class="ahn-bar"') == 1 and "ahn-row2" not in html and 'href="../AntHocNet/"' in html
+    assert 'href="/projects/ARA/"' in html and "AHN-" not in html
+    assert f">{render_hub.E(own['ui']['hub']['intro'])}</p>" in html and f">{own['ui']['inspHint']}</p>" in html, "its own words in the markup"
+    assert 'data-i18n="crumb.project">ARA</a>' in html
+    for gone in ('id="missionWin"', 'id="benchWin"', 'id="kitExport"', 'id="hubCampaign"', 'id="ovPheromone"',
+                 'href="docs/', 'href="api/', "manifest.webmanifest", "offline.js", "<noscript>"):
+        assert gone not in html, gone
+    assert html.index("shell/tokens.css") < html.index("css/learn.css") < html.index("shell/theme.js")
+    # A shell it no longer understands is refused, not guessed at.
+    for broken in (shell.replace("<!--/AHN-ONLY-->", "", 1), shell.replace("<!--AHN-TOPBAR-->", ""),
+                   shell.replace('id="inspBody"', 'id="x"'), shell.replace("<!--AHN-ONLY-->\n  <noscript>", "  <noscript>")):
+        try:
+            page(broken, "ARA")
+        except SystemExit as e:
+            assert "the shell's index.html changed" in str(e), e
+        else:
+            raise AssertionError("a broken shell was accepted")
+    try:
+        words("NoSuchProtocol")
+    except SystemExit as e:
+        assert "no \"nosuchprotocol\" scope" in str(e), e
+    else:
+        raise AssertionError("a protocol with no strings was accepted")
+    print("protocol_page.py self-test: ok")
+
+
+def main(argv) -> int:
+    if argv == ["--self-test"]:
+        self_test()
+        return 0
+    if len(argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    build(*argv)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

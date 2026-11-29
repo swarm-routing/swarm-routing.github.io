@@ -26,6 +26,7 @@ TOOLS = [
     "release_sync.py",
     "render_hub.py",
     "llms_txt.py",
+    "protocol_page.py",
     "check_tokens.py",
     "check_image_refs.py",
 ]

@@ -183,6 +183,10 @@
       ],
       "links": [
         [
+          "Play in the browser",
+          "/ARA/"
+        ],
+        [
           "Repository",
           "https://github.com/swarm-routing/ARA"
         ],
