@@ -86,7 +86,7 @@ class Diagram:
                f'<title id="{i}-title">{E(self.title)}</title><desc id="{i}-desc">{E(self.desc)}</desc>'
                f'{defs}{"".join(self.parts)}</svg>')
         cap = f"<figcaption>{self.caption}</figcaption>" if self.caption else ""
-        return f'<figure class="fig" id="{i}"><div class="fig-scroll">{svg}</div>{cap}</figure>'
+        return f'<figure class="fig" id="{i}"><div class="fig-scroll" tabindex="0" role="group" aria-labelledby="{i}-title">{svg}</div>{cap}</figure>'
 
 
 def clip(cx, cy, w, h, tx, ty):
