@@ -111,14 +111,20 @@ async function axe(page) {
 }
 
 const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/'].concat(projects.map((p) => `projects/${p.id}/`));
-for (const scheme of ['light', 'dark']) {
-  for (const u of urls) {
-    const { page, errors } = await open(u, scheme);
-    const bad = await axe(page);
-    for (const v of bad) fail(`${u || '/'} (${scheme}): axe ${v.impact} ${v.id}: ${v.help} [${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}]`);
-    for (const e of errors) fail(`${u || '/'} (${scheme}): ${e}`);
-    if (!bad.length && !errors.length) console.log(`ok: ${u || '/'} (${scheme}) — axe clean, no errors`);
-    await page.close();
+// At a desktop and a phone width (#373): a diagram or a table that fits at
+// 1280 px scrolls sideways at 390 px, and rules about scroll containers
+// (scrollable-region-focusable) only apply once it does.
+for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390 px', { width: 390, height: 844 }]]) {
+  for (const scheme of ['light', 'dark']) {
+    for (const u of urls) {
+      const { page, errors } = await open(u, scheme, viewport);
+      const bad = await axe(page);
+      const at = `${u || '/'} (${scheme}, ${name})`;
+      for (const v of bad) fail(`${at}: axe ${v.impact} ${v.id}: ${v.help} [${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}]`);
+      for (const e of errors) fail(`${at}: ${e}`);
+      if (!bad.length && !errors.length) console.log(`ok: ${at} — axe clean, no errors`);
+      await page.close();
+    }
   }
 }
 

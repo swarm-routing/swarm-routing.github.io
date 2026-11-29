@@ -836,7 +836,7 @@ def repos_section(data) -> str:
 renames of 2026-11-22. Within layer 4, {" and ".join(E(x) for x in ai) or "none"} are the organisation's
 AI repositories: the agent skills and the MCP server agents use. Private repositories are never listed.</p>
 {fig}
-<div class="table-scroll"><table class="tree"><caption class="sr">Public repositories of swarm-routing</caption>
+<div class="table-scroll" tabindex="0" role="group" aria-label="Public repositories of swarm-routing"><table class="tree"><caption class="sr">Public repositories of swarm-routing</caption>
 <thead><tr><th scope="col">Repository</th><th scope="col">Layer</th><th scope="col">Role</th><th scope="col">Packages</th><th scope="col">Licence</th><th scope="col">State</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div></section>
 """
@@ -856,7 +856,7 @@ def roadmap_section(data) -> str:
 swarm-core, run by an adapter per runtime. On {E(rm["asOf"])} the maintainer split the plan into what is scheduled
 now and what is planned for later (ROADMAP decision 23); a deferred item keeps its epic and starts only when the
 maintainer re-plans it. The record is the <a href="{E(rm["source"])}">ROADMAP</a>.</p>
-<div class="table-scroll"><table class="tree"><caption class="sr">The four layers</caption>
+<div class="table-scroll" tabindex="0" role="group" aria-label="The four layers"><table class="tree"><caption class="sr">The four layers</caption>
 <thead><tr><th scope="col">Layer</th><th scope="col">Responsibility</th></tr></thead><tbody>{layers}</tbody></table></div>
 <div class="rules">
 <article><h3>Now: scheduled</h3><ul>{items(rm["now"])}</ul></article>
@@ -1344,7 +1344,7 @@ AntHocNet, whose CI fetches this adapter.</p>
 gates and ships it (<code>.github/workflows/pages.yml</code>). A newer core reaches the site only through a
 <code>protocols.lock</code> bump pull request, which runs every step before anything is published.</p>
 {dg.pipeline("pl-deploy", "From a pinned commit to the live site", "The deploy pipeline: pin the commit in protocols.lock, check the protocol out at it, overlay this repository's browser adapter as its web directory, compile the core to WebAssembly, assemble the game, docs, API and hub, prove parity, run the tests, crawls and browser smokes with axe, deploy from main to GitHub Pages, and smoke the live site.", "Pull requests run steps 1 to 7; main also deploys and verifies the live site.", [("1 pin", ["protocols.lock", "40-char SHA"], ""), ("2 fetch", ["checkout", "at the pin"], ""), ("3 overlay", ["site/anthocnet", "→ its web/"], ""), ("4 compile", ["core → WASM", "emsdk 4.0.10"], "d-contract"), ("5 assemble", ["game · docs · API", "hub · this page"], ""), ("6 prove", ["parity", "byte-identical"], "d-good"), ("7 check", ["tests · crawls", "smokes + axe"], "d-good"), ("8 deploy", ["main only", "GitHub Pages"], ""), ("9 verify", ["live smoke", "module hash"], "d-good")], bw=140, wrap=5)}
-<div class="table-scroll"><table class="tree"><caption class="sr">The pipeline step by step</caption>
+<div class="table-scroll" tabindex="0" role="group" aria-label="The pipeline step by step"><table class="tree"><caption class="sr">The pipeline step by step</caption>
 <thead><tr><th scope="col">Step and where</th><th scope="col">What happens</th><th scope="col">Run it</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <p class="note">The full write-up, with the local commands and the toolchain pins, is
@@ -1432,7 +1432,7 @@ def project_page(p, pins, data, sink=None) -> str:
 <section aria-labelledby="d-t"><h2 id="d-t">Diagrams</h2>{figs}</section>
 <section aria-labelledby="s-t"><h2 id="s-t">Package structure</h2>
 <p class="intro">The repository's layout, its licence per directory (<code>LICENSING.md</code>) and what exists today.</p>
-<div class="table-scroll"><table class="tree"><caption class="sr">Directories of {E(p['repo'])}</caption>
+<div class="table-scroll" tabindex="0" role="group" aria-label="Directories of {E(p['repo'])}"><table class="tree"><caption class="sr">Directories of {E(p['repo'])}</caption>
 <thead><tr><th scope="col">Path</th><th scope="col">What</th><th scope="col">Licence</th><th scope="col">State</th></tr></thead>
 <tbody>{tree}</tbody></table></div></section>
 <section aria-labelledby="c-t"><h2 id="c-t">Where it sits in the colony</h2>
@@ -1578,7 +1578,7 @@ def images_page(img, data) -> str:
                 f'<td>{E(r["created"] or "—")}</td><td class="img-n">{E(size_mb(r["size"]))}</td></tr>')
 
     def table(p, rows, cap) -> str:
-        return (f'<div class="table-scroll"><table class="tree img-t"><caption class="sr">{E(cap)}</caption>'
+        return (f'<div class="table-scroll" tabindex="0" role="group" aria-label="{E(cap)}"><table class="tree img-t"><caption class="sr">{E(cap)}</caption>'
                 f'<thead><tr><th scope="col">Tags</th><th scope="col">Profile</th><th scope="col">Base</th>'
                 f'<th scope="col">Digest</th><th scope="col">Created</th><th scope="col">Size</th></tr></thead>'
                 f'<tbody>{"".join(row(p, r) for r in rows)}</tbody></table></div>')
