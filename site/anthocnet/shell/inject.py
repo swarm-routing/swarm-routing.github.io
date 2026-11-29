@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import sys
+from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLACES = ("guide", "lab", "shop", "arch")  # AntHocNet's own places: the bar's second row
@@ -102,6 +103,21 @@ def inject_page(html: str, root: str, active: str | None, assets: str,
     return html
 
 
+# Where the game is served: a page's canonical link is its own address under it (#29).
+SITE = "https://swarm-routing.github.io/AntHocNet/"
+
+
+def canonical(html: str, path: str) -> str:
+    """Add the page's canonical link: its own address, `path` under SITE (an
+    index.html is its directory). Idempotent."""
+    if 'rel="canonical"' in html:
+        return html
+    path = path.replace(os.sep, "/")
+    if path == "index.html" or path.endswith("/index.html"):
+        path = path[:-len("index.html")]
+    return html.replace("</head>", f'<link rel="canonical" href="{SITE}{quote(path)}">\n</head>', 1)
+
+
 def boot_script(assets: str) -> str:
     if not assets.startswith((".", "/")):
         assets = "./" + assets  # a bare specifier is not a relative module URL
@@ -121,7 +137,7 @@ def game(site: str) -> None:
         if not MARKER.search(html):
             sys.exit(f"inject.py: {path} has no <!--AHN-TOPBAR--> marker")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(inject_page(html, "./", None, "shell/"))
+            f.write(canonical(inject_page(html, "./", None, "shell/"), name))
     copy_assets(os.path.join(site, "shell"))
 
 
@@ -148,6 +164,7 @@ def api(apidir: str) -> None:
             out = _api_crumb(out, name, up)
             out = _api_icon_links(out)
             out = _api_landmarks(out)
+            out = canonical(out, "api/" + os.path.relpath(p, apidir))
             if out != html:
                 with open(p, "w", encoding="utf-8") as f:
                     f.write(out)
@@ -310,6 +327,12 @@ def self_test() -> None:
         assert pages["api"].count('role="heading" aria-level="1"') == 1 and pages["api"].count('role="main"') == 1, pages["api"]
         assert '<meta name="description" content="AntHocNet: anthocnet::core::X Class Reference">' in pages["api"]
         assert _api_landmarks(pages["api"]) == pages["api"]
+        # #29: each page's canonical link is its own address; an index.html is its directory; added once.
+        assert f'<link rel="canonical" href="{SITE}">' in read(site, "index.html")
+        assert f'<link rel="canonical" href="{SITE}workshop.html">' in read(site, "workshop.html")
+        assert f'<link rel="canonical" href="{SITE}api/">' in read(apidir, "index.html")
+        assert f'<link rel="canonical" href="{SITE}api/classX.html">' in pages["api"]
+        assert canonical(pages["api"], "api/classX.html") == pages["api"] and "canonical" not in read(apidir, "search", "all_0.html")
     print("inject.py self-test: ok")
 
 
