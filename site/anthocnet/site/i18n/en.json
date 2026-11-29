@@ -206,7 +206,8 @@
       "next": "next data packet",
       "noteDist": "The last column is the core's own probability for the next data packet: pheromone raised to β = 20, normalised. The strongest trail wins almost always — almost.",
       "noteNone": "No pheromone toward this destination yet: a packet here would wait while a reactive ant searches.",
-      "watched": "This is the destination being watched."
+      "watched": "This is the destination being watched.",
+      "sent": "Sent so far: {list}"
     },
     "st": {
       "ants": "ants {n}",

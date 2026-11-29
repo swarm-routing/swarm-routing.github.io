@@ -11,6 +11,7 @@ import { initCampaign, isCampaignHash } from './campaign/campaign.js';
 import { initBench } from './bench.js';
 import { renderAnt } from './xray.js';
 import { setTunable } from './tunables.js';
+import { PROTOCOL, entries } from './protocol.js';
 import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
@@ -387,16 +388,19 @@ function pheromoneEdges(w, wallNow) {
   if (phCache.world === w && phCache.watch === d && wallNow - phCache.at < 200) return phCache.edges;
   const dsts = new Set(playground.flows.map((f) => f.dst));
   if (d >= 0) dsts.add(d);
-  const out = [];
-  for (const dst of dsts) {
-    for (let n = 0; n < w.nodeCount(); n++) {
-      if (n === dst) continue;
-      const row = w.pheromone(n, dst); // [neighbour, regular, virtual] per entry, as the core holds them
-      for (let k = 0; k < row.length; k += 3) {
-        if (row[k + 1] > 0 || row[k + 2] > 0) out.push({ from: n, to: row[k], reg: row[k + 1], virt: row[k + 2], watched: dst === d });
-      }
+  // One edge per (holder, destination, next hop): the value of the route
+  // data may follow there and of the hint beside it, as the protocol reports them.
+  const edges = new Map();
+  for (let n = 0; n < w.nodeCount(); n++) {
+    for (const e of entries(w.inspect(n))) {
+      if (!dsts.has(e.dest) || n === e.dest) continue;
+      const key = `${e.dest}:${n}:${e.to}`;
+      let edge = edges.get(key);
+      if (!edge) edges.set(key, edge = { from: n, to: e.to, value: 0, hint: 0, watched: e.dest === d });
+      if (e.weight < 0) edge.hint = e.value; else edge.value = e.value;
     }
   }
+  const out = [...edges.values()];
   phCache = { at: wallNow, world: w, watch: d, edges: out };
   return out;
 }
@@ -415,9 +419,8 @@ function strongestRoutes(w) {
     const seen = new Set(path);
     let cur = f.src;
     while (cur !== f.dst && path.length < 40) {
-      const row = w.pheromone(cur, f.dst);
-      let best = -1, bestTau = 0;
-      for (let k = 0; k < row.length; k += 3) if (row[k + 1] > bestTau) { bestTau = row[k + 1]; best = row[k]; }
+      let best = -1, bestValue = 0;
+      for (const e of entries(w.inspect(cur))) if (e.dest === f.dst && e.weight >= 0 && e.value > bestValue) { bestValue = e.value; best = e.to; }
       if (best < 0 || seen.has(best)) break;
       path.push(best); seen.add(best); cur = best;
     }
@@ -482,31 +485,39 @@ function renderInspector(w) {
   $('inspHint').hidden = true;
   const d = playground.watch;
   const up = w.positions()[4 * i + 3] > 0;
-  const dests = Array.from(w.destinations(i));
+  const info = w.inspect(i);
+  const all = entries(info);
+  const dests = new Set(all.filter((e) => e.weight >= 0).map((e) => e.dest));
   const frag = document.createDocumentFragment();
   const p = document.createElement('p');
   const v = R.speedOf(i);
   const motion = playground.worldId === 'satellite' ? '' : ` · <span class="chip">${v > 0.05 ? t('app.insp.moving', { v: num(v, 1) }) : t('app.insp.still')}</span>`;
-  p.innerHTML = `<strong>${t('app.insp.node', { n: i })}</strong> · ${t(up ? 'app.insp.on' : 'app.insp.off')}${motion} · ${t('app.insp.summary', { q: w.pendingCount(i), d: dests.length })}`;
+  p.innerHTML = `<strong>${t('app.insp.node', { n: i })}</strong> · ${t(up ? 'app.insp.on' : 'app.insp.off')}${motion} · ${t('app.insp.summary', { q: info.held, d: dests.size })}`;
   frag.append(p);
   if (d >= 0 && d !== i) {
-    const row = w.pheromone(i, d);
-    const dist = w.distribution(i, d, -1);
-    const prob = new Map();
-    for (let k = 0; k < dist.length; k += 2) prob.set(dist[k], dist[k + 1]);
-    const rows = [];
-    for (let k = 0; k < row.length; k += 3) rows.push([row[k], row[k + 1], row[k + 2]]);
-    rows.sort((a, b) => (prob.get(b[0]) || 0) - (prob.get(a[0]) || 0) || b[1] - a[1]);
+    // One row per next hop: its value under each of the protocol's labels,
+    // and the chance the protocol gives it for the next data packet.
+    const byHop = new Map();
+    for (const e of all) {
+      if (e.dest !== d) continue;
+      let r = byHop.get(e.to);
+      if (!r) byHop.set(e.to, r = { to: e.to, chance: 0, values: {} });
+      r.values[e.label] = e.value;
+      if (e.weight >= 0) r.chance = e.weight;
+    }
+    const first = PROTOCOL.labels[0].key;
+    const rows = [...byHop.values()].sort((a, b) => b.chance - a.chance || (b.values[first] || 0) - (a.values[first] || 0));
+    const routed = all.some((e) => e.dest === d && e.weight >= 0);
     const tbl = document.createElement('table');
     tbl.className = 'ph';
     tbl.innerHTML = `<caption>${t('app.insp.caption', { d })}</caption>
-      <thead><tr><th>${t('app.insp.via')}</th>${apiTh(t('app.insp.reg'), 'PheromoneTable', 'getPheromoneRegular')}${apiTh(t('app.insp.vir'), 'PheromoneTable', 'getPheromoneVirtual')}${apiTh(t('app.insp.next'), 'PheromoneTable', 'nextHopDistribution')}</tr></thead>`;
+      <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...l.api)).join('')}${apiTh(t('app.insp.next'), ...PROTOCOL.chance)}</tr></thead>`;
     tbl.querySelectorAll('a[data-member]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openMember(a.dataset.cls, a.dataset.member); }));
     const tb = document.createElement('tbody');
-    for (const [nb, reg, vir] of rows) {
-      const pr = prob.get(nb) || 0;
+    for (const r of rows) {
+      const pr = r.chance;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>n${nb}</td><td>${reg ? num(reg, 2) : '—'}</td><td>${vir ? num(vir, 2) : '—'}</td>
+      tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], 2) : '—'}</td>`).join('')}
         <td><span class="bar" style="width:${Math.round(pr * 56)}px"></span> ${num(pr * 100, pr > 0 && pr < 0.01 ? 2 : 0)}%</td>`;
       tb.append(tr);
     }
@@ -514,12 +525,18 @@ function renderInspector(w) {
     frag.append(tbl);
     const note = document.createElement('p');
     note.className = 'muted small';
-    note.textContent = dist.length
+    note.textContent = routed
       ? t('app.insp.noteDist')
       : t('app.insp.noteNone');
     frag.append(note);
   } else if (d === i) {
     frag.append(Object.assign(document.createElement('p'), { className: 'muted small', textContent: t('app.insp.watched') }));
+  }
+  // What this node has sent so far, by the protocol's own types.
+  const sent = Object.entries(info.counters).filter(([, n]) => n > 0);
+  if (sent.length) {
+    frag.append(Object.assign(document.createElement('p'), { className: 'small insp-sent',
+      textContent: t('app.insp.sent', { list: sent.map(([name, n]) => `${t(PROTOCOL.type(name))} ${num(n, 0)}`).join(' · ') }) }));
   }
   // X-ray (#637): this node's last few ant transmissions, as bytes.
   const recent = (nodeAnts.get(i) || []).slice().reverse();

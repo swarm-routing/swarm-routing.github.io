@@ -185,6 +185,7 @@ jobs:
           node web/test/experiment.test.mjs "$GITHUB_WORKSPACE/_site/AntHocNet"
           node web/test/levels.mjs "$GITHUB_WORKSPACE/_site/AntHocNet"
           node web/test/labs.mjs "$GITHUB_WORKSPACE/_site/AntHocNet"
+          node web/test/inspect.test.mjs "$GITHUB_WORKSPACE/_site/AntHocNet"
       - name: Browser smokes + axe (AntHocNet's game/docs/API, the hub and every project space)
         if: steps.changes.outputs.docs-only != 'true'
         run: |

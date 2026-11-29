@@ -61,6 +61,50 @@ val links(const World& w) {
     return val::global("Int32Array").new_(typed_memory_view(out.size(), out.data()));
 }
 
+/// What node `n`'s protocol holds, in neutral terms (ADR-0002 item 7), as
+/// its glue reports it through arena_sim::Inspector:
+///   held      data packets waiting for a route
+///   routes    flat [destination, nextHop, weight, value, label, ...]; weight
+///             is the chance of that next hop for data, or -1 for a hint (an
+///             entry data does not follow); label indexes `labels`
+///   labels    the protocol's names for its kinds of entry
+///   counters  control frames sent so far, by the protocol's type name
+/// Before start() a node has no protocol yet: everything is empty.
+val inspect(const arena_sim::World& w, int n) {
+    struct Collect final : arena_sim::Inspector {
+        std::vector<double> rows;
+        std::vector<std::string> labels;
+        int queued = 0;
+        val counters = val::object();
+        double label(const char* name) {
+            for (std::size_t i = 0; i < labels.size(); ++i)
+                if (labels[i] == name) return static_cast<double>(i);
+            labels.emplace_back(name);
+            return static_cast<double>(labels.size() - 1);
+        }
+        void route(int dest, int nextHop, double weight, double value, const char* l) override {
+            rows.insert(rows.end(), {static_cast<double>(dest), static_cast<double>(nextHop),
+                                     weight, value, label(l)});
+        }
+        void hint(int dest, int nextHop, double value, const char* l) override {
+            route(dest, nextHop, -1, value, l);
+        }
+        void held(int packets) override { queued = packets; }
+        void counter(const char* type, std::uint64_t sent) override {
+            counters.set(std::string(type), static_cast<double>(sent));
+        }
+    } c;
+    if (n >= 0 && n < w.nodeCount() && w.protocol(n)) w.protocol(n)->inspect(c);
+    val out = val::object();
+    out.set("held", c.queued);
+    out.set("routes", val::global("Float64Array").new_(typed_memory_view(c.rows.size(), c.rows.data())));
+    val names = val::array();
+    for (const std::string& l : c.labels) names.call<void>("push", l);
+    out.set("labels", names);
+    out.set("counters", c.counters);
+    return out;
+}
+
 /// Node `n`'s pheromone row for `dest`: flat [neighbour, regular, virtual, ...]
 /// straight from the core's PheromoneTable (no recomputation).
 val pheromone(const World& w, int n, int dest) {
@@ -257,7 +301,8 @@ EMSCRIPTEN_BINDINGS(anthocnet) {
         .function("range", &arena_sim::World::range)
         .function("blocksX", &arena_sim::World::urbanBlocksX)
         .function("blocksY", &arena_sim::World::urbanBlocksY)
-        .function("streetWidth", &arena_sim::World::streetWidth);
+        .function("streetWidth", &arena_sim::World::streetWidth)
+        .function("inspect", &inspect);
     // AntHocNet's world: built by name, plus what reads or sets AntHocNet's
     // core (the pheromone table, Config, the link metric, the X-ray) and the
     // helpers that still take this type.

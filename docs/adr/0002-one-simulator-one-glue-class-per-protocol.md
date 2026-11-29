@@ -270,6 +270,27 @@ through `setTunable`.
   takes the name.
 - **Reading is the same list.** There is no `getTunable`: a page that wants
   one value reads it from `tunables()`.
-- **Still to come for item 7:** `inspect` (routes and counters in neutral
-  terms) replaces `pheromone`, `destinations` and `distribution` in Free
-  play, in a PR of its own.
+
+**Step 3 (what the UI may read, item 7).** `IProtocolNode::inspect` reports
+through `arena_sim::Inspector`, and the world's binding `inspect(node)`
+returns it as `{held, routes, labels, counters}`. Free play's pheromone
+overlay, its strongest-route line and the inspector panel read only that;
+`site/js/protocol.js` holds what a page needs beyond it (the i18n key and the
+API member behind each label). `test/inspect.test.mjs` checks that, for
+AntHocNet, it is the core's own table, queue and sent ants on every node.
+
+- **A route and a hint.** `route(destination, nextHop, weight, value,
+  label)` is a next hop data may take, `weight` being the chance the protocol
+  gives it for the next data packet (AntHocNet: the core's
+  `nextHopDistribution`, not recomputed). `hint(...)` is an entry the
+  protocol holds that data does not follow (AntHocNet's virtual pheromone);
+  the binding gives it weight -1. The sketch had one kind of entry.
+- **`value` beside `weight`.** The protocol's own number (the pheromone) is
+  reported as it is: the map draws trails by it, as before, and the inspector
+  shows it. A weight alone would have hidden what the game teaches.
+- **`held` and counters.** The pending queue's length, and the control
+  frames a node handed to its radio by the protocol's type name, counted by
+  the glue for inspection only.
+- **AntHocNet's own readers stay** (`pheromone`, `distribution`,
+  `destinations`, `pendingCount`) for the modes that are AntHocNet's (item
+  8): the missions, the campaign and the Workshop.

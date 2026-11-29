@@ -65,7 +65,9 @@ w.advanceTo(10);                      // simulated seconds
 w.positions();      // Float64Array [x, y, z, up, ...]
 w.links();          // Int32Array [a, b, ...] current radio links
 w.drainEvents();    // Float64Array [t, kind, node, peer, a, b, v, ...]
-w.pheromone(0, 29); // Float64Array [neighbour, regular, virtual, ...]
+w.inspect(0);       // {held, routes: [destination, nextHop, weight, value, label, ...], labels, counters}:
+                    // what node 0's protocol holds, in terms no protocol owns (ADR-0002 item 7)
+w.pheromone(0, 29); // Float64Array [neighbour, regular, virtual, ...]: AntHocNet's own reader
 w.moveNode(3, 500, 500, 0); w.setNodeUp(5, false);
 w.setNodeRange(3, 120); w.nodeRange(3);   // device radio (#568)
 w.delete();

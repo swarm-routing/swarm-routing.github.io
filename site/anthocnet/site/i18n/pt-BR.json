@@ -206,7 +206,8 @@
       "next": "próximo pacote de dados",
       "noteDist": "A última coluna é a própria probabilidade do núcleo para o próximo pacote de dados: feromônio elevado a β = 20, normalizado. A trilha mais forte vence quase sempre — quase.",
       "noteNone": "Ainda não há feromônio em direção a este destino: um pacote aqui esperaria enquanto uma formiga reativa procura.",
-      "watched": "Este é o destino em observação."
+      "watched": "Este é o destino em observação.",
+      "sent": "Enviado até agora: {list}"
     },
     "st": {
       "ants": "formigas {n}",

@@ -220,8 +220,47 @@ void AntNode::execute(const std::vector<RouteDecision>& ds) {
     }
 }
 
+namespace {
+// The ant types, in the order of AntNode::sent_, with the names inspect() reports.
+const struct {
+    core::AntType type;
+    const char* name;
+} kAntTypes[] = {{core::AntType::Hello, "hello"},
+                 {core::AntType::Reactive, "reactive"},
+                 {core::AntType::Proactive, "proactive"},
+                 {core::AntType::Repair, "repair"},
+                 {core::AntType::LinkFail, "linkfail"}};
+}  // namespace
+
+void AntNode::inspect(arena_sim::Inspector& out) const {
+    out.held(pendingCount());
+    for (std::size_t i = 0; i < 5; ++i) out.counter(kAntTypes[i].name, sent_[i]);
+    if (!logic_) return;
+    const auto& table = logic_->table();
+    for (NodeAddress dest : table.regularDestinations()) {
+        // The distribution the core samples a data next hop from, as it is:
+        // nothing is recomputed here.
+        const auto chance = table.nextHopDistribution(dest, false, config_.betaData);
+        for (NodeAddress nb : table.neighbors()) {
+            const double tau = table.getPheromoneRegular(dest, nb);
+            if (!(tau > 0)) continue;
+            double p = 0;
+            for (const auto& e : chance)
+                if (e.first == nb) p = e.second;
+            out.route(dest, nb, p, tau, "regular");
+        }
+    }
+    for (NodeAddress dest : table.virtualDestinations())
+        for (NodeAddress nb : table.neighbors()) {
+            const double tau = table.getPheromoneVirtual(dest, nb);
+            if (tau > 0) out.hint(dest, nb, tau, "virtual");
+        }
+}
+
 void AntNode::sendAnt(const AntMessage& m, int to) {
     if (!host_.up()) return;
+    for (std::size_t i = 0; i < 5; ++i)
+        if (kAntTypes[i].type == m.type) ++sent_[i];
     Frame f;
     f.kind = FrameKind::Control;
     f.bytes = core::codec::serialize(m);

@@ -627,7 +627,7 @@ export class IsoRenderer {
   drawTrails(pos, edges) {
     const { ctx, colors: c } = this;
     let peak = this.phPeak || 0;
-    for (const e of edges) peak = Math.max(peak, e.reg, e.virt);
+    for (const e of edges) peak = Math.max(peak, e.value, e.hint);
     this.phPeak = peak;
     if (!(peak > 0)) return;
     const zf = Math.min(1.5, Math.max(0.8, this.zoom));
@@ -650,8 +650,8 @@ export class IsoRenderer {
       // 0: watched, in view; 1: another flow's; 2, 3: the same two behind the Earth.
       const dim = (e.watched ? 0 : 1) + (this.globe && this.hiddenNode(pos, e.from) ? 2 : 0);
       let half = 0;
-      if (e.reg > 0) {
-        const q = step(e.reg);
+      if (e.value > 0) {
+        const q = step(e.value);
         half = (0.8 + 3.4 * q / STEPS) * zf;
         for (const [grow, map] of [[2.1, glow], [1, core]]) {
           const h0 = half * grow, h1 = h0 * 0.6;
@@ -661,7 +661,7 @@ export class IsoRenderer {
           p.closePath();
         }
       }
-      if (e.virt > 0 && e.watched) {
+      if (e.hint > 0 && e.watched) {
         const off = half + 2.5 * zf;
         const p = bucket(core, 0, dim);
         p.moveTo(a[0] + nx * off, a[1] + ny * off);

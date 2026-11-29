@@ -244,6 +244,27 @@ protected:
     ~IHost() = default;
 };
 
+/// What a node's protocol tells the UI, in terms no protocol owns (ADR-0002
+/// item 7). `label` and `type` are the protocol's own short names (the words
+/// shown come from the site's i18n files under a per-protocol key); `value`
+/// is the protocol's own number, shown as it is.
+struct Inspector {
+    /// A next hop data may take to `destination`: `weight`, in [0, 1], is
+    /// the chance the protocol gives it for the next data packet.
+    virtual void route(int destination, int nextHop, double weight, double value,
+                       const char* label) = 0;
+    /// An entry the protocol holds toward `destination` that data does not
+    /// follow (AntHocNet's virtual pheromone).
+    virtual void hint(int destination, int nextHop, double value, const char* label) = 0;
+    /// Data packets the node holds waiting for a route.
+    virtual void held(int packets) = 0;
+    /// Control frames this node has sent so far, by the protocol's own type.
+    virtual void counter(const char* type, std::uint64_t sent) = 0;
+
+protected:
+    ~Inspector() = default;
+};
+
 /// One protocol's node (ADR-0002 item 2): a glue class over that protocol's
 /// own core/. It translates and carries out; it never chooses a next hop,
 /// scores a route or decides to drop, and it keeps no routing state of its own.
@@ -261,6 +282,9 @@ struct IProtocolNode {
     /// This node was switched off: report every packet it holds as dropped
     /// (DropReason::NodeOff) and forget them.
     virtual void poweredOff() = 0;
+    /// Report what this node holds, read-only, for the UI (ADR-0002 item 7).
+    /// Never called from a decision: nothing here may change the node.
+    virtual void inspect(Inspector& out) const = 0;
     virtual ~IProtocolNode() = default;
 };
 
