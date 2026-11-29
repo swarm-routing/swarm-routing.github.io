@@ -955,7 +955,7 @@ for (const id of ['2.3', '3.3', '4.1', '5.1']) {
 //     tool, the pause button, Run and the next goal are on the screen without
 //     scrolling, each at least 44 px; the rest of the HUD and of the controls
 //     opens from one button each. axe on the level and on the debrief. Then
-//     no sideways scroll from 320 to 430 px.
+//     no sideways scroll, and a field as wide as the screen, from 320 to 720 px.
 for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, colorScheme: scheme });
   const p = await ctx.newPage();
@@ -1068,7 +1068,7 @@ for (const scheme of ['light', 'dark']) {
   if (!bad) console.log(`ok: phone level (${scheme}) — 390x800, touch only: Play, tap to inspect, two fingers to zoom, a drag to pan, a phone carried with Move, 1.1 cleared with ${stars} stars; the field is ${Math.round(100 * seen.map.h / seen.vh)} % of the screen; five tools, pause, Run and the next goal on screen, 44 px; axe clean`);
   await ctx.close();
 }
-for (const width of [320, 360, 430]) {
+for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it ends at 760 px)
   const p = await browser.newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
   await p.goto(base);
   await p.locator('#hubPlay').waitFor({ timeout: 15000 });
@@ -1078,8 +1078,11 @@ for (const width of [320, 360, 430]) {
   await p.locator('#menuMore').tap();
   await p.locator('#hud .hud-more').tap();
   const level = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // The field fills the width: no side column is left beside it.
+  const beside = await p.evaluate(() => Math.round(window.innerWidth - document.querySelector('.map').getBoundingClientRect().width));
   if (front > 1 || level > 1) fail(`phone at ${width} px: scrolls sideways by ${front} px on the start card, ${level} px in a level with everything open`);
-  else console.log(`ok: phone at ${width} px — no sideways scroll on the start card or in a level with the controls and the HUD open`);
+  else if (beside > 40) fail(`phone at ${width} px: the field leaves ${beside} px of the width beside it`);
+  else console.log(`ok: phone at ${width} px — no sideways scroll on the start card or in a level with the controls and the HUD open; the field fills the width`);
   await p.close();
 }
 

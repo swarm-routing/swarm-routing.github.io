@@ -395,7 +395,14 @@ body.in-level .toast { top: auto; bottom: 86px; }
   .menubar.open > .menu { display: flex; flex: 1 1 100%; min-width: 0; }
   .menubar.open > .menu select { flex: 1 1 0; min-width: 0; width: 100%; }
 
-  .desk { padding: 6px 8px 8px; gap: 8px; }
+  /* One column from here down, not only below 680 px: with the tools in the
+     bottom bar, a side column would hold the view buttons alone. */
+  .desk { grid-template-columns: 1fr; padding: 6px 8px 8px; gap: 8px; }
+  .mapwin { order: 1; }
+  .toolbox { order: 2; position: static; }
+  .panels { order: 3; }
+  .toolbox .tools:not(.small) .tool span, .tool kbd { display: none; }
+  .overlays { grid-template-columns: 1fr 1fr; }
   /* The field takes what the three rows above and the tool bar below leave. */
   .map { height: calc(100vh - 236px); height: calc(100dvh - 236px); min-height: 300px; }
   .mapwin > .titlebar { display: none; }
