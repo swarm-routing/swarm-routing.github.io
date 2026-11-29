@@ -889,6 +889,66 @@ for (const scheme of ['light', 'dark']) {
   await p.close();
 }
 
+// 5f. One level of chapters 2, 3, 4 and 5 played to the end through the UI
+//     (#21's criterion, #378), day and night: the level's own par solution,
+//     placed from the dock and answered in the HUD's quiz, then run; axe on
+//     the running HUD (the quiz included) and on the debrief.
+for (const id of ['2.3', '3.3', '4.1', '5.1']) {
+  for (const scheme of ['light', 'dark']) {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.addInitScript({ content: axeSource });
+    await p.addInitScript((upTo) => {
+      // Every level before this one cleared, so its chip is open.
+      const all = ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '2.1', '2.2', '2.3', '2.4', '3.1', '3.2', '3.3', '3.4',
+        '4.1', '4.2', '4.3', '4.4', '5.1'];
+      try { localStorage.setItem('ahn-campaign-v1', JSON.stringify(Object.fromEntries(all.slice(0, all.indexOf(upTo)).map((l) => [l, 3])))); } catch { /* none */ }
+    }, id);
+    const what = `campaign ${id} (${scheme})`;
+    let bad = 0;
+    const axe = async (where) => {
+      const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+        .filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ': ' + x.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
+      if (v.length) { bad++; fail(`${what}, ${where}: ${v.join(' | ')}`); }
+    };
+    try {
+      await p.goto(base + '#campaign');
+      await p.locator(`#campaign .chip-btn[aria-label^="Level ${id},"]`).click({ timeout: 15000 });
+      await p.locator('#campaign button', { hasText: 'Plan' }).click();
+      await p.locator('#hud button', { hasText: 'Run' }).waitFor();
+      const level = await p.evaluate(async (lid) => {
+        const l = (await import('./js/campaign/levels.js')).levelById(lid);
+        return { par: l.par, palette: l.palette.map((x) => x.class) };
+      }, id);
+      for (const step of level.par) {
+        if ('answer' in step) {
+          // Scan while the quiz is on screen: answering rebuilds the HUD without it.
+          await p.locator('#hud .quiz button').nth(step.answer).waitFor();
+          await axe('the quiz');
+          await p.locator('#hud .quiz button').nth(step.answer).click();
+          continue;
+        }
+        const slot = p.locator('#dock .dock-btn').nth(level.palette.indexOf(step.class));
+        if (await slot.getAttribute('aria-pressed') !== 'true') await slot.click();
+        await p.evaluate(async ([x, y]) => { (await import('./js/app.js')).playground.onPlace(x, y); }, [step.x, step.y]);
+      }
+      await p.locator('#hud button', { hasText: 'Run' }).click();
+      await axe('the running HUD');
+      await p.evaluate(async () => { (await import('./js/app.js')).playground.setSpeed(20); });
+      await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 90000 });
+      await axe('the debrief');
+      const stars = await p.evaluate((lid) => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})[lid] || 0, id);
+      if (!stars) fail(`${what}: no stars recorded`);
+      else if (errors.length) fail(`${what}: page errors: ${errors.join(' | ')}`);
+      else if (!bad) console.log(`ok: ${what} — par solution played through the UI to the debrief; cleared with ${stars} stars; axe clean`);
+    } catch (e) {
+      fail(`${what}: did not play to the end: ${String(e.message).split('\n')[0]}`);
+    }
+    await p.close();
+  }
+}
+
 // 4. The default ad hoc world mixes walking and standing phones (#542 follow-up).
 {
   const { p, errors } = await page('#manet?seed=1');
