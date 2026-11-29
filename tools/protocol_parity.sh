@@ -17,7 +17,7 @@
 # comparison gates only once its pin sits on a fixed swarm-core.
 #
 # Usage: tools/protocol_parity.sh <name> <checkout> [seconds=120] [seeds="1 2 7 42"]
-#        <name>: the protocol's directory under site/ (ara, beeadhoc, termite); its CMake
+#        <name>: the protocol's directory under site/ (ara, beeadhoc, termite, hopnet); its CMake
 #        takes the checkout as <NAME>_SRC and builds <name>-web-trace.
 # Env:   BUILD=<dir>  where the two build trees go (default: build/<name>)
 #        FRAMES_GATE=1  a frame whose bytes differ fails the run

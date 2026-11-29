@@ -511,3 +511,22 @@ shows them without a chance:
   `site/termite/test/page.mjs`): 30 s into a quiet field Termite has no
   end-to-end strongest trail yet, so the smoke requires the overlay's
   controls and the table, not a complete trail.
+
+**Step 15 (a fifth protocol behind the seam: HOPNET's trace).** `site/hopnet/`
+is `HopnetNode` over HOPNET's own `core/` at v0.3.0 (the maintainer's pin,
+2026-11-29, #372), with its trace runner and the parity gate. The seam took
+it as it stands:
+
+- **Two core objects, one node.** HOPNET's core is an `IntraZone` and an
+  `InterZone`; its ns-3 adapter carries out the `Outcome` each call returns
+  (decisions in order, a repair timeout, a query delay, a route that became
+  ready). The glue does the same, call for call.
+- **It overhears** (step 12's addition) when the core's Config says so
+  (`queryDetection` and `queryOverhearing`, its defaults): only ants, handed
+  to `InterZone::overhear`.
+- **Link state is a port the world does not answer:** no MAC queue, no
+  service time. The core's own rule for an unknown service time applies
+  (`Config::defaultHopTime`).
+- **Frames are reported, not gating** (it selects through swarm-core:
+  swarm-routing/swarm-core#113, #400). At the pin the two builds agree on
+  every frame's bytes on seeds 1, 2, 7 and 42.
