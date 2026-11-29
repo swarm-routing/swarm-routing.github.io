@@ -161,7 +161,7 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
 // an address under /AntHocNet/ gets the game, docs and API. An address that
 // moved is a stub, not the 404: /AntHocNet/learn/ still lands on the game.
 {
-  const visit = async (url, scheme = 'light', viewport = { width: 1280, height: 900 }) => {
+  const visit = async (url, scheme = 'light', viewport = undefined) => {
     const { page, errors } = await open(url, scheme, viewport);
     // The address itself answers 404: that is the test (one HTTP 404 for it, and
     // the console's one line about it, which names no address). Anything else must load.
@@ -184,6 +184,8 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     ['.github/', ['/projects/org-commons/']],
     ['ns3-toolz/', ['/projects/sim-tools/']],
     ['pipline/', ['/pipeline/']],
+    ['constructor/', []],            // a name every object inherits is not a project
+    ['projects/toString/', []],
     ['AntHocNet/docs/no-such-page/', ['/AntHocNet/', '/AntHocNet/docs/', '/AntHocNet/api/']],
   ];
   let bad = 0;

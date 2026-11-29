@@ -1523,8 +1523,10 @@ NOT_FOUND_JS = """(() => {
     }
     return row[b.length];
   };
-  const to = (key) => (key in D.projects ? ["/projects/" + D.projects[key] + "/", D.projects[key]] : ["/" + key + "/", "/" + key + "/"]);
-  if (name in D.projects) return say("Did you mean", [to(name)]);
+  // Own names only: "constructor" or "toString" in the address is not a project.
+  const known = (key) => Object.hasOwn(D.projects, key);
+  const to = (key) => (known(key) ? ["/projects/" + D.projects[key] + "/", D.projects[key]] : ["/" + key + "/", "/" + key + "/"]);
+  if (known(name)) return say("Did you mean", [to(name)]);
   let best = null, bestD = 3;
   for (const key of Object.keys(D.projects).concat(D.places)) {
     const d = dist(name, key);
