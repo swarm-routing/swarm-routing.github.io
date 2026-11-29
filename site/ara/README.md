@@ -15,7 +15,7 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 | `src/bindings.cpp`, `include/ara_web/xray.h` | the module a page loads (`ara.js`, `ara.wasm`, `createARA`): ARA's `World` on the world's shared embind surface (`arena_sim/bindings.h`), its tunables, and `decode(bytes)` by ARA's own codec |
 | `tools/protocol_parity.sh ara` (in `tools/`, shared with every protocol) | builds the runner natively and to WebAssembly and requires byte-identical traces |
 | `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
-| `test/smoke.mjs` | `/ARA/` in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese |
+| `test/page.mjs` | what `/ARA/` must say, for `test/protocol-smoke.mjs` (the page in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese) |
 | `test/module.test.mjs` | the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
 | `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
 
@@ -52,12 +52,13 @@ truncated as the IP protocol and identification fields are.
   its page has (free play only), how a FANT and a BANT are drawn, the legend,
   and the X-ray's layout for ARA's 16-byte ant;
 - the module, `ara.js` and `ara.wasm`;
-- its words, under `"ara"` in the shell's `i18n/<lang>.json`, read before the
-  shell's own.
+- its words, `site/i18n/<lang>.json` here, put under `"ara"` in the page's
+  copy of the shell's `i18n/<lang>.json` and read before the shell's own
+  (AntHocNet's game downloads none of them).
 
 The shell's blocks between `<!--AHN-ONLY-->` and `<!--/AHN-ONLY-->` (the
 campaign, the drills, the tuning bench, the ns-3 kit, the docs links, the
-offline shell) are left out. `test/smoke.mjs` plays the page in Chromium, day
+offline shell) are left out. `test/protocol-smoke.mjs` plays the page in Chromium, day
 and night, with axe.
 
 ## The trails follow the pin
@@ -88,5 +89,5 @@ source /path/to/emsdk/emsdk_env.sh
 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
 # the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
-node "$repo/site/ara/test/smoke.mjs" "$repo/build/site"
+node "$repo/test/protocol-smoke.mjs" "$repo/build/site" ARA
 ```

@@ -405,3 +405,24 @@ commit of its `main`, Q3 on #372) and its trace runner. One script,
   BeeAdHoc's core can list its foragers.
 - **`inspect()` is checked against the event log**: the scouts, backward
   scouts and swarms each node sent, by name, on three worlds.
+
+**Step 10 (BeeAdHoc's page; the words leave the shell, item 8).**
+`/BeeAdHoc/` is the game's shell with BeeAdHoc's module, built by the same
+`tools/protocol_page.py`. What the second page changed for every protocol:
+
+- **A protocol's words live beside it**: `site/<name>/site/i18n/<lang>.json`,
+  no longer a key inside the shell's `i18n/<lang>.json`. The page builder puts
+  them under `"<name>"` in the page's own copy of the language files (the
+  scope `protocol.js` names), and refuses a language whose keys differ from
+  English. AntHocNet's game downloads no other protocol's words: with ARA's
+  and BeeAdHoc's in the shell it stood at its download budget (280 KB
+  gzipped), and each further protocol would have raised it.
+- **One page smoke**, `test/protocol-smoke.mjs <site> <Name>`, with what is
+  the protocol's own (the names of its control messages, its X-ray's fields)
+  in `site/<name>/test/page.mjs`. The X-ray check is now that the byte ranges
+  cover exactly the length the page states.
+- **How BeeAdHoc is drawn** uses the kinds the map already has: a forward
+  scout as the ant that searches, a backward scout as the one that walks
+  home, a swarm as the winged one. Foragers ride inside data packets and are
+  not drawn apart. The page's words say bees, scouts and swarms where the
+  shell says ants.

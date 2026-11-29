@@ -13,11 +13,11 @@ before changing anything. Org-wide conventions:
 protocols.lock        protocol -> repo, 40-char commit, tag (ADR-0001); bump by PR only (release-sync.yml's bot/lock PR, or tools/lock.py bump)
 site/anthocnet/       AntHocNet's web/ (adapter src, game, shell, tests), moved as-is; overlaid onto the pinned checkout as its web/
 site/ara/             ARA's glue (src/node.cpp over ARA's own core/ at the pin), its trace runner, module and tests, and site/js/protocol.js: what /ARA/ puts in the game's shell (ADR-0002)
-site/beeadhoc/        BeeAdHoc's glue (src/node.cpp over its own core/ at the pin) and its trace runner; parity by tools/protocol_parity.sh; no page yet
+site/beeadhoc/        BeeAdHoc's glue (src/node.cpp over its own core/ at the pin), its trace runner, module and tests, and site/js/protocol.js: what /BeeAdHoc/ puts in the game's shell; parity by tools/protocol_parity.sh
 site/hub/             projects.json (the hand-kept facts per project and the public repos: no status, no quests), arena.css, arena.js
 site/anthocnet/shell/ the site shell, for every page of the site (#97): tokens.css (the one token file: every colour, radius, font and shadow, day and night), topbar.html (the one top bar; inject.py fills it for the game, docs and API, render_hub.py for the hub), shell.css, theme.js (the one day/night choice, `arena-theme`), shell.js
 tools/build-site.sh   the one build: fetch the pin, overlay, AntHocNet's web/build-pages.sh, render the hub, crawl
-tools/protocol_page.py  a protocol's play page (/ARA/): the game's shell (site/anthocnet/site/, minus its <!--AHN-ONLY--> blocks) with the protocol's own js/protocol.js, module and words
+tools/protocol_page.py  a protocol's play page (/ARA/, /BeeAdHoc/; smoke: test/protocol-smoke.mjs <site> <Name>, with site/<name>/test/page.mjs): the game's shell (site/anthocnet/site/, minus its <!--AHN-ONLY--> blocks) with the protocol's own js/protocol.js, module and words
 tools/protocol_parity.sh  native-vs-WASM parity for a protocol under site/<name>/ (ara, beeadhoc): byte-identical traces, and each frame's bytes (FRAMES_GATE=1 gates them)
 tools/llms_txt.py     /llms.txt and /llms-full.txt (llmstxt.org, #234) from the data render_hub.py reads; check_hub.py checks their site links
 tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph)

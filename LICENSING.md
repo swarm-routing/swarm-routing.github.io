@@ -10,9 +10,9 @@
 | `site/`, `data/` | the site and its adapter code (as AntHocNet's `web/`) | `GPL-2.0-only` |
 | `site/anthocnet/` | AntHocNet's `web/`, moved as-is from `swarm-routing/AntHocNet` at `0dc6782` (its files keep their `Daniel Henrique Joppi` notices) | `GPL-2.0-only` |
 | `site/ara/` | ARA's glue to the browser simulator and its parity runner, written here (ADR-0002); ARA's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
-| `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator and its parity runner, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
+| `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/hub/` | the Colony Arena hub: `projects.json`, styles, script | `GPL-2.0-only` |
-| `test/` | browser smoke of the hub and project spaces | `GPL-2.0-only` |
+| `test/` | browser smokes: the hub and project spaces, and a protocol's play page | `GPL-2.0-only` |
 | `docs/` | ADRs, the pipeline record, prototypes (`docs/prototypes/`: storyboards, not shipped) | `GPL-2.0-only` |
 | `.claude/skills/` | agent skills: procedures only, nothing shipped depends on them (golden rule 9) | `GPL-2.0-only` |
 | `protocols.lock`, `.github/` | the pinned protocol commits; workflows | `GPL-2.0-only` |

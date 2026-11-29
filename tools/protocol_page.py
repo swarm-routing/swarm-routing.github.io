@@ -9,7 +9,8 @@ css/, js/ and i18n/) with three things of the protocol's own:
   * js/protocol.js      site/<name>/site/js/protocol.js, in place of the shell's
   * <name>.js, .wasm    the protocol's module, built from its own core/ at the
                         commit protocols.lock pins (site/<name>/CMakeLists.txt)
-  * its words           under "<name>" in the shell's i18n/<lang>.json
+  * its words           site/<name>/site/i18n/<lang>.json, put under "<name>" in
+                        the page's copy of the shell's i18n/<lang>.json
 
 index.html is the shell's with every block between <!--AHN-ONLY--> and
 <!--/AHN-ONLY--> left out (the modes that are AntHocNet's: campaign, drills,
@@ -27,10 +28,12 @@ Usage:  protocol_page.py <Name> <module-dir> <out-dir>   write <out-dir> (emptie
 import hashlib
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_hub  # noqa: E402
@@ -50,13 +53,37 @@ NEEDED = ("view", "map", "world", "seed", "lang", "step", "hub", "hubPlay", "too
 TRAILS = ("ovRoute", "ovPheromone", "watch", "stRoutes")  # the controls of a page whose module reports routes
 
 
-def words(name: str) -> dict:
-    """The protocol's own English strings: the "<name>" scope of the shell's i18n/en.json."""
-    with open(os.path.join(SHELL, "i18n", "en.json"), encoding="utf-8") as f:
-        scope = json.load(f).get(name.lower())
+def words(name: str, lang: str = "en") -> dict:
+    """The protocol's own strings in `lang`: site/<name>/site/i18n/<lang>.json. They live beside the
+    protocol, not in the shell's files, so AntHocNet's game downloads no other protocol's words."""
+    path = os.path.join(ROOT, "site", name.lower(), "site", "i18n", f"{lang}.json")
+    if not os.path.isfile(path):
+        sys.exit(f"protocol_page.py: {os.path.relpath(path, ROOT)} is missing: {name} has no words in {lang}")
+    with open(path, encoding="utf-8") as f:
+        scope = json.load(f)
     if not scope:
-        sys.exit(f'protocol_page.py: i18n/en.json has no "{name.lower()}" scope')
+        sys.exit(f"protocol_page.py: {os.path.relpath(path, ROOT)} is empty")
     return scope
+
+
+def languages(name: str, out: str) -> None:
+    """The page's i18n/<lang>.json: the shell's strings with the protocol's own under "<name>", the scope
+    its protocol.js names (i18n.js reads '<scope>.<key>' before '<key>'). Every language says the same keys."""
+    low = name.lower()
+    keys = sorted(k for k, _ in flat(words(name)))
+    for file in sorted(os.listdir(os.path.join(SHELL, "i18n"))):
+        lang = file.removesuffix(".json")
+        own = words(name, lang)
+        if sorted(k for k, _ in flat(own)) != keys:
+            diff = sorted(set(keys) ^ {k for k, _ in flat(own)})
+            sys.exit(f"protocol_page.py: site/{low}/site/i18n/{file} and en.json differ in their keys: {', '.join(diff)}")
+        with open(os.path.join(SHELL, "i18n", file), encoding="utf-8") as f:
+            strings = json.load(f)
+        if low in strings:
+            sys.exit(f'protocol_page.py: the shell\'s i18n/{file} has a "{low}" key of its own')
+        strings[low] = own
+        with open(os.path.join(out, "i18n", file), "w", encoding="utf-8") as f:
+            json.dump(strings, f, ensure_ascii=False, separators=(",", ":"))
 
 
 def flat(scope: dict, prefix: str = "") -> list[tuple[str, str]]:
@@ -75,7 +102,7 @@ def page(html: str, name: str, has: frozenset = frozenset()) -> str:
             sys.exit(f"protocol_page.py: the shell's index.html changed: {what}")
     own = words(name)
     title, desc = own.get("ui", {}).get("title"), own.get("ui", {}).get("description")
-    need(bool(title and desc), f'no "{name.lower()}.ui.title" or ".ui.description" in i18n/en.json')
+    need(bool(title and desc), f'no "ui.title" or "ui.description" in site/{name.lower()}/site/i18n/en.json')
     html, dropped = ONLY.subn(lambda m: m.group(2) if m.group(1) in has else "", html)
     need(dropped > 0 and "AHN-ONLY" not in html, "no <!--AHN-ONLY--> block, or one that is not closed")
     for pattern, text in ((r'(<title data-i18n="ui\.title">).*?(</title>)', title),
@@ -113,7 +140,8 @@ def module_has(glue: str) -> frozenset:
     reports routes. The page follows the protocol's pinned core, with nothing typed here."""
     ask = ("import(process.argv[1]).then(({ default: create }) => create())"
            ".then((M) => console.log(JSON.stringify({ trails: !!M.trails })))")
-    r = subprocess.run(["node", "-e", ask, "file://" + os.path.abspath(glue)], capture_output=True, text=True, check=False)
+    # A file URL, encoded: a "#" or a "?" in the path is part of the path, not a fragment or a query.
+    r = subprocess.run(["node", "-e", ask, pathlib.Path(os.path.abspath(glue)).as_uri()], capture_output=True, text=True, check=False)
     if r.returncode:
         sys.exit(f"protocol_page.py: the module {glue} did not load in Node: {r.stderr.strip()}")
     return frozenset(k for k, v in json.loads(r.stdout).items() if v)
@@ -129,7 +157,8 @@ def build(name: str, module: str, out: str) -> None:
     os.makedirs(os.path.join(out, "css"))
     shutil.copyfile(os.path.join(SHELL, "css", "learn.css"), os.path.join(out, "css", "learn.css"))
     shutil.copytree(os.path.join(SHELL, "js"), os.path.join(out, "js"))
-    shutil.copytree(os.path.join(SHELL, "i18n"), os.path.join(out, "i18n"))
+    os.makedirs(os.path.join(out, "i18n"))
+    languages(name, out)
     os.makedirs(os.path.join(out, "shell"))
     for a in render_hub.SHELL_ASSETS:
         shutil.copyfile(os.path.join(ASSETS, a), os.path.join(out, "shell", a))
@@ -174,6 +203,7 @@ def self_test() -> None:
     assert 'href="/projects/ARA/"' in html and "AHN-" not in html
     assert f">{render_hub.E(own['ui']['hub']['intro'])}</p>" in html and f">{own['ui']['inspHint']}</p>" in html, "its own words in the markup"
     assert 'data-i18n="crumb.project">ARA</a>' in html
+    assert "Field guide" not in html, "a page with no docs beside it names no Field guide (its ui.mapHelp)"
     for gone in ('id="missionWin"', 'id="benchWin"', 'id="kitExport"', 'id="hubCampaign"', 'id="ovPheromone"',
                  'href="docs/', 'href="api/', "manifest.webmanifest", "offline.js", "<noscript>"):
         assert gone not in html, gone
@@ -195,9 +225,66 @@ def self_test() -> None:
     try:
         words("NoSuchProtocol")
     except SystemExit as e:
-        assert "no \"nosuchprotocol\" scope" in str(e), e
+        assert "NoSuchProtocol has no words in en" in str(e), e
     else:
         raise AssertionError("a protocol with no strings was accepted")
+    # The page's language files: the shell's strings, and the protocol's own under its scope, in every language.
+    with tempfile.TemporaryDirectory() as out:
+        os.makedirs(os.path.join(out, "i18n"))
+        languages("ARA", out)
+        for file in os.listdir(os.path.join(SHELL, "i18n")):
+            with open(os.path.join(out, "i18n", file), encoding="utf-8") as f:
+                merged = json.load(f)
+            with open(os.path.join(SHELL, "i18n", file), encoding="utf-8") as f:
+                shell_words = json.load(f)
+            assert "ara" not in shell_words, "the shell carries no protocol's words"
+            assert merged.pop("ara") == words("ARA", file.removesuffix(".json")) and merged == shell_words, file
+    # The whole page, from a stand-in module: a glue that loads in Node and says what it has, and a .wasm of any bytes.
+    with tempfile.TemporaryDirectory() as tmp:
+        module, out = os.path.join(tmp, "a module#1"), os.path.join(tmp, "ARA")  # a path Node must not read as a fragment
+        os.makedirs(module)
+        try:
+            build("ARA", module, out)
+        except SystemExit as e:
+            assert "ara.js is missing" in str(e), e
+        else:
+            raise AssertionError("a module directory with no module was accepted")
+        with open(os.path.join(module, "ara.wasm"), "wb") as f:
+            f.write(b"\0asm stand-in")
+        v = hashlib.sha256(b"\0asm stand-in").hexdigest()[:12]
+        glue = os.path.join(module, "ara.js")
+        with open(glue, "w", encoding="utf-8") as f:
+            f.write("export default async () => ({ trails: 1 });\n")
+        try:
+            build("ARA", module, out)
+        except SystemExit as e:
+            assert "ara.js does not name ara.wasm" in str(e), e
+        else:
+            raise AssertionError("a glue that does not name its .wasm was accepted")
+        with open(glue, "w", encoding="utf-8") as f:
+            f.write("const wasm = 'ara.wasm';\nexport default async () => ({ trails: 1, wasm });\n")
+        build("ARA", module, out)
+        for file in ("index.html", "ara.wasm", "css/learn.css", "js/app.js", "i18n/en.json", "shell/tokens.css"):
+            assert os.path.isfile(os.path.join(out, file)), file
+        with open(os.path.join(out, "ara.js"), encoding="utf-8") as f:
+            assert f"'ara.wasm?v={v}'" in f.read(), "the glue asks for the .wasm by its hash"
+        with open(os.path.join(out, "js", "engine.js"), encoding="utf-8") as f:
+            engine = f.read()
+        assert f"import createAntHocNet from '../ara.js?v={v}';" in engine and IMPORT not in engine
+        with open(os.path.join(out, "js", "protocol.js"), encoding="utf-8") as f, \
+                open(os.path.join(ROOT, "site", "ara", "site", "js", "protocol.js"), encoding="utf-8") as own_js:
+            assert f.read() == own_js.read(), "the page's protocol.js is ARA's own"
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+            built = f.read()
+        assert all(f'id="{i}"' in built for i in TRAILS), "a module that reports routes gets the trail controls"
+        with open(glue, "w", encoding="utf-8") as f:
+            f.write("throw new Error('ara.wasm would not load');\n")
+        try:
+            build("ARA", module, out)
+        except SystemExit as e:
+            assert "did not load in Node" in str(e), e
+        else:
+            raise AssertionError("a module that does not load was accepted")
     print("protocol_page.py self-test: ok")
 
 

@@ -1,0 +1,77 @@
+{
+  "crumb": {
+    "project": "BeeAdHoc"
+  },
+  "ui": {
+    "title": "Play — BeeAdHoc — Colony Arena",
+    "description": "A field of phones, drones, cars and satellites running BeeAdHoc's own routing core, compiled to WebAssembly: move them, switch them off, launch flows, and watch the scouts find the routes the foragers then fly.",
+    "hub": {
+      "kicker": "BeeAdHoc · free play",
+      "title": "Watch the bees find the way",
+      "intro": "Every device on this field runs BeeAdHoc's own routing code. You break the network. The scouts find another way."
+    },
+    "inspHint": "Pick <b>Inspect</b> and click a node to read what it has sent.",
+    "mapHelp": "Keyboard: 1 to 5 pick a tool; [ and ] select the previous or next node; arrow keys move the selected node (or pan); o switches it off or on; Q and E rotate; plus and minus zoom; space pauses. Every event is also written to the log below the map.",
+    "speed1": "Bee pace: 0.05×",
+    "stepTitle": "Step to the next bee or packet (.)",
+    "st": {
+      "budget": "Control budget: scout and swarm transmissions per delivered packet (the routing overhead, NRL)"
+    },
+    "mast": "The Daily Waggle",
+    "log": "Bee log",
+    "logf": {
+      "ants": "bees"
+    },
+    "foot": {
+      "note": "Nothing measured in this game is a benchmark number."
+    }
+  },
+  "app": {
+    "legend": {
+      "reactive": "forward scout",
+      "backward": "backward scout",
+      "proactive": "swarm (foragers flying home)",
+      "data": "data packet (a forager carries it)"
+    },
+    "st": {
+      "ants": "bees {n}"
+    },
+    "log": {
+      "routeAdd": "n{n}: a new forager toward n{a}, first hop n{p}",
+      "routeDel": "n{n}: a forager toward n{a} via n{p} is gone"
+    },
+    "news": {
+      "newFlow": "New service: flow {id} will carry two packets a second from node {src} to node {dst}. A scout goes out to find the way.",
+      "firstDelivery": "Flow {id} is open: the first packet reached node {n} in {ms} ms, along a route a scout found.",
+      "islCut": "Inter-satellite link {a}–{b} cut. The scouts will find the long way round.",
+      "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. The foragers that started with that hop are gone.",
+      "down": "Node {n} goes dark. Its neighbours find out when a packet to it gets no answer.",
+      "up": "Node {n} is back on the air.",
+      "built": "Node {n} built and on the air. It learns a route when one of its scouts comes back."
+    }
+  },
+  "engine": {
+    "kind": {
+      "reactive": "forward scout",
+      "backward": "backward scout",
+      "proactive": "swarm"
+    }
+  },
+  "xray": {
+    "type": {
+      "scout": "forward scouts",
+      "backscout": "backward scouts",
+      "swarm": "swarms"
+    },
+    "title": "Bee #{id}",
+    "recent": "X-ray this node's last scouts and swarms:",
+    "gone": "This one left the X-ray buffer (it keeps the last 512 transmissions). Pause sooner, or pick a recent one from a node.",
+    "fieldsCaption": "The fields, as BeeAdHoc's own codecs (decodeScout, decodeSwarm) read these bytes",
+    "note": "Every scout and swarm the adapter sends is written by BeeAdHoc's encodeScout or encodeSwarm; the game keeps a copy of the last 512 for this view. Nothing reads the copy to decide anything."
+  },
+  "world": {
+    "manet": {
+      "blurb": "30 phones on an open field. Twenty are carried around (random waypoint, 3–15 m/s: walking to cycling) and leave footprints; ten stay put. Links appear and break as people move, and a scout goes out again when a node has no forager left for a destination."
+    }
+  }
+}
