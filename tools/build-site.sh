@@ -14,6 +14,8 @@
 # Usage: tools/build-site.sh [out-dir]            (default build/site)
 # Env:   AHN_SRC=<dir>  use this AntHocNet checkout instead of fetching the pin
 #                       (it must be at the pinned commit; its web/ is replaced)
+#        ARA_SRC=<dir>  use this ARA checkout instead of fetching the pin
+#                       (it must be at the pinned commit; read only)
 #        SKIP_ANTHOCNET=1  hub and project spaces only (no emsdk/mkdocs/doxygen)
 #        SITE_BUILD=<40-char commit>  the build marker's commit (default: git rev-parse HEAD)
 # Needs: git, python3; for AntHocNet: an activated emsdk, mkdocs-material
@@ -29,18 +31,29 @@ refuse() { echo "refusing output $OUT: $1" >&2; exit 1; }
 case "$ROOT/" in "$OUT"/*) refuse "it contains the repository";; esac
 find "$OUT" -mindepth 1 -delete
 
-if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
-  repo=$(python3 tools/lock.py AntHocNet repo)
-  sha=$(python3 tools/lock.py AntHocNet commit)
-  src=${AHN_SRC:-$ROOT/build/src/AntHocNet}
-  if [ -z "${AHN_SRC:-}" ]; then
+# pin NAME DIR GIVEN: DIR holds NAME at the commit protocols.lock pins. It is
+# fetched there unless GIVEN (the caller's own checkout) is set; either way
+# it must be at the pin.
+pin() {
+  local name=$1 src=$2 given=$3 repo sha got
+  repo=$(python3 tools/lock.py "$name" repo)
+  sha=$(python3 tools/lock.py "$name" commit)
+  if [ -z "$given" ]; then
     mkdir -p "$src"
     git -C "$src" init -q
     git -C "$src" fetch -q --depth 1 "https://github.com/$repo.git" "$sha"
     git -C "$src" checkout -q --force FETCH_HEAD
   fi
   got=$(git -C "$src" rev-parse HEAD)
-  [ "$got" = "$sha" ] || { echo "AntHocNet checkout is at $got, protocols.lock pins $sha" >&2; exit 1; }
+  [ "$got" = "$sha" ] || { echo "$name checkout is at $got, protocols.lock pins $sha" >&2; exit 1; }
+}
+
+if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
+  src=${AHN_SRC:-$ROOT/build/src/AntHocNet}
+  pin AntHocNet "$src" "${AHN_SRC:-}"
+  # ARA (ADR-0002): its core/ at the pin, for site/ara/test/parity.sh. It
+  # has no page yet, so nothing of it is assembled here.
+  pin ARA "${ARA_SRC:-$ROOT/build/src/ARA}" "${ARA_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")

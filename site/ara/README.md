@@ -1,0 +1,59 @@
+# ARA in the browser simulator
+
+ARA's glue to the world every protocol plays in
+([ADR-0002](../../docs/adr/0002-one-simulator-one-glue-class-per-protocol.md)).
+The routing is ARA's own `core/` (`ara::core::Router`), built from
+[swarm-routing/ARA](https://github.com/swarm-routing/ARA) at the commit
+`protocols.lock` pins and from the swarm-core release ARA's own
+`swarm-core.lock` names (fetched by URL, checked against its SHA256). Nothing
+of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
+
+| File | What |
+|------|------|
+| `include/ara_web/node.h`, `src/node.cpp` | `AraNode`: the core's ports (clock, random stream, cancellable timers, observer) over `arena_sim::IHost`, and the data plane the core's decisions ask for; `ara_web::World`, the world with ARA at every node, and its tunables |
+| `src/trace_main.cpp` | `ara-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner |
+| `test/parity.sh` | builds the runner natively and to WebAssembly and requires byte-identical traces |
+| `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
+
+## What the glue does with a data packet
+
+Call for call what ARA's ns-3 adapter does (`ns3/model/ara-routing-protocol.cc`
+at the pin), with the core's defaults (no buffering during discovery, no data
+carried in a FANT):
+
+- **At the source:** `admitData(key, none)`, then `onLocalData(dest)`. A
+  `Unicast` is sent after `onDataSent`; anything else is a drop (`NoRoute`):
+  the core has started a discovery or counted the packet as demand.
+- **At a relay or the destination:** `admitData(key, from)`; a key seen
+  before goes back to `from` marked DUPLICATE_ERROR. Otherwise
+  `onDataReceived(source, from)`, then delivery, or `onTransitData(dest, from)`.
+- **A packet marked DUPLICATE_ERROR:** `onDuplicateError(dest, from)`; it
+  ends there (`Duplicate`).
+- **A packet marked backtrack, or one the MAC gave up on:**
+  `onRouteFailure(key, hop[, cameFrom])`, carried out as the adapter's
+  `CarryOut` does.
+
+The two marks travel as one byte in front of the payload (the ns-3 adapter
+keeps them in a packet tag), so the parity trace's frame hash covers them. The
+duplicate key is (source, destination, flow, packet number), the last two
+truncated as the IP protocol and identification fields are.
+
+## What is not here yet
+
+- **A page.** `/ARA/` follows in its own PR.
+- **Routes in the inspector.** `inspect()` reports the ants sent, and no
+  routes: ARA's readers (`pheromone()`, `nextHop()`) age the table they read,
+  and inspection must never change a node. They follow when the core has a
+  const reader (swarm-routing/ARA#346).
+- **The byte gate.** `parity.sh` compares each frame's length and hash too,
+  and reports it; it gates (`FRAMES_GATE=1`) once ARA is pinned at a release
+  on a swarm-core whose `evaporationFactor` no longer calls libm's `pow`
+  (swarm-routing/swarm-core#113, #400).
+
+## Run it
+
+```bash
+tools/build-site.sh build/site        # fetches ARA at the pin into build/src/ARA
+source /path/to/emsdk/emsdk_env.sh
+site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42"
+```

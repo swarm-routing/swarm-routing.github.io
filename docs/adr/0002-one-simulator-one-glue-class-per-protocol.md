@@ -308,3 +308,28 @@ gate.
   comparison is therefore reported, not gating, for AntHocNet until its pin
   carries the fix; then `--frames` becomes the only format. A second
   protocol's parity gates on it from its first PR.
+
+**Step 5 (a second protocol behind the seam: ARA's trace).** `site/ara/` is
+ARA's glue (`AraNode` over `ara::core::Router` at v0.3.0), its trace runner
+and its parity script; `protocols.lock` has ARA's line, and `pages.yml` runs
+its parity on every PR. The scenarios and the traced run are the world's now
+(`arena_sim/scenarios.h`, `arena_sim/trace.h`), the same for both protocols;
+AntHocNet's trace is byte-identical to the one before.
+
+- **No `IHost::cancel`.** ARA's core cancels timers; the glue gives each
+  timer a handle and runs a callback only while its handle is live, so the
+  world needs no new call, and a node switched off drops every handle.
+- **Two drop reasons** joined the world's: `NoRoute` (no trail and nothing
+  held) and `Duplicate` (a loop the protocol cut).
+- **ARA's marks are on the air.** DUPLICATE_ERROR and backtrack travel as one
+  byte of the data frame (item 3), not as a tag.
+- **The floor is per scenario, not per seed.** ARA holds no packet while it
+  looks for a route, so in a world that is partitioned most of the time one
+  seed can deliver nothing (vanet, seed 1); every scenario must deliver on
+  some seed of the run.
+- **`inspect()` reports no routes yet:** ARA's readers age the table they
+  read (swarm-routing/ARA#346).
+- **Item 6's "frames from the first PR" is reported, not gating,** for ARA
+  as for AntHocNet, until a pin sits on a fixed swarm-core
+  (swarm-routing/swarm-core#113, #400; the coordinator's direction,
+  2026-11-29, recorded on #400).
