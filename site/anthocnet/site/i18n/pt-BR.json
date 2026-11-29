@@ -199,6 +199,7 @@
       "on": "no ar",
       "off": "desligado",
       "summary": "{q} pacote(s) esperando · rotas para {d} nó(s)",
+      "summaryHeld": "{q} pacote(s) esperando",
       "caption": "Em direção ao nó {d}, direto da tabela de feromônio do núcleo",
       "via": "via",
       "reg": "τ regular",
@@ -1617,7 +1618,9 @@
     "app": {
       "legend": {
         "reactive": "formiga de ida (FANT)",
-        "backward": "formiga de volta (BANT)"
+        "backward": "formiga de volta (BANT)",
+        "pheromone": "feromônio (mais brilho: mais)",
+        "route": "trilha mais forte"
       },
       "news": {
         "txfail": "O enlace {n}–{p} caiu: o rádio do nó {n} não teve resposta. O pacote procura outro caminho.",
@@ -1626,7 +1629,10 @@
         "built": "Nó {n} construído e no ar. Ele aprende uma rota quando uma formiga passa."
       },
       "insp": {
-        "summary": "{q} pacote(s) esperando"
+        "trail": "feromônio ϕ",
+        "caption": "Para o nó {d}, como o núcleo do ARA lê suas trilhas agora",
+        "noteDist": "A última coluna é o salto que o núcleo toma para o próximo pacote de dados: a trilha mais forte. Com a seleção estatística de caminho ligada, é a parte de cada trilha no feromônio.",
+        "noteNone": "Sem trilha para este destino: um pacote aqui é descartado enquanto as formigas procuram."
       }
     },
     "engine": {

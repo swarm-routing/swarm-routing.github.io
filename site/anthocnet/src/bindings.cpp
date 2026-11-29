@@ -64,6 +64,7 @@ std::string decode(const val& bytes) {
 EMSCRIPTEN_BINDINGS(anthocnet) {
     arena_sim::bind::bindWorld();
     function("decode", &decode);
+    constant("trails", true);  // inspect() reports routes (ADR-0002 item 7)
     // AntHocNet's world: built by name, with its tunables, plus AntHocNet's
     // own readers of its core (the pheromone table, the pending queue) for
     // the modes that are AntHocNet's (ADR-0002 item 8).

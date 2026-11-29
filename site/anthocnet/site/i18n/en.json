@@ -199,6 +199,7 @@
       "on": "on the air",
       "off": "switched off",
       "summary": "{q} packet(s) waiting · routes to {d} node(s)",
+      "summaryHeld": "{q} packet(s) waiting",
       "caption": "Toward node {d}, straight from the core's pheromone table",
       "via": "via",
       "reg": "τ regular",
@@ -1617,7 +1618,9 @@
     "app": {
       "legend": {
         "reactive": "forward ant (FANT)",
-        "backward": "backward ant (BANT)"
+        "backward": "backward ant (BANT)",
+        "pheromone": "pheromone (brighter: more)",
+        "route": "strongest trail"
       },
       "news": {
         "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. The packet looks for another way.",
@@ -1626,7 +1629,10 @@
         "built": "Node {n} built and on the air. It learns a route when an ant passes."
       },
       "insp": {
-        "summary": "{q} packet(s) waiting"
+        "trail": "pheromone ϕ",
+        "caption": "Toward node {d}, as ARA's core reads its trails now",
+        "noteDist": "The last column is the hop the core takes for the next data packet: the strongest trail. With statistical path selection on, it is each trail's share of the pheromone.",
+        "noteNone": "No trail toward this destination: a packet here is dropped while the ants search."
       }
     },
     "engine": {

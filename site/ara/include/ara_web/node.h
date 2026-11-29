@@ -48,10 +48,16 @@ public:
     void receive(int from, const arena_sim::Frame& frame) override;
     void txFailed(int to, const arena_sim::Frame& frame) override;
     void poweredOff() override;
-    /// The ants sent, by type. No routes yet: ARA's readers (pheromone(),
-    /// nextHop()) age the table they read, and inspection must not change
-    /// the node; they follow when the core has a const reader.
+    /// The ants sent, by type, and the trails, when the pinned core can be
+    /// read without changing it (kTrails). pheromone() and nextHop() age the
+    /// table they read, and inspection must not change the node, so the
+    /// trails come only from the core's const readers (forEachTrail,
+    /// peekNextHop: swarm-routing/ARA#346), which ARA has from v0.4.0.
     void inspect(arena_sim::Inspector& out) const override;
+    /// Whether the core this glue was built against has those const readers:
+    /// decided by the compiler from the pinned core's own header, so the
+    /// trails appear with the pin and nothing here is edited.
+    static const bool kTrails;
 
 private:
     // swarm::core::IClock, IRng: the host's clock and this node's core stream.
@@ -91,6 +97,8 @@ public:
     explicit World(std::uint64_t seed);
     /// The protocol Config every node is built with: the core's defaults.
     const ara::core::Config& config() const { return config_; }
+    /// Whether inspect() reports routes (AraNode::kTrails): the module tells the page.
+    static bool trails() { return AraNode::kTrails; }
     /// What a scenario may change (ADR-0002 item 7).
     std::vector<arena_sim::Tunable> tunables() const;
     bool setTunable(const std::string& key, double value);

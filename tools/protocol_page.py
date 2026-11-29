@@ -14,7 +14,10 @@ css/, js/ and i18n/) with three things of the protocol's own:
 index.html is the shell's with every block between <!--AHN-ONLY--> and
 <!--/AHN-ONLY--> left out (the modes that are AntHocNet's: campaign, drills,
 bench, ns-3 kit, docs links, the offline shell), the hub's top bar, and the
-head a hub page has (canonical, Open Graph, icons). The title and the
+head a hub page has (canonical, Open Graph, icons). A block marked
+<!--AHN-ONLY trails--> (the pheromone overlay, the strongest route, the
+watched destination) stays when the built module says it reports routes,
+which it does once the pinned core can be read without changing it. The title and the
 description are the protocol's own strings from i18n/en.json, so they are
 written once. Nothing here names a protocol but the argument.
 
@@ -26,6 +29,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,13 +38,16 @@ import render_hub  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL = os.path.join(ROOT, "site", "anthocnet", "site")
 ASSETS = os.path.join(ROOT, "site", "anthocnet", "shell")
-ONLY = re.compile(r"[ \t]*<!--AHN-ONLY-->.*?<!--/AHN-ONLY-->\n", re.DOTALL)
+# A block of the shell that is AntHocNet's; with a word after ONLY, one any protocol's page keeps when it
+# has that: "trails" is the module reporting routes (its inspect(), ADR-0002 item 7).
+ONLY = re.compile(r"[ \t]*<!--AHN-ONLY(?: (\w+))?-->\n?(.*?)<!--/AHN-ONLY-->\n", re.DOTALL)
 IMPORT = "import createAntHocNet from '../anthocnet.js';"
 # What app.js looks up by id on every protocol's page: a block dropped by mistake fails here, not in a browser.
 NEEDED = ("view", "map", "world", "seed", "lang", "step", "hub", "hubPlay", "tools", "inspBody", "inspHint", "worldBlurb",
           "worldHonest", "legend", "log", "news", "toast", "clock", "stDelivered", "stDropped", "stBudget",
           "health", "healthBar", "share", "reset", "rotL", "rotR", "zoomIn", "zoomOut", "center", "ovLinks", "ovLabels",
           "logHello", "logData", "logAnts", "logRoutes", "mapTitle", "worldTitle", "menuMore", "hud", "dock", "campaign")
+TRAILS = ("ovRoute", "ovPheromone", "watch", "stRoutes")  # the controls of a page whose module reports routes
 
 
 def words(name: str) -> dict:
@@ -60,15 +67,16 @@ def flat(scope: dict, prefix: str = "") -> list[tuple[str, str]]:
     return out
 
 
-def page(html: str, name: str) -> str:
-    """The shell's index.html as `name`'s page. Fails on a shell it no longer understands."""
+def page(html: str, name: str, has: frozenset = frozenset()) -> str:
+    """The shell's index.html as `name`'s page; `has` names what its module has ("trails"). Fails on a
+    shell it no longer understands."""
     def need(ok: bool, what: str) -> None:
         if not ok:
             sys.exit(f"protocol_page.py: the shell's index.html changed: {what}")
     own = words(name)
     title, desc = own.get("ui", {}).get("title"), own.get("ui", {}).get("description")
     need(bool(title and desc), f'no "{name.lower()}.ui.title" or ".ui.description" in i18n/en.json')
-    html, dropped = ONLY.subn("", html)
+    html, dropped = ONLY.subn(lambda m: m.group(2) if m.group(1) in has else "", html)
     need(dropped > 0 and "AHN-ONLY" not in html, "no <!--AHN-ONLY--> block, or one that is not closed")
     for pattern, text in ((r'(<title data-i18n="ui\.title">).*?(</title>)', title),
                           (r'(<meta name="description" data-i18n-attr="content:ui\.description" content=").*?(">)', desc)):
@@ -95,9 +103,20 @@ def page(html: str, name: str) -> str:
     html = html.replace(sheet, head)
     rest = re.sub(r'<header class="ahn-bar".*?</header>', "", html, flags=re.DOTALL)
     need("AntHocNet" not in rest and "anthocnet" not in rest, "AntHocNet is named outside an AHN-ONLY block")
-    for i in NEEDED:
+    for i in NEEDED + (TRAILS if "trails" in has else ()):
         need(f'id="{i}"' in html, f'id="{i}" is gone, and app.js reads it')
     return html
+
+
+def module_has(glue: str) -> frozenset:
+    """What the built module says it has, asked of the module itself (in Node): "trails" when its inspect()
+    reports routes. The page follows the protocol's pinned core, with nothing typed here."""
+    ask = ("import(process.argv[1]).then(({ default: create }) => create())"
+           ".then((M) => console.log(JSON.stringify({ trails: !!M.trails })))")
+    r = subprocess.run(["node", "-e", ask, "file://" + os.path.abspath(glue)], capture_output=True, text=True, check=False)
+    if r.returncode:
+        sys.exit(f"protocol_page.py: the module {glue} did not load in Node: {r.stderr.strip()}")
+    return frozenset(k for k, v in json.loads(r.stdout).items() if v)
 
 
 def build(name: str, module: str, out: str) -> None:
@@ -134,11 +153,13 @@ def build(name: str, module: str, out: str) -> None:
         sys.exit("protocol_page.py: engine.js no longer imports the module as expected")
     with open(engine, "w", encoding="utf-8") as f:
         f.write(src.replace(IMPORT, f"import createAntHocNet from '../{low}.js?v={v}';"))
+    has = module_has(os.path.join(module, f"{low}.js"))
     with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
-        html = page(f.read(), name)
+        html = page(f.read(), name, has)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
-    print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v})")
+    print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v}; "
+          f"it has: {', '.join(sorted(has)) or 'no routes to show'})")
 
 
 def self_test() -> None:
@@ -157,6 +178,11 @@ def self_test() -> None:
                  'href="docs/', 'href="api/', "manifest.webmanifest", "offline.js", "<noscript>"):
         assert gone not in html, gone
     assert html.index("shell/tokens.css") < html.index("css/learn.css") < html.index("shell/theme.js")
+    # A module that reports routes keeps the trail controls, and only those.
+    for i in TRAILS:
+        assert f'id="{i}"' not in html, i
+    with_trails = page(shell, "ARA", frozenset({"trails"}))
+    assert all(f'id="{i}"' in with_trails for i in TRAILS) and 'id="kitExport"' not in with_trails and "AHN-" not in with_trails
     # A shell it no longer understands is refused, not guessed at.
     for broken in (shell.replace("<!--/AHN-ONLY-->", "", 1), shell.replace("<!--AHN-TOPBAR-->", ""),
                    shell.replace('id="inspBody"', 'id="x"'), shell.replace("<!--AHN-ONLY-->\n  <noscript>", "  <noscript>")):

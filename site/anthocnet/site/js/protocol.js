@@ -29,7 +29,6 @@ export const PROTOCOL = {
     bench: true,      // the tuning bench and its ghost run
     kit: true,        // the ns-3 export
     docs: true,       // docs/ and api/ beside the game: the reader, the search, the legend's links
-    trails: true,     // inspect() reports routes: the pheromone overlay, the strongest route, the inspector's table
   },
   // Which glyph and colour family a control transmission belongs to, from the
   // event log's two numbers for it (the protocol's type and detail).
@@ -41,13 +40,14 @@ export const PROTOCOL = {
     if (type === Type.Repair) return 'repair';
     return 'reactive';
   },
-  // The legend: each kind the map draws, with its entry in the docs (or none).
+  // The legend: each kind the map draws, with its entry in the docs (or none);
+  // `true` marks one that is drawn only when the module reports routes.
   legend: [
     ['reactive', DOCS_TYPES + '#3-lifecycle-reactive-route-setup'], ['backward', DOCS_TYPES + '#2-comparison-table'],
     ['proactive', DOCS_TYPES + '#4-lifecycle-proactive-maintenance-and-diffusion'], ['repair', DOCS_TYPES + '#5-lifecycle-failure-repair-and-the-death-notice'],
     ['linkfail', DOCS_TYPES + '#5-lifecycle-failure-repair-and-the-death-notice'], ['hello', DOCS_TYPES + '#2-comparison-table'],
-    ['data', null], ['pheromone', DOCS_TYPES + '#3-lifecycle-reactive-route-setup'],
-    ['virtual', DOCS_TYPES + '#4-lifecycle-proactive-maintenance-and-diffusion'], ['route', null],
+    ['data', null], ['pheromone', DOCS_TYPES + '#3-lifecycle-reactive-route-setup', true],
+    ['virtual', DOCS_TYPES + '#4-lifecycle-proactive-maintenance-and-diffusion', true], ['route', null, true],
   ],
   // The kinds of entry inspect() reports, in the order the inspector shows
   // them: the i18n key of each one's column and the core member it reads.

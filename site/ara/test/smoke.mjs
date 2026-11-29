@@ -7,9 +7,12 @@
 //   1. opens /ARA/: its own title, the hub's top bar, none of the modes that
 //      are AntHocNet's, no failed request and no page error;
 //   2. Play, then three worlds: ARA's ants go out and packets arrive;
-//   3. the inspector names what a node sent (forward and backward ants) and
-//      says the routes are not shown; the X-ray decodes one ant with ARA's
-//      own codec and its byte ranges cover the 16 bytes;
+//   3. the inspector names what a node sent (forward and backward ants); the
+//      X-ray decodes one ant with ARA's own codec and its byte ranges cover
+//      the 16 bytes. Routes follow the module (M.trails), which follows the
+//      pinned core: without const readers in it (swarm-routing/ARA#346) the
+//      page has no trail controls and the inspector says why; with them it
+//      has the overlays, a flow's strongest trail and the routes table;
 //   4. axe finds nothing serious; on a phone the page never scrolls sideways;
 //   5. in Portuguese the page's own words are ARA's too.
 //
@@ -77,7 +80,8 @@ for (const scheme of ['light', 'dark']) {
     title: document.title,
     crumb: document.querySelector('.ahn-crumb')?.innerText.replace(/\s+/g, ' '),
     bar: !!document.querySelector('.ahn-bar') && !document.querySelector('.ahn-row2'),
-    left: ['missionWin', 'benchWin', 'kitExport', 'hubCampaign', 'hubMission', 'ovPheromone', 'ovRoute', 'ovHello', 'watch', 'stRoutes'].filter((id) => document.getElementById(id)),
+    left: ['missionWin', 'benchWin', 'kitExport', 'hubCampaign', 'hubMission', 'ovHello'].filter((id) => document.getElementById(id)),
+    trailControls: ['ovPheromone', 'ovRoute', 'watch', 'stRoutes'].filter((id) => document.getElementById(id)).length,
     named: /AntHocNet/.test(document.querySelector('main').innerText + document.getElementById('hub').innerText),
     canonical: document.querySelector('link[rel="canonical"]')?.href,
   }));
@@ -85,6 +89,9 @@ for (const scheme of ['light', 'dark']) {
   if (!/Colony Arena.*ARA.*Play/.test(page.crumb || '')) bad.push(`breadcrumb is ${page.crumb}`);
   if (!page.bar) bad.push('not the hub\'s top bar');
   if (page.left.length) bad.push(`AntHocNet's own controls are on the page: ${page.left.join(', ')}`);
+  // Whether this module reports routes: the pinned core decides, and the page was built to match.
+  const trails = await p.evaluate(async () => !!(await import('./js/app.js')).playground.M.trails);
+  if (page.trailControls !== (trails ? 4 : 0)) bad.push(`the module ${trails ? 'reports' : 'does not report'} routes, yet ${page.trailControls} of the 4 trail controls are on the page`);
   if (page.named) bad.push('the page names AntHocNet');
   if (page.canonical !== 'https://swarm-routing.github.io/ARA/') bad.push(`canonical is ${page.canonical}`);
   const first = await axe(p);
@@ -104,10 +111,22 @@ for (const scheme of ['light', 'dark']) {
   await p.locator('#inspBody .insp-sent').waitFor({ timeout: 5000 }).catch(() => {});
   const insp = await p.locator('#inspBody').innerText();
   if (!/forward ants \(FANT\) \d/.test(insp)) bad.push(`the inspector does not say what the node sent: ${insp.slice(0, 160)}`);
-  if (!/does not let the page read its routing table yet/.test(insp)) bad.push('the inspector does not say why no routes are shown');
-  if (await p.locator('#inspBody table.ph').count()) bad.push('a routes table is shown');
   const legend = await p.locator('#legend li').allInnerTexts();
-  if (legend.length !== 3 || !/FANT/.test(legend[0]) || !/BANT/.test(legend[1])) bad.push(`the legend is ${legend.join(' / ')}`);
+  if (!/FANT/.test(legend[0] || '') || !/BANT/.test(legend[1] || '')) bad.push(`the legend is ${legend.join(' / ')}`);
+  if (!trails) {
+    if (!/does not let the page read its routing table yet/.test(insp)) bad.push('the inspector does not say why no routes are shown');
+    if (await p.locator('#inspBody table.ph').count()) bad.push('a routes table is shown');
+    if (legend.length !== 3) bad.push(`the legend is ${legend.join(' / ')}`);
+  } else {
+    // The flow's source, watching the flow's destination: its trails as the core reads them now.
+    const rows = await p.locator('#inspBody table.ph tbody tr').allInnerTexts();
+    const taken = rows.filter((r) => /100\s*%/.test(r)).length;
+    if (!rows.length || taken !== 1) bad.push(`the routes table has ${rows.length} rows, ${taken} of them the hop data takes: ${rows.join(' / ')}`);
+    if (/does not let the page read/.test(insp)) bad.push('the inspector says no routes are shown');
+    if (legend.length !== 5) bad.push(`the legend is ${legend.join(' / ')}`);
+    const routes = await p.evaluate(() => window.smokeGame.strongestRoutes(window.smokeGame.world));
+    if (!routes.some((r) => r.complete)) bad.push(`no flow has a complete strongest trail: ${JSON.stringify(routes)}`);
+  }
   await p.locator('#inspBody button.chip-btn').first().click();
   const xray = await p.evaluate(() => ({
     fields: Array.from(document.querySelectorAll('#inspBody .xray-fields tbody th code'), (e) => e.textContent).join(' '),
@@ -122,7 +141,7 @@ for (const scheme of ['light', 'dark']) {
   if (second.length) bad.push(`axe in the game: ${second.join(' | ')}`);
   for (const e of errors) bad.push(`page error: ${e}`);
   if (bad.length) fail(`ARA (${scheme}): ${bad.join(' | ')}`);
-  else console.log(`ok: ARA (${scheme}) — its own page in the game's shell; ${seen.join('; ')}; the inspector and the X-ray read ARA's ants; axe clean`);
+  else console.log(`ok: ARA (${scheme}) — its own page in the game's shell; ${seen.join('; ')}; the inspector and the X-ray read ARA's ants; ${trails ? 'the trails are shown' : 'no trails (the pinned core has no const readers)'}; axe clean`);
   await ctx.close();
 }
 

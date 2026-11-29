@@ -29,6 +29,8 @@ std::string decode(const val& bytes) {
 EMSCRIPTEN_BINDINGS(ara) {
     arena_sim::bind::bindWorld();
     function("decode", &decode);
+    // Whether inspect() reports routes: true once the pinned core has const readers (ARA#346).
+    constant("trails", ara_web::World::trails());
     class_<ara_web::World, base<arena_sim::World>>("World")
         .constructor(&arena_sim::bind::makeWorld<ara_web::World>, allow_raw_pointers())
         .function("tunables", &arena_sim::bind::tunables<ara_web::World>)

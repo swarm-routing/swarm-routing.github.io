@@ -353,8 +353,18 @@ out, and the builder refuses a shell it no longer understands.
 
 - **Free play only**, as item 8 says: no campaign, drills, bench or kit for
   ARA. No docs or API beside its page either, so no reader and no search.
-- **No trail overlay and no routes table yet** (`features.trails: false`):
-  swarm-routing/ARA#346. The inspector says so, and shows what the node sent.
+- **Trails follow the pinned core, not a switch here.** ARA's readers age
+  the table they read, so its glue reports routes only through the core's
+  const readers (swarm-routing/ARA#346), found at compile time; the module
+  says whether it reports routes (`trails`), the page asks it, and the
+  builder keeps the shell's `<!--AHN-ONLY trails-->` blocks when it does. At
+  v0.3.0 there are none: the inspector says so and shows what the node sent.
+  From v0.4.0, the pin since #411, the overlay, the strongest trail and the
+  routes table appear with nothing changed on the site's side.
+- **A chance the core does not hand over.** With ARA's statistical path
+  selection on, the weight of a route is `phi(d, j) / sum_k phi(d, k)`, the
+  rule in the core's `Config`, worked out in the glue for the inspector
+  alone; with it off, the core's `peekNextHop` says which hop is taken.
 - **The top bar's Play stays AntHocNet's game.** `/ARA/` is reached from ARA's
   project page. A chooser between playable protocols belongs with duel mode
   (#100).
