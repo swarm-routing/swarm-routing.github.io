@@ -922,7 +922,13 @@ for (const id of ['2.3', '3.3', '4.1', '5.1']) {
         return { par: l.par, palette: l.palette.map((x) => x.class) };
       }, id);
       for (const step of level.par) {
-        if ('answer' in step) { await p.locator('#hud .quiz button').nth(step.answer).click(); continue; }
+        if ('answer' in step) {
+          // Scan while the quiz is on screen: answering rebuilds the HUD without it.
+          await p.locator('#hud .quiz button').nth(step.answer).waitFor();
+          await axe('the quiz');
+          await p.locator('#hud .quiz button').nth(step.answer).click();
+          continue;
+        }
         const slot = p.locator('#dock .dock-btn').nth(level.palette.indexOf(step.class));
         if (await slot.getAttribute('aria-pressed') !== 'true') await slot.click();
         await p.evaluate(async ([x, y]) => { (await import('./js/app.js')).playground.onPlace(x, y); }, [step.x, step.y]);
