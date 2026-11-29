@@ -109,7 +109,8 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
     const out = {};
     for (const world of playground.M.scenarios()) {
       const w = new playground.M.World(1, world);
-      out[world] = keys.map((k) => `${k}=${w.getConfig(k)}`).join(' ');
+      const now = Object.fromEntries(w.tunables().map((x) => [x.key, x.value]));
+      out[world] = keys.map((k) => `${k}=${now[k]}`).join(' ');
       w.delete();
     }
     return out;

@@ -10,6 +10,7 @@ import { initMissions } from './missions.js';
 import { initCampaign, isCampaignHash } from './campaign/campaign.js';
 import { initBench } from './bench.js';
 import { renderAnt } from './xray.js';
+import { setTunable } from './tunables.js';
 import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
@@ -88,7 +89,7 @@ async function load(worldId, seed, opts = {}) {
   playground.canMove = null;
   // A campaign level brings its own world, built by the level engine (#567).
   const w = opts.world || new M.World(seed, playground.worldId);
-  for (const [k, v] of Object.entries(opts.config || {})) w.setConfig(k, v);
+  for (const [k, v] of Object.entries(opts.config || {})) setTunable(w, k, v);
   // A planning level starts too, so the map can read every node's tables;
   // `planning` keeps its clock at zero until the player presses Run.
   w.start();

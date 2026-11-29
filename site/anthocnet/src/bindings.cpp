@@ -184,56 +184,25 @@ void addJammingZone(World& w, const val& xy, double from, double until, double v
     w.addJammingZone(convertJSArrayToNumberVector<double>(xy), from, until, vx, vy);
 }
 
-void setConfig(World& w, const std::string& key, double v) {
-    // Mission-scoped knobs only (ADR-0019: worlds never change these).
-    auto& c = w.config();
-    if (key == "betaData")
-        c.betaData = v;
-    else if (key == "betaAnts")
-        c.betaAnts = v;
-    else if (key == "alpha")
-        c.alpha = v;
-    else if (key == "helloInterval")
-        c.helloInterval = v;
-    else if (key == "proactiveInterval")
-        c.proactiveInterval = v;
-    else if (key == "enableProactive")
-        c.enableProactive = v != 0;
-    else if (key == "enableMultipath")
-        c.enableMultipath = v != 0;
-    else if (key == "enableRepair")
-        c.enableRepair = v != 0;
-    else if (key == "shareKinematics")
-        c.shareKinematics = v != 0;  // ADR-0025
-    else if (key == "enableLinkLifetime")
-        c.enableLinkLifetime = v != 0;  // #574
-    else if (key == "linkLifetimeRange")
-        c.linkLifetimeRange = v;
-    else if (key == "enableQuietMode")
-        c.enableQuietMode = v != 0;  // #571
-    else if (key == "enableAdaptiveEvaporation")
-        c.enableAdaptiveEvaporation = v != 0;  // #572
-    else if (key == "hopTimeSec")
-        c.hopTimeSec = v;  // #205: the long-haul timing upgrade (#579)
-}
-
-double getConfig(World& w, const std::string& key) {
-    const auto& c = w.config();
-    if (key == "betaData") return c.betaData;
-    if (key == "betaAnts") return c.betaAnts;
-    if (key == "alpha") return c.alpha;
-    if (key == "helloInterval") return c.helloInterval;
-    if (key == "proactiveInterval") return c.proactiveInterval;
-    if (key == "enableProactive") return c.enableProactive;
-    if (key == "enableMultipath") return c.enableMultipath;
-    if (key == "enableRepair") return c.enableRepair;
-    if (key == "shareKinematics") return c.shareKinematics;
-    if (key == "enableLinkLifetime") return c.enableLinkLifetime;
-    if (key == "linkLifetimeRange") return c.linkLifetimeRange;
-    if (key == "enableQuietMode") return c.enableQuietMode;
-    if (key == "enableAdaptiveEvaporation") return c.enableAdaptiveEvaporation;
-    if (key == "hopTimeSec") return c.hopTimeSec;
-    return 0;
+/// What a scenario may change (ADR-0002 item 7), as the glue lists it:
+/// [{key, value, default, min, max, options?}, ...].
+val tunables(const World& w) {
+    val arr = val::array();
+    for (const arena_sim::Tunable& t : w.tunables()) {
+        val o = val::object();
+        o.set("key", t.key);
+        o.set("value", t.value);
+        o.set("default", t.fallback);
+        o.set("min", t.min);
+        o.set("max", t.max);
+        if (!t.options.empty()) {
+            val names = val::array();
+            for (const std::string& n : t.options) names.call<void>("push", n);
+            o.set("options", names);
+        }
+        arr.call<void>("push", o);
+    }
+    return arr;
 }
 
 // X-ray (#637): the bytes of ant transmission `id` (a copy), or an empty array
@@ -243,8 +212,9 @@ val antBytes(const World& w, double id) {
     return val::global("Uint8Array").new_(typed_memory_view(b.size(), b.data()));
 }
 
-// X-ray: bytes -> the core codec's decoding, as JSON (ahn_web::antJson).
-std::string decodeAnt(const val& bytes) {
+// X-ray: bytes -> the core codec's decoding, as JSON (ahn_web::antJson). The
+// module's `decode` (ADR-0002 item 7).
+std::string decode(const val& bytes) {
     return ahn_web::antJson(convertJSArrayToNumberVector<std::uint8_t>(bytes));
 }
 
@@ -258,7 +228,7 @@ val scenarioList() {
 
 EMSCRIPTEN_BINDINGS(anthocnet) {
     function("scenarios", &scenarioList);
-    function("decodeAnt", &decodeAnt);
+    function("decode", &decode);
     // The world's own surface: the same for every protocol's module (ADR-0002 item 4).
     class_<arena_sim::World>("ArenaWorld")
         .function("setArea", &arena_sim::World::setArea)
@@ -308,9 +278,8 @@ EMSCRIPTEN_BINDINGS(anthocnet) {
                 const std::vector<double> z = w.jamZonesFlat();
                 return val::global("Float64Array").new_(typed_memory_view(z.size(), z.data()));
             }))
-        .function("setConfig", &setConfig)
-        .function("setLinkMetric", &World::setLinkMetric)
-        .function("getConfig", &getConfig)
+        .function("tunables", &tunables)
+        .function("setTunable", &World::setTunable)
         .function("pendingCount", &World::pendingCount)
         // As a double: a uint64 would reach JS as a BigInt and poison arithmetic.
         .function("antTransmissions", optional_override([](const World& w) {

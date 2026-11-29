@@ -50,12 +50,13 @@ for (const level of LEVELS) {
 // its metric found (applyUpgrades throws otherwise). Whether it changes the
 // level that earns it is reported, not required: on a one-path level a
 // mechanism that ranks next hops has nothing to rank.
-const KEYS = { lookahead: ['shareKinematics', 'enableLinkLifetime'], longhaul: ['hopTimeSec'], battery: [] };
+const KEYS = { lookahead: ['shareKinematics', 'enableLinkLifetime'], longhaul: ['hopTimeSec'], battery: ['linkMetric'] };
 for (const u of UPGRADES) {
   const level = LEVELS.find((l) => l.id === u.unlock);
   const play = (ups) => {
     const run = new LevelRun(M, level, 1, { upgrades: ups });
-    const keys = Object.fromEntries((KEYS[u.id] || []).map((k) => [k, run.world.getConfig(k)]));
+    const now = Object.fromEntries(run.world.tunables().map((x) => [x.key, x.value]));
+    const keys = Object.fromEntries((KEYS[u.id] || []).map((k) => [k, now[k]]));
     run.applyPar();
     const s = run.runToEnd();
     const out = `${run.world.antTransmissions()}/${s.objectives.map((o) => o.value).join('/')}`;

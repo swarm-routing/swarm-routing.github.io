@@ -251,3 +251,25 @@ before it on seeds 1, 2, 7 and 42 (item 6).
 - **Until the trace format changes** (item 6, its own PR), a control frame
   carries the two numbers the log prints for it (`logA`, `logB`: AntHocNet's
   ant type and direction). No world decision reads them.
+
+**Step 2 (what the UI may write and decode, item 7).** The module has
+`tunables()`, `setTunable(key, value)` and `decode(bytes)`; AntHocNet's
+`setConfig`, `getConfig`, `setLinkMetric` and `decodeAnt` are gone from the
+bindings. The table of keys is the glue's (`kKnobs` in `node.cpp`), and the
+pages write through one helper (`site/js/tunables.js`) that throws when the
+module refuses. The trace is byte-identical again; its feature worlds write
+through `setTunable`.
+
+- **The core gives defaults, not bounds.** `core::Config` documents no range
+  for a field, so each key's `min` and `max` are the glue's guard against a
+  value with no meaning (a negative interval, a share outside [0, 1]), not a
+  recommended range. The tuning bench keeps its slider ranges, which are
+  narrower. A switch is a number bounded by 0 and 1 that takes only those two.
+- **An enumerated tunable** (`linkMetric`) lists its `options`, the names in
+  the core's registry, and its value is an index into them; the helper also
+  takes the name.
+- **Reading is the same list.** There is no `getTunable`: a page that wants
+  one value reads it from `tunables()`.
+- **Still to come for item 7:** `inspect` (routes and counters in neutral
+  terms) replaces `pheromone`, `destinations` and `distribution` in Free
+  play, in a PR of its own.

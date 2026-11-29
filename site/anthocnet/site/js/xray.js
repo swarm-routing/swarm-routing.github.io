@@ -1,7 +1,7 @@
 // The X-ray (#637): an ant in flight as the core's own codec sees it. The
 // adapter keeps a copy of the last few hundred serialized ants (World.antBytes,
 // a read-only ring: nothing decides on it, and the parity trace is unchanged);
-// the fields shown are those bytes decoded by core::codec (decodeAnt), and
+// the fields shown are those bytes decoded by core::codec (the module's decode), and
 // web/test/xray.test.mjs holds a native build of the codec to the same fields.
 // Each byte range is coloured per field and named after the frame layout in
 // docs/wire-format.md.
@@ -45,7 +45,7 @@ export function renderAnt(M, w, id, box, openApi) {
     return e;
   };
   if (!bytes.length) { box.append(el('p', { class: 'muted small' }, t('xray.gone'))); return false; }
-  const f = JSON.parse(M.decodeAnt(bytes));
+  const f = JSON.parse(M.decode(bytes));
   if (!f.ok) { box.append(el('p', { class: 'muted small' }, t('xray.bad'))); return false; }
   const segs = segments(bytes);
   const dir = f.direction === 18 ? 'backward' : 'forward';

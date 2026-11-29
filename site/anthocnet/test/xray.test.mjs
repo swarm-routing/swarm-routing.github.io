@@ -33,7 +33,7 @@ for (const [world, seed, until] of [['manet', 1, 20], ['satellite', 2, 8], ['lin
   // Every third of the last 500 (all still in the 512-deep ring).
   for (const e of tx.slice(-500).filter((_, k) => k % 3 === 0)) {
     const bytes = w.antBytes(e.id);
-    const fields = JSON.parse(M.decodeAnt(bytes));
+    const fields = JSON.parse(M.decode(bytes));
     samples.push({ world, e, bytes: Array.from(bytes), fields });
   }
   check(`${world}: ${tx.length} transmissions, an evicted id reads back empty`, tx.length > 600 ? w.antBytes(0).length === 0 : true);
