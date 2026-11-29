@@ -27,6 +27,7 @@ TOOLS = [
     "render_hub.py",
     "llms_txt.py",
     "check_tokens.py",
+    "check_image_refs.py",
 ]
 
 
