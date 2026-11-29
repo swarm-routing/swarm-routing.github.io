@@ -152,6 +152,23 @@ against every `core/` PR there. Whatever moves must keep that working.
    per-protocol key. No JS branches on a protocol's name to decide what a
    packet does.
 
+   **Writing configuration.** Tunables are written per world, before
+   `start()`, never per node and never while a world runs: one `Config` is
+   shared by every node of a world, as `World::config()` is today. The
+   module exposes `tunables()` (the list above, with each key's bounds and
+   default, built by the glue from the core's `Config`) and
+   `setTunable(key, value)`, which returns false and changes nothing for an
+   unknown key, a value outside its bounds, or a started world. It replaces
+   AntHocNet's `setConfig`/`getConfig` table in `bindings.cpp`; a link metric
+   (`setLinkMetric`) is one more tunable with an enumerated value. A glue
+   class lists only the keys its core documents as safe to change in a
+   scenario (AntHocNet ADR-0019: worlds never change the rest). Who writes:
+   the campaign's upgrades (AntHocNet only), the tuning bench, and the
+   experiment page, which applies its `config` before `start()` for any
+   protocol; Free play and the worlds use each core's defaults. Every value
+   written is part of what the parity trace runs (item 6): a tunable a
+   feature uses gets a traced world, as #376 did for the upgrades.
+
 8. **Game modes.** Free play, the worlds, the experiment page and the X-ray
    are for every protocol. The campaign, its upgrades and the drills stay
    AntHocNet's: they teach AntHocNet mechanisms gated in AntHocNet's core
