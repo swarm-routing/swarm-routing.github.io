@@ -5,7 +5,8 @@
 # protocols.lock pins, behind the glue in src/node.cpp. One source set, two builds:
 #   native:      cmake -S site/beeadhoc -B <dir> -DBEEADHOC_SRC=<BeeAdHoc checkout> && cmake --build <dir>
 #   WebAssembly: emcmake cmake -S site/beeadhoc -B <dir> -DBEEADHOC_SRC=<BeeAdHoc checkout> && cmake --build <dir>
-# Both produce beeadhoc-web-trace (the parity runner).
+# Both produce beeadhoc-web-trace (the parity runner); the WebAssembly build also
+# produces the module a page loads (beeadhoc.js + beeadhoc.wasm).
 cmake_minimum_required(VERSION 3.20)
 project(bee_web LANGUAGES CXX)
 
@@ -81,4 +82,11 @@ target_link_libraries(beeadhoc-web-trace bee_web)
 if(EMSCRIPTEN)
   target_link_options(beeadhoc-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)
+  # The module a page loads: beeadhoc.js + beeadhoc.wasm, the same embind
+  # surface for the world as every protocol's (ADR-0002 item 4).
+  add_executable(beeadhoc src/bindings.cpp)
+  target_link_libraries(beeadhoc bee_web)
+  target_link_options(beeadhoc PRIVATE --bind -sMODULARIZE=1 -sEXPORT_ES6=1
+                      -sEXPORT_NAME=createBeeAdHoc -sENVIRONMENT=web,worker,node
+                      -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0)
 endif()

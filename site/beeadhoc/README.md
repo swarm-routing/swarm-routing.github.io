@@ -11,7 +11,10 @@ of BeeAdHoc's is copied here, and nothing here chooses a route (golden rule 10).
 | File | What |
 |------|------|
 | `include/bee_web/node.h`, `src/node.cpp` | `BeeNode`: the core's ports (clock, random stream, cancellable timers, energy, observer) over `arena_sim::IHost`, the packets held while a scout is out, and the data plane the core's decisions ask for; `bee_web::World`, the world with BeeAdHoc at every node, and its tunables |
-| `src/trace_main.cpp` | `beeadhoc-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner |
+| `src/trace_main.cpp` | `beeadhoc-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner; `--decode` prints the X-ray's JSON for hex bytes |
+| `include/bee_web/xray.h` | `beeJson`: a scout's or a swarm's bytes read by the core's own `decodeScout` / `decodeSwarm`, the module's `decode` |
+| `src/bindings.cpp` | the module a page loads (`beeadhoc.js` + `beeadhoc.wasm`, `createBeeAdHoc`): BeeAdHoc's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
+| `test/module.test.mjs` | the module in Node: BeeAdHoc delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codecs |
 | `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
 
 ## What the glue does with a data packet
@@ -38,7 +41,8 @@ defaults; every packet rides the energy foragers, as there:
 
 ## What is not here yet
 
-- **A module and a page.** They follow, as ARA's did.
+- **A page.** The module is here (`beeadhoc.js`); the page in the game's
+  shell follows, as ARA's did.
 - **Routes in the inspector.** `inspect()` reports the packets held and the
   scouts and swarms sent. The forager store has no const way to list its
   foragers (`size()` and `count()` need the destination and say nothing of
@@ -50,6 +54,7 @@ defaults; every packet rides the energy foragers, as there:
 tools/build-site.sh build/site        # fetches BeeAdHoc at the pin into build/src/BeeAdHoc
 source /path/to/emsdk/emsdk_env.sh
 FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
+node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
 ```
 
 BeeAdHoc's core calls no libm function and uses none of swarm-core's, so its

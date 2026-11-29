@@ -187,6 +187,7 @@ jobs:
           # BeeAdHoc's core calls no libm function: its frames must match byte for byte from the start (#400).
           FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
           node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
+          node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
       - name: AntHocNet's web tests (quest parser, i18n, bench, experiment, levels, labs)
         if: steps.changes.outputs.docs-only != 'true'
         working-directory: build/src/AntHocNet
