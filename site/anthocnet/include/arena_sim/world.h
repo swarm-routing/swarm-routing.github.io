@@ -288,6 +288,15 @@ struct IProtocolNode {
     virtual void receive(int from, const Frame& frame) = 0;
     /// The MAC gave up on a unicast to `to`. Not called on a node that is off.
     virtual void txFailed(int to, const Frame& frame) = 0;
+    /// Whether this node reads frames addressed to others (promiscuous
+    /// reception). Only for a node that says so does the world carry a
+    /// unicast to the sender's other neighbours: for every other protocol no
+    /// event is scheduled and no random number drawn, so its runs are the
+    /// same with or without this.
+    virtual bool overhears() const { return false; }
+    /// A unicast from `from` to another node, heard by this one (which is
+    /// switched on and overhears()). Nothing is to be forwarded or delivered.
+    virtual void overheard(int /*from*/, const Frame& /*frame*/) {}
     /// This node was switched off: report every packet it holds as dropped
     /// (DropReason::NodeOff) and forget them.
     virtual void poweredOff() = 0;

@@ -446,3 +446,32 @@ the `Inspector` unchanged:
   (`digits`), so a count of foragers reads whole.
 - **By the pin alone:** against a core without the reader, `kTrails` is
   false, no route is reported, and the page is the one of step 10.
+
+**Step 12 (a fourth protocol behind the seam: Termite's trace; overhearing,
+item 2).** `site/termite/` is `TermiteNode` over Termite's own `core/`
+(`termite::core::Router`) at a `main` commit in `protocols.lock`, with its
+trace runner and the parity gate (`tools/protocol_parity.sh termite`). What
+it added to the seam:
+
+- **A node may overhear.** Termite deposits pheromone from every frame it
+  hears, addressed to it or not ([R05] §4.2.2; its ns-3 adapter hooks the
+  device's promiscuous callback). `IProtocolNode` gains `overhears()`
+  (false by default) and `overheard(from, frame)`; for a node that
+  overhears, `World::transmit` also schedules a unicast's arrival at the
+  sender's other neighbours, after the addressee's own draw and arrival, in
+  node order, with the same loss rule. For a protocol whose nodes do not
+  overhear, no event is scheduled and no random number drawn. Checked:
+  AntHocNet's traces equal the ones before the change on seeds 1, 2, 7 and
+  42 (120 s), and ARA's and BeeAdHoc's are the same with and without the
+  code (seed 7, 60 s).
+- **The arrival link travels with a data frame** (`Frame::tagNode`), for the
+  core's `onUndelivered(sent, arrival)` when the MAC gives up on the hop.
+- **The held packets are the core's:** it holds a packet by returning
+  `Queue` and bounds how many (`Config::heldCapacity`); the glue keeps the
+  world's packet beside the header the core holds it under and matches
+  `release()`'s decisions by key, as the ns-3 adapter does.
+- **Frames are reported, not gating,** naming swarm-routing/Termite#259: the
+  core calls `std::exp` and `std::pow` itself. At the pin the two builds
+  agree on every frame's bytes (the header carries no pheromone value).
+- **`inspect()` reports no routes yet;** the core's const readers
+  (`Router::table()`) are used when the module comes.

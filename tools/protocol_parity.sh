@@ -17,10 +17,13 @@
 # comparison gates only once its pin sits on a fixed swarm-core.
 #
 # Usage: tools/protocol_parity.sh <name> <checkout> [seconds=120] [seeds="1 2 7 42"]
-#        <name>: the protocol's directory under site/ (ara, beeadhoc); its CMake
+#        <name>: the protocol's directory under site/ (ara, beeadhoc, termite); its CMake
 #        takes the checkout as <NAME>_SRC and builds <name>-web-trace.
 # Env:   BUILD=<dir>  where the two build trees go (default: build/<name>)
 #        FRAMES_GATE=1  a frame whose bytes differ fails the run
+#        KNOWN_ISSUE=<ref>  the issue a reported byte difference is tracked in
+#                       (default swarm-routing.github.io#400; Termite's own libm
+#                       calls are swarm-routing/Termite#259)
 # Needs: a native C++ toolchain, cmake, node, and an activated emsdk (emcmake).
 set -euo pipefail
 NAME=${1:?usage: protocol_parity.sh <name> <checkout> [seconds] [seeds]}
@@ -70,7 +73,7 @@ for s in $SEEDS; do
             echo "FAIL: seed $s — $differ frame line(s) carry different bytes in the two builds; first: $first"
             fail=1
         else
-            echo "KNOWN (swarm-routing.github.io#400): seed $s — $differ frame line(s) carry different bytes in the two builds; first: $first"
+            echo "KNOWN (${KNOWN_ISSUE:-swarm-routing.github.io#400}): seed $s — $differ frame line(s) carry different bytes in the two builds; first: $first"
         fi
     fi
     # Which scenarios delivered on this seed ($6 of a flow line is delivered=N).
