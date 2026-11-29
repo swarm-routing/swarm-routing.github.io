@@ -17,7 +17,8 @@ protocol by running **the** protocol, not a look-alike.
 
 | path | what |
 |---|---|
-| `include/ahn_web/sim.h`, `src/sim.cpp` | the adapter + a small discrete-event teaching radio: clock, per-node RNG streams, hello/proactive/reactive-retry timers, pending queue, FIFO transmitter, mobility (static, random waypoint, Gauss–Markov 2-D/3-D, Manhattan, circular orbit), channels (disk, urban buildings, ISL) |
+| `include/arena_sim/world.h`, `src/world.cpp` | the world, which names no protocol (ADR-0002): a small discrete-event teaching radio with its clock, per-node RNG streams, event queue, FIFO transmitter, mobility (static, random waypoint, Gauss–Markov 2-D/3-D, Manhattan, circular orbit, route), channels (disk, urban buildings, ISL, mixed), batteries, flows and the event log. A protocol takes part through `IProtocolNode`, and acts through `IHost` |
+| `include/ahn_web/sim.h`, `src/node.cpp` | AntHocNet's glue: `AntNode` (the core's ports, the hello/proactive/reactive-retry timers, the pending queue; it carries out the core's `RouteDecision`s) and `World`, the world with AntHocNet at every node and the `Config` they share |
 | `include/ahn_web/scenarios.h`, `src/scenarios.cpp` | one built-in world per family: `line`, `manet` (default), `mesh`, `fanet`, `vanet`, `satellite` |
 | `src/bindings.cpp` | the Embind API the site's JavaScript calls (WASM build only) |
 | `src/trace_main.cpp` | `ahn-web-trace`: runs every scenario and prints the full event log |
@@ -149,7 +150,7 @@ The parity gate covers each feature through three built-in worlds:
 `ahn-web-features` (`web/test/features.cpp`) checks each feature's link
 rules on hand-built worlds, natively and in WASM (`parity.sh` runs it).
 
-Event kinds (`Ev` in `sim.h`, append-only): 1 TxAnt, 2 RxAnt, 3 TxData,
+Event kinds (`Ev` in `arena_sim/world.h`, append-only): 1 TxAnt, 2 RxAnt, 3 TxData,
 4 Deliver, 5 Drop, 6 RouteAdd, 7 RouteDel, 8 Queue, 9 TxFail, 10 NodeDown,
 11 NodeUp.
 

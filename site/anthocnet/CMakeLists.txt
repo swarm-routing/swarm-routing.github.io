@@ -84,7 +84,8 @@ add_library(ahn_web STATIC
   ${CORE}/src/ant_message_codec.cpp
   ${CORE}/src/ant_router_logic.cpp
   ${CORE}/src/link_metric_registry.cpp
-  src/sim.cpp
+  src/world.cpp
+  src/node.cpp
   src/scenarios.cpp)
 target_include_directories(ahn_web PUBLIC ${CORE}/include include)
 if(_ahn_swarm_core)

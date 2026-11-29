@@ -1,23 +1,15 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 // Copyright (C) 2026 Daniel Henrique Joppi
+// SPDX-License-Identifier: GPL-2.0-only
 
-#include "ahn_web/sim.h"
+#include "arena_sim/world.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <limits>
 
-#include "anthocnet/core/ant_message_codec.h"
-#include "anthocnet/core/link_metric_registry.h"
-
-namespace ahn_web {
-
-namespace core = anthocnet::core;
-using core::AntMessage;
-using core::kInvalidAddress;
-using core::RouteAction;
-using core::RouteDecision;
+namespace arena_sim {
 
 namespace {
 
@@ -93,15 +85,37 @@ Node::Node(World& w, int id, std::uint64_t seed)
       timerRng_(mixSeed(seed, id, 2)),
       mobRng_(mixSeed(seed, id, 3)) {}
 
-core::Time Node::now() const { return w_.now_; }
+double Node::now() const { return w_.now_; }
 
-void Node::onRouteChanged(NodeAddress dest, NodeAddress nb, bool added) {
-    w_.emit(w_.now_, added ? Ev::RouteAdd : Ev::RouteDel, id_, nb, dest, 0, 0);
+void Node::schedule(double delay, std::function<void()> fn) {
+    w_.schedule(w_.now_ + delay, std::move(fn));
+}
+
+void Node::scheduleAt(double when, std::function<void()> fn) { w_.schedule(when, std::move(fn)); }
+
+void Node::send(int to, Frame frame) { w_.transmit(*this, to, std::move(frame)); }
+
+void Node::deliver(const DataPacket& p, int from) {
+    Flow& f = w_.flows_[p.flow];
+    f.delivered += 1;
+    f.delaySum += w_.now_ - p.created;
+    w_.emit(w_.now_, Ev::Deliver, id_, from, p.flow, p.seq, w_.now_ - p.created);
+}
+
+void Node::dropped(const DataPacket& p, DropReason reason) {
+    w_.emit(w_.now_, Ev::Drop, id_, static_cast<int>(reason), p.flow, p.seq, 0);
+}
+
+void Node::queued(const DataPacket& p) { w_.emit(w_.now_, Ev::Queue, id_, p.dst, p.flow, p.seq, 0); }
+
+void Node::routeChanged(int dest, int nextHop, bool added) {
+    w_.emit(w_.now_, added ? Ev::RouteAdd : Ev::RouteDel, id_, nextHop, dest, 0, 0);
 }
 
 // --- World: construction -------------------------------------------------------
 
-World::World(std::uint64_t seed) : lossRng_(mixSeed(seed, 0, 4)), seed_(seed) {}
+World::World(std::uint64_t seed, NodeFactory factory)
+    : lossRng_(mixSeed(seed, 0, 4)), seed_(seed), factory_(std::move(factory)) {}
 
 void World::setArea(double x, double y, double z) { area_ = Vec3{x, y, z}; }
 
@@ -136,13 +150,7 @@ int World::addNode(double x, double y, double z) {
     nodes_.emplace_back(new Node(*this, id, seed_));
     Node& n = *nodes_.back();
     n.legs_.push_back(Leg{0, kForever, Vec3{x, y, z}, Vec3{x, y, z}});
-    if (started_) {
-        n.logic_.reset(new core::AntRouterLogic(id, config_, n, n, metric_));
-        n.logic_->setObserver(&n);
-        n.logic_->setKinematics(&n);
-        n.logic_->setEnergy(&n);
-        armTimers(n);
-    }
+    if (started_) join(n);
     return id;
 }
 
@@ -186,11 +194,7 @@ void World::start() {
     started_ = true;
     for (auto& np : nodes_) {
         Node& n = *np;
-        n.logic_.reset(new core::AntRouterLogic(n.id_, config_, n, n, metric_));
-        n.logic_->setObserver(&n);
-        n.logic_->setKinematics(&n);
-        n.logic_->setEnergy(&n);  // #575; read only by the energy metric
-        armTimers(n);
+        join(n);
         if (n.battery0_ >= 0) {
             const int id = n.id_;
             schedule(now_ + 1.0, [this, id] { batteryTimer(id); });
@@ -202,13 +206,9 @@ void World::start() {
     }
 }
 
-void World::armTimers(Node& n) {
-    // #496: desynchronised first firings, as the ns-3 adapter does.
-    const int id = n.id_;
-    schedule(now_ + jittered(n, config_.helloInterval, true), [this, id] { helloTimer(id); });
-    schedule(now_ + jittered(n, config_.proactiveInterval, true),
-             [this, id] { proactiveTimer(id); });
-    schedule(now_ + kRetryInterval, [this, id] { retryTimer(id); });
+void World::join(Node& n) {
+    n.proto_ = factory_(n);
+    n.proto_->start();
 }
 
 // --- event queue + log ------------------------------------------------------------
@@ -400,13 +400,13 @@ Vec3 World::velocityAt(int node, double t) const {
     return Vec3{(l.p1.x - l.p0.x) / dt, (l.p1.y - l.p0.y) / dt, (l.p1.z - l.p0.z) / dt};
 }
 
-bool Node::self(core::Kinematics& out) const {
+bool Node::kinematics(Kinematics& out) const {
     // The trajectory is what the teaching radio uses, so the core is told the
     // same: the leg's straight-line velocity (orbits move along 0.25 s
     // chords). Every node in the browser always knows where it is.
     const Vec3 p = w_.positionAt(id_, w_.now());
     const Vec3 v = w_.velocityAt(id_, w_.now());
-    out = core::Kinematics{p.x, p.y, p.z, v.x, v.y, v.z};
+    out = Kinematics{p.x, p.y, p.z, v.x, v.y, v.z};
     return true;
 }
 
@@ -469,13 +469,6 @@ bool World::lineOfSight(const Vec3& a, const Vec3& b) const {
 }
 
 void World::setNodeRange(int node, double range) { nodes_.at(node)->range_ = range; }
-
-bool World::setLinkMetric(const std::string& name) {
-    const core::ILinkMetric* m = core::metrics::find(name);
-    if (!m || started_) return false;
-    metric_ = m;
-    return true;
-}
 
 // --- #575: attenuation zones, batteries, ground stations ---------------------
 
@@ -540,7 +533,7 @@ void World::batteryTimer(int node) {
     if (n.battery_ > 0) schedule(now_ + 1.0, [this, node] { batteryTimer(node); });
 }
 
-double Node::residualEnergyFraction() const {
+double Node::energyFraction() const {
     if (battery0_ <= 0) return std::numeric_limits<double>::quiet_NaN();
     const double left = battery_ - World::kIdleW * (w_.now_ - batteryAt_);
     return left > 0 ? left / battery0_ : 0.0;
@@ -656,87 +649,56 @@ double World::propagation(int a, int b, double t) const {
     return dist(positionAt(a, t), positionAt(b, t)) / kLightSpeed;
 }
 
-double World::jittered(Node& n, double base, bool first) {
-    const double scale =
-        first ? n.timerRng_.uniform() : n.timerRng_.uniform(1 - kTimerJitter, 1 + kTimerJitter);
-    return base * scale;
-}
+// --- the radio: a node's frames, out and in ------------------------------------------------
 
-// --- the adapter contract --------------------------------------------------------------
-
-namespace {
-
-// The ant a decision carries: swarm-core's RouteDecision holds it as a
-// std::optional<AntMessage> (S3 of swarm-routing/ns3-swarm-core#14). A decision
-// with none (a data Unicast) sends a default ant, as the adapter always did
-// (AntHocNet #1038 tracks sending the data instead).
-const AntMessage& antOf(const RouteDecision& d) {
-    static const AntMessage kNoAnt{};
-    return d.message ? *d.message : kNoAnt;
-}
-
-}  // namespace
-
-void World::execute(Node& n, const std::vector<RouteDecision>& ds) {
-    for (const RouteDecision& d : ds) {
-        switch (d.action) {
-            case RouteAction::Unicast:
-                sendAnt(n, antOf(d), d.nextHop);
-                break;
-            case RouteAction::Broadcast:
-                sendAnt(n, antOf(d), -1);
-                break;
-            case RouteAction::DiscardPending:
-                discardQueue(n, d.nextHop, DropReason::RepairDiscard);
-                break;
-            case RouteAction::Deliver:
-            case RouteAction::Queue:
-            case RouteAction::Drop:
-            case RouteAction::None:
-                break;
-        }
-    }
-}
-
-void World::sendAnt(Node& n, const AntMessage& m, int to) {
-    if (!n.up_) return;
-    std::vector<std::uint8_t> bytes = core::codec::serialize(m);
+void World::transmit(Node& n, int to, Frame frame) {
+    const bool control = frame.kind == FrameKind::Control;
+    if (control && !n.up_) return;
     // X-ray (#637): this transmission's TxAnt event, emitted once below on
     // every path, is number antTx_. Keep a copy of what goes on the air.
-    xray_.emplace_back(antTx_, bytes);
-    if (xray_.size() > kXrayRing) xray_.pop_front();
+    if (control) {
+        xray_.emplace_back(antTx_, frame.bytes);
+        if (xray_.size() > kXrayRing) xray_.pop_front();
+    }
     const double start = std::max(now_, n.busyUntil_);
-    const double dur = txDuration(bytes.size() + 28);
+    const double dur =
+        txDuration(frame.bytes.size() + kIpUdpBytes + (control ? 0 : kPayloadBytes));
     n.busyUntil_ = start + dur;
     if (n.battery0_ >= 0) drainBattery(n, dur);  // #575
     const int from = n.id_;
-    const int type = static_cast<int>(m.type), dir = static_cast<int>(m.direction);
+    const Ev tx = control ? Ev::TxAnt : Ev::TxData;
+    const int a = control ? frame.logA : frame.data.flow;
+    const int b = control ? frame.logB : frame.data.seq;
     if (to < 0) {
-        emit(now_, Ev::TxAnt, from, -1, type, dir, start + dur);
+        emit(now_, tx, from, -1, a, b, start + dur);
         for (int j = 0; j < nodeCount(); ++j) {
             if (!linkUpAt(from, j, start)) continue;
             if (loss_ > 0 && lossRng_.uniform() < loss_) continue;
             const double at = start + dur + propagation(from, j, start);
-            schedule(at, [this, j, from, bytes] { recvAnt(j, from, bytes); });
+            schedule(at, [this, j, from, frame] { arrive(j, from, frame); });
         }
         return;
     }
     if (linkUpAt(from, to, start) && !(loss_ > 0 && lossRng_.uniform() < loss_)) {
         const double at = start + dur + propagation(from, to, start);
-        emit(now_, Ev::TxAnt, from, to, type, dir, at);
-        schedule(at, [this, to, from, bytes] { recvAnt(to, from, bytes); });
+        emit(now_, tx, from, to, a, b, at);
+        schedule(at, [this, to, from, frame] { arrive(to, from, frame); });
         return;
     }
     // Unicast to a receiver out of reach: the MAC retries, then reports
-    // failure (ADR-0008 detector D); the ant is lost.
+    // failure (AntHocNet ADR-0008 detector D); the frame is lost.
     const double failAt = start + kMacRetries * dur;
     n.busyUntil_ = failAt;
-    emit(now_, Ev::TxAnt, from, to, type, dir, failAt);
-    schedule(failAt, [this, from, to] {
+    emit(now_, tx, from, to, a, b, failAt);
+    schedule(failAt, [this, from, to, frame] {
         Node& me = *nodes_[from];
-        if (!me.up_) return;
-        emit(now_, Ev::TxFail, from, to, 0, 0, 0);
-        execute(me, me.logic_->reportTxFailure(to));
+        const bool data = frame.kind == FrameKind::Data;
+        if (!me.up_) {
+            if (data) me.dropped(frame.data, DropReason::NodeOff);
+            return;
+        }
+        emit(now_, Ev::TxFail, from, to, data ? frame.data.flow : 0, data ? frame.data.seq : 0, 0);
+        me.proto_->txFailed(to, frame);
     });
 }
 
@@ -747,204 +709,29 @@ const std::vector<std::uint8_t>& World::antBytes(std::uint64_t id) const {
     return e.first == id ? e.second : kNone;
 }
 
-void World::recvAnt(int node, int from, const std::vector<std::uint8_t>& bytes) {
+void World::arrive(int node, int from, const Frame& frame) {
     Node& n = *nodes_[node];
-    if (!n.up_) return;
-    AntMessage m;
-    if (!core::codec::deserialize(bytes, m)) return;
-    emit(now_, Ev::RxAnt, node, from, static_cast<int>(m.type), static_cast<int>(m.direction), 0);
-    const std::vector<RouteDecision> ds = n.logic_->onReceiveAnt(m, from);
-    // As the ns-3 adapter: a Deliver (route to m.src found) or any backward ant
-    // through this node can release data held for m.src.
-    bool flushed = false;
-    for (const RouteDecision& d : ds) {
-        if (d.action == RouteAction::Deliver) {
-            flushQueue(n, m.src);
-            flushed = true;
-            break;
-        }
+    if (!n.up_) {
+        if (frame.kind == FrameKind::Data) n.dropped(frame.data, DropReason::NodeOff);
+        return;
     }
-    if (!flushed && m.isBackward()) flushQueue(n, m.src);
-    execute(n, ds);
+    if (frame.kind == FrameKind::Control) emit(now_, Ev::RxAnt, node, from, frame.logA, frame.logB, 0);
+    n.proto_->receive(from, frame);
 }
+
+// --- traffic -----------------------------------------------------------------------------
 
 void World::flowTick(int f) {
     Flow& fl = flows_[f];
     if (now_ > fl.stop) return;
     Node& src = *nodes_[fl.src];
-    Node::Pending p{f, fl.sent++, fl.src, fl.dst, kTtl, 0, kInvalidAddress, now_, 0, 0, false};
+    const DataPacket p{f, fl.sent++, fl.src, fl.dst, now_, kTtl};
     if (src.up_) {
-        src.logic_->noteDataSession(fl.dst);
-        routeData(src, p, kInvalidAddress);
+        src.proto_->originate(p);
     } else {
-        emit(now_, Ev::Drop, fl.src, static_cast<int>(DropReason::NodeOff), f, p.seq, 0);
+        src.dropped(p, DropReason::NodeOff);
     }
     schedule(now_ + 1.0 / fl.rate, [this, f] { flowTick(f); });
-}
-
-void World::routeData(Node& n, Node::Pending p, int prevHop) {
-    p.prev = prevHop;
-    const NodeAddress next = n.logic_->nextHopForData(p.dst, prevHop);
-    if (next != kInvalidAddress) {
-        n.everRouted_.insert(p.dst);
-        sendData(n, p, next);
-        return;
-    }
-    p.reconv = n.everRouted_.count(p.dst) > 0;
-    enqueue(n, p);
-    execute(n, n.logic_->onDataPacket(p.dst));
-}
-
-void World::sendData(Node& n, Node::Pending p, int next) {
-    if (--p.ttl <= 0) {
-        emit(now_, Ev::Drop, n.id_, static_cast<int>(DropReason::Ttl), p.flow, p.seq, 0);
-        return;
-    }
-    const double start = std::max(now_, n.busyUntil_);
-    const double dur = txDuration(kDataBytes);
-    n.busyUntil_ = start + dur;
-    if (n.battery0_ >= 0) drainBattery(n, dur);  // #575
-    const int from = n.id_;
-    if (linkUpAt(from, next, start) && !(loss_ > 0 && lossRng_.uniform() < loss_)) {
-        const double at = start + dur + propagation(from, next, start);
-        emit(now_, Ev::TxData, from, next, p.flow, p.seq, at);
-        p.hops += 1;
-        schedule(at, [this, next, from, p] { recvData(next, from, p); });
-        return;
-    }
-    const double failAt = start + kMacRetries * dur;
-    n.busyUntil_ = failAt;
-    emit(now_, Ev::TxData, from, next, p.flow, p.seq, failAt);
-    schedule(failAt, [this, from, next, p] {
-        Node& me = *nodes_[from];
-        if (!me.up_) {
-            emit(now_, Ev::Drop, from, static_cast<int>(DropReason::NodeOff), p.flow, p.seq, 0);
-            return;
-        }
-        emit(now_, Ev::TxFail, from, next, p.flow, p.seq, 0);
-        execute(me, me.logic_->reportTxFailure(next, p.dst));
-        routeData(me, p, p.prev);  // re-inject at this hop (issue #46)
-    });
-}
-
-void World::recvData(int node, int from, Node::Pending p) {
-    Node& n = *nodes_[node];
-    if (!n.up_) {
-        emit(now_, Ev::Drop, node, static_cast<int>(DropReason::NodeOff), p.flow, p.seq, 0);
-        return;
-    }
-    if (p.dst == node) {
-        Flow& f = flows_[p.flow];
-        f.delivered += 1;
-        f.delaySum += now_ - p.created;
-        emit(now_, Ev::Deliver, node, from, p.flow, p.seq, now_ - p.created);
-        return;
-    }
-    routeData(n, p, from);
-}
-
-void World::enqueue(Node& n, Node::Pending p) {
-    purge(n);
-    if (p.firstQueued == 0) p.firstQueued = now_;
-    p.expire = now_ + kQueueTimeout;
-    if (p.reconv && p.firstQueued + kReconvHoldCap < p.expire)
-        p.expire = p.firstQueued + kReconvHoldCap;
-    if (n.pending_.size() >= kQueueLen) {
-        const Node::Pending old = n.pending_.front();
-        n.pending_.pop_front();
-        emit(now_, Ev::Drop, n.id_, static_cast<int>(DropReason::QueueTimeout), old.flow, old.seq,
-             0);
-    }
-    n.pending_.push_back(p);
-    emit(now_, Ev::Queue, n.id_, p.dst, p.flow, p.seq, 0);
-    const int id = n.id_;
-    schedule(p.expire, [this, id] { purge(*nodes_[id]); });
-}
-
-void World::purge(Node& n) {
-    std::deque<Node::Pending> kept;
-    for (const Node::Pending& p : n.pending_) {
-        if (p.expire > now_) {
-            kept.push_back(p);
-        } else {
-            const DropReason why = p.reconv ? DropReason::HoldCap : DropReason::QueueTimeout;
-            emit(now_, Ev::Drop, n.id_, static_cast<int>(why), p.flow, p.seq, 0);
-        }
-    }
-    n.pending_.swap(kept);
-}
-
-void World::flushQueue(Node& n, NodeAddress dst) {
-    purge(n);
-    std::vector<Node::Pending> mine;
-    std::deque<Node::Pending> kept;
-    for (const Node::Pending& p : n.pending_)
-        (p.dst == dst ? mine.push_back(p) : kept.push_back(p));
-    n.pending_.swap(kept);
-    for (Node::Pending& p : mine) {
-        const NodeAddress next = n.logic_->nextHopForData(dst);
-        if (next == kInvalidAddress) {
-            enqueue(n, p);
-            continue;
-        }
-        n.everRouted_.insert(dst);
-        sendData(n, p, next);
-    }
-}
-
-void World::discardQueue(Node& n, NodeAddress dst, DropReason why) {
-    std::deque<Node::Pending> kept;
-    for (const Node::Pending& p : n.pending_) {
-        if (p.dst == dst) {
-            emit(now_, Ev::Drop, n.id_, static_cast<int>(why), p.flow, p.seq, 0);
-        } else {
-            kept.push_back(p);
-        }
-    }
-    n.pending_.swap(kept);
-}
-
-// --- timers ----------------------------------------------------------------------------
-
-void World::helloTimer(int id) {
-    Node& n = *nodes_[id];
-    if (n.up_) {
-        // Liveness tick first (ADR-0008 detector A), then beacon.
-        execute(n, n.logic_->onMaintenanceTick());
-        sendAnt(n, n.logic_->createHelloAnt(), -1);
-    }
-    schedule(now_ + jittered(n, config_.helloInterval, false), [this, id] { helloTimer(id); });
-}
-
-void World::proactiveTimer(int id) {
-    Node& n = *nodes_[id];
-    if (n.up_) {
-        for (AntMessage& a : n.logic_->createProactiveAnts()) {
-            const NodeAddress next = n.logic_->selectNextHop(a.dst, /*proactive=*/true);
-            sendAnt(n, a, next == kInvalidAddress ? -1 : next);
-        }
-    }
-    schedule(now_ + jittered(n, config_.proactiveInterval, false),
-             [this, id] { proactiveTimer(id); });
-}
-
-void World::retryTimer(int id) {
-    Node& n = *nodes_[id];
-    if (n.up_) {
-        purge(n);
-        std::vector<NodeAddress> dests;
-        for (const Node::Pending& p : n.pending_) {
-            if (std::find(dests.begin(), dests.end(), p.dst) == dests.end()) dests.push_back(p.dst);
-        }
-        for (NodeAddress d : dests) {
-            if (n.logic_->nextHopForData(d) == kInvalidAddress) {
-                sendAnt(n, n.logic_->createForwardAnt(core::AntType::Reactive, d), -1);
-            } else {
-                flushQueue(n, d);
-            }
-        }
-    }
-    schedule(now_ + kRetryInterval, [this, id] { retryTimer(id); });
 }
 
 // --- interaction -----------------------------------------------------------------------
@@ -954,12 +741,7 @@ void World::setNodeUp(int node, bool up) {
     if (n.up_ == up) return;
     n.up_ = up;
     emit(now_, up ? Ev::NodeUp : Ev::NodeDown, node, -1, 0, 0, 0);
-    if (!up) {
-        for (const Node::Pending& p : n.pending_) {
-            emit(now_, Ev::Drop, node, static_cast<int>(DropReason::NodeOff), p.flow, p.seq, 0);
-        }
-        n.pending_.clear();
-    }
+    if (!up && n.proto_) n.proto_->poweredOff();
 }
 
-}  // namespace ahn_web
+}  // namespace arena_sim

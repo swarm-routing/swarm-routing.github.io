@@ -45,7 +45,8 @@ AntHocNet's docs or core.
    exposes only its public `core/` headers; the binding is the adapter's
    contract, versioned with the site.
 4. **The shared browser simulator** (world, mobility with `detSin`/`detCos`,
-   radio, scenarios: today `site/anthocnet/src/sim.cpp`, `scenarios.cpp`)
+   radio, scenarios: `site/anthocnet/src/sim.cpp`, `scenarios.cpp` when this
+   was written; `world.cpp` behind ADR-0002's seam since)
    stays inside AntHocNet's adapter for now and is extracted into a
    protocol-neutral `site/sim/` when the second protocol needs it (#13), the
    same rule swarm-core applies to shared code: promote on the second user.
