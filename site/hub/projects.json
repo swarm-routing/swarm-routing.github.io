@@ -463,7 +463,8 @@
       "tagline": "Ants that hop between routing zones: proactive inside a zone, reactive between zones.",
       "summary": [
         "HOPNET (Wang, 2007 MSc thesis, University of Manitoba) crosses ant colony routing with **zone routing**. Each node keeps a zone of nodes within a few hops. Inside the zone, routes are kept **proactively**; towards a destination outside it, **forward ants hop from zone border to zone border** instead of flooding every node, and backward ants bring the path home.",
-        "It is the one published result found that benchmarks against AntHocNet directly, claiming better scaling, so its anchor pairs the two through sim-tools with the AntHocNet configuration pinned and stated. No AntHocNet code exists for it: `core/` is written fresh from the thesis."
+        "It is the one published result found that benchmarks against AntHocNet directly, claiming better scaling. No AntHocNet code exists for it: `core/` is written fresh from the thesis, and the ns-3 contrib module `hopnet` carries it out on swarm-core's `SwarmRoutingBase`. `core/` holds the intra-zone half (internal ants, IntraRT, neighbour discovery), the inter-zone half (bordercasting, external ants, InterRT, data forwarding) and the thesis's local repair (repair, notification and error ants).",
+        "**Its anchor against AntHocNet is not reproduced.** Three pre-registered pilot rounds ran HOPNET beside AntHocNet in the anchor's geometry and missed their threshold, so the anchor is recorded as a written infeasibility verdict: the anchor itself was not run, and HOPNET's numbers do not count in comparisons until an anchor passes. The implementation and every reading stay in the repository, behind their switches."
       ],
       "links": [
         [
@@ -473,6 +474,14 @@
         [
           "Repository",
           "https://github.com/swarm-routing/HOPNET"
+        ],
+        [
+          "Anchor verdict",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/anchor-verdict.md"
+        ],
+        [
+          "Fidelity sheet",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/fidelity.md"
         ],
         [
           "Plan .github#52",
@@ -493,8 +502,12 @@
           "intrazone proactive, interzone reactive"
         ],
         [
+          "ns-3 module",
+          "hopnet, on swarm-core"
+        ],
+        [
           "Anchor",
-          "HOPNET vs AntHocNet, paired"
+          "HOPNET vs AntHocNet: not reproduced (written infeasibility verdict)"
         ],
         [
           "Code",
@@ -504,30 +517,44 @@
       "tree": [
         [
           "core/",
-          "simulator-agnostic algorithm + unit tests",
+          "simulator-agnostic algorithm + unit tests (no ns-3 headers): the ant and data headers with their wire codecs, IntraRT and the intra-zone half, InterRT and the inter-zone half, the local repair; installs as the CMake package hopnet-core, on swarm-core's vcpkg port",
           "MIT OR GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
           "ns3/",
-          "contrib module hopnet: header codec, adapter, helper, examples, test suite",
+          "contrib module hopnet: header codec, adapter (IntraZone + InterZone per node on SwarmRoutingBase), helper, routing-bench arm, examples, test suite",
           "GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
           "docs/",
-          "fidelity sheet: zone radius, ant rates, the AntHocNet configuration compared against",
+          "fidelity.md (thesis section -> implementation, parameters with sources, the unknowns), anchor-verdict.md (the written infeasibility verdict), adr/",
           "GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
-          "docs/adr/",
-          "architecture decisions (template)",
+          "tools/bench/campaigns/",
+          "campaign plans: the change-test smoke and the anchor's pilot rounds",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "swarm-core.lock",
+          "the swarm-core release core/ builds on",
           "GPL-2.0-only",
           "present"
         ]
       ],
       "sources": [
+        [
+          "HOPNET AGENTS.md at v0.3.0: what the repository is, its layout, the anchor's outcome",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/AGENTS.md"
+        ],
+        [
+          "HOPNET docs/anchor-verdict.md at v0.3.0: the written infeasibility verdict",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/anchor-verdict.md"
+        ],
         [
           "J. Wang, HOPNET: a hybrid ant colony optimization routing algorithm for mobile ad hoc network, MSc thesis, University of Manitoba, 2007.",
           "https://mspace.lib.umanitoba.ca/bitstream/1993/20935/1/Wang_HOPNET_a.pdf"
@@ -1759,11 +1786,12 @@
       "space": "HOPNET",
       "role": "ants + zone routing (Wang 2007)",
       "packages": [
-        "core/ (planned)",
-        "ns3/ module hopnet (planned)",
-        "docs/adr/, Makefile"
+        "core/",
+        "ns3/ module hopnet",
+        "docs/ (fidelity.md, anchor-verdict.md)",
+        "tools/bench/campaigns/"
       ],
-      "licence": "core/: MIT OR GPL-2.0-only; ns3/, docs: GPL-2.0-only"
+      "licence": "core/: MIT OR GPL-2.0-only; ns3/, docs/, tools/: GPL-2.0-only"
     },
     {
       "repo": "POSANT",
