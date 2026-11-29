@@ -86,6 +86,7 @@
     "seed": "Semente",
     "step": "Passo",
     "language": "Idioma",
+    "more": "Mundo e ajustes",
     "hub": {
       "kicker": "AntHocNet · aprenda roteamento jogando",
       "title": "Ajude as formigas a achar o caminho",
@@ -1199,6 +1200,7 @@
     "hint": "Dica (−★)",
     "retry": "Tentar de novo",
     "map": "Mapa",
+    "more": "Todos os objetivos e ações",
     "running": "Rodando. Veja as formigas acharem o caminho.",
     "cleared": "Fase {id} concluída",
     "notYet": "Fase {id}: ainda não",

@@ -949,6 +949,143 @@ for (const id of ['2.3', '3.3', '4.1', '5.1']) {
   }
 }
 
+// 5g. The game on a phone (#98), 390x800, touch only, day and night: a first
+//     visit, Play, and level 1.1 to its debrief with taps alone. When the level
+//     starts the field is at least 60 % of the screen's height, and every
+//     tool, the pause button, Run and the next goal are on the screen without
+//     scrolling, each at least 44 px; the rest of the HUD and of the controls
+//     opens from one button each. axe on the level and on the debrief. Then
+//     no sideways scroll, and a field as wide as the screen, from 320 to 720 px.
+for (const scheme of ['light', 'dark']) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, colorScheme: scheme });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.addInitScript({ content: axeSource });
+  const axe = async (what) => {
+    const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ': ' + x.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
+    for (const x of v) fail(`phone level, ${what} (${scheme}): axe ${x}`);
+    await p.evaluate(() => window.scrollTo(0, 0));  // axe scrolls what it measures into view and leaves the page there
+    return v.length;
+  };
+  let bad = 0;
+  const no = (m) => { bad++; fail(`phone level (${scheme}): ${m}`); };
+  await p.goto(base);
+  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  if (await p.locator('#tools').isVisible()) no('the tool bar shows over the start card');
+  await p.locator('#hubPlay').tap();
+  await p.locator('#hud button', { hasText: 'Run' }).waitFor({ timeout: 10000 }).catch(() => no('Play did not open level 1.1'));
+  // What is on the screen, unscrolled: [selector, what it is, at least 44 px?].
+  const need = [['#tools [data-tool="inspect"]', 'Inspect', true], ['#tools [data-tool="move"]', 'Move', true], ['#tools [data-tool="build"]', 'Build', true],
+    ['#tools [data-tool="bulldoze"]', 'Bulldoze', true], ['#tools [data-tool="flow"]', 'Flow', true], ['.speeds [data-speed="0"]', 'pause', true],
+    ['#hud .primary', 'Run', true], ['#hud .hud-more', 'the HUD\'s "more" button', true], ['#menuMore', 'World and settings', true],
+    ['#hud .goals li.next', 'the next goal', false]];
+  const seen = await p.evaluate((need) => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+    return {
+      scrollY: window.scrollY, vh: window.innerHeight, vw: window.innerWidth, map: box(document.getElementById('map')),
+      items: need.map(([sel]) => { const e = document.querySelector(sel); return e && e.getClientRects().length ? box(e) : null; }),
+      goals: [...document.querySelectorAll('#hud .goals li')].filter((li) => li.getClientRects().length).length,
+      names: [...document.querySelectorAll('#tools .tool')].map((b) => b.getAttribute('aria-label') || b.title || b.textContent.trim()),
+    };
+  }, need);
+  if (seen.scrollY !== 0) no(`the page is scrolled by ${seen.scrollY} px when the level starts`);
+  if (seen.map.h < 0.6 * seen.vh) no(`the field is ${Math.round(seen.map.h)} px of ${seen.vh} px, under 60 %`);
+  if (seen.map.w < seen.vw - 24) no(`the field is ${Math.round(seen.map.w)} px wide on a ${seen.vw} px screen`);
+  need.forEach(([, what, target], i) => {
+    const b = seen.items[i];
+    if (!b) return no(`${what} is not shown`);
+    if (b.y < 0 || b.y + b.h > seen.vh + 0.5 || b.x < 0 || b.x + b.w > seen.vw + 0.5) no(`${what} is off the screen (y ${Math.round(b.y)} to ${Math.round(b.y + b.h)})`);
+    if (target && (b.w < 43.5 || b.h < 43.5)) no(`${what} is ${Math.round(b.w)}x${Math.round(b.h)} px, a touch target is at least 44`);
+  });
+  if (seen.goals !== 1) no(`${seen.goals} goals shown before the HUD is opened, expected the next one only`);
+  if (seen.names.some((n) => !n)) no(`a tool has no accessible name: ${JSON.stringify(seen.names)}`);
+  bad += await axe('plan');
+  // The rest opens on a tap, and closes again.
+  await p.locator('#hud .hud-more').tap();
+  if (await p.locator('#hud .goals li:visible').count() < 2 || !await p.locator('#hud button', { hasText: 'Retry' }).isVisible()) no('"more" did not show every goal and Retry');
+  if (await p.locator('#hud .hud-more').getAttribute('aria-expanded') !== 'true') no('"more" does not say it is expanded');
+  bad += await axe('HUD open');
+  await p.locator('#hud .hud-more').tap();
+  if (await p.locator('#world').isVisible()) no('World shows before "World and settings" is opened');
+  // Touch on the field, as real touch events (CDP): a tap inspects, two
+  // fingers zoom, a drag on the ground pans, and with Move a drag carries a
+  // device. Level 1.1 is won by carrying phone 1 into range of phone 0, so the
+  // level is finished with touch alone. Where a device is on the screen is
+  // read from the renderer; what is done to it is the touch.
+  const cdp = await ctx.newCDPSession(p);
+  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x: Math.round(x), y: Math.round(y), id })) });
+  const swipe = async (from, to, steps = 8) => {
+    await touch('touchStart', [from]);
+    for (let k = 1; k <= steps; k++) await touch('touchMove', [[from[0] + (to[0] - from[0]) * k / steps, from[1] + (to[1] - from[1]) * k / steps]]);
+    await touch('touchEnd', []);
+  };
+  const at = (x, y) => p.evaluate(async ([x, y]) => {
+    const { playground } = await import('./js/app.js');
+    const r = document.getElementById('view').getBoundingClientRect();
+    const [px, py] = playground.renderer.project(x, y, 0);
+    return [r.left + px, r.top + py];
+  }, [x, y]);
+  const state = () => p.evaluate(async () => {
+    const { playground } = await import('./js/app.js');
+    const pos = playground.world.positions();
+    return { zoom: playground.renderer.zoom, origin: playground.renderer.project(0, 0, 0), x1: pos[4], y1: pos[5], insp: document.getElementById('inspBody').textContent.trim().length };
+  });
+  const s0 = await state();
+  const phone1 = await at(310, 125);
+  await touch('touchStart', [phone1]);
+  await touch('touchEnd', []);
+  const s1 = await state();
+  if (!s1.insp || s1.insp === s0.insp) no('a tap on a device did not fill the inspector');
+  const mid = await at(200, 200);
+  await touch('touchStart', [[mid[0] - 30, mid[1]], [mid[0] + 30, mid[1]]]);
+  for (let k = 1; k <= 6; k++) await touch('touchMove', [[mid[0] - 30 - 8 * k, mid[1]], [mid[0] + 30 + 8 * k, mid[1]]]);
+  await touch('touchEnd', []);
+  const s2 = await state();
+  if (!(s2.zoom > s1.zoom * 1.2)) no(`two fingers moving apart did not zoom in (zoom ${s1.zoom} to ${s2.zoom})`);
+  await swipe(mid, [mid[0] + 40, mid[1] - 30]);  // the zoom kept this point of the ground under the fingers; no device is there
+  const s3 = await state();
+  if (Math.hypot(s3.origin[0] - s2.origin[0], s3.origin[1] - s2.origin[1]) < 10) no('a drag on the ground did not pan the field');
+  await p.locator('#center').scrollIntoViewIfNeeded();
+  await p.locator('#center').tap();
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.locator('#tools [data-tool="move"]').tap();
+  await swipe(await at(310, 125), await at(190, 125), 12);
+  const s4 = await state();
+  if (Math.abs(s4.x1 - 190) > 25 || Math.abs(s4.y1 - 125) > 25) no(`dragging phone 1 with Move left it at (${Math.round(s4.x1)}, ${Math.round(s4.y1)}), expected near (190, 125)`);
+  await p.locator('#hud .primary').tap();
+  await p.locator('#menuMore').tap();
+  if (!await p.locator('#world').isVisible() || !await p.locator('#lang').isVisible() || await p.locator('#menuMore').getAttribute('aria-expanded') !== 'true') no('"World and settings" did not open World and Language');
+  bad += await axe('controls open');
+  await p.locator('.speeds [data-speed="5"]').tap();
+  await p.locator('#menuMore').tap();
+  await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 60000 }).catch(() => no('level 1.1 did not clear with taps alone'));
+  bad += await axe('debrief');
+  const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['1.1'] || 0);
+  if (!stars) no('no stars recorded for 1.1');
+  for (const e of errors) no(`page error: ${e}`);
+  if (!bad) console.log(`ok: phone level (${scheme}) — 390x800, touch only: Play, tap to inspect, two fingers to zoom, a drag to pan, a phone carried with Move, 1.1 cleared with ${stars} stars; the field is ${Math.round(100 * seen.map.h / seen.vh)} % of the screen; five tools, pause, Run and the next goal on screen, 44 px; axe clean`);
+  await ctx.close();
+}
+for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it ends at 760 px)
+  const p = await browser.newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+  await p.goto(base);
+  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  const front = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await p.locator('#hubPlay').tap();
+  await p.locator('#hud button', { hasText: 'Run' }).waitFor({ timeout: 10000 }).catch(() => {});
+  await p.locator('#menuMore').tap();
+  await p.locator('#hud .hud-more').tap();
+  const level = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // The field fills the width: no side column is left beside it.
+  const beside = await p.evaluate(() => Math.round(window.innerWidth - document.querySelector('.map').getBoundingClientRect().width));
+  if (front > 1 || level > 1) fail(`phone at ${width} px: scrolls sideways by ${front} px on the start card, ${level} px in a level with everything open`);
+  else if (beside > 40) fail(`phone at ${width} px: the field leaves ${beside} px of the width beside it`);
+  else console.log(`ok: phone at ${width} px — no sideways scroll on the start card or in a level with the controls and the HUD open; the field fills the width`);
+  await p.close();
+}
+
 // 4. The default ad hoc world mixes walking and standing phones (#542 follow-up).
 {
   const { p, errors } = await page('#manet?seed=1');

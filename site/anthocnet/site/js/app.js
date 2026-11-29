@@ -847,6 +847,13 @@ for (const b of document.querySelectorAll('[data-speed]')) {
 }
 for (const b of document.querySelectorAll('button[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
 $('step').addEventListener('click', stepToTraffic);
+// On a phone (#98) the bar keeps pause and one speed; World, Seed, Step, the
+// other speeds and Language open from this button (learn.css hides it on a
+// wide screen, where they are always shown).
+$('menuMore').addEventListener('click', (ev) => {
+  const open = ev.currentTarget.closest('.menubar').classList.toggle('open');
+  ev.currentTarget.setAttribute('aria-expanded', String(open));
+});
 $('rotL').addEventListener('click', () => R.rotateView(-1));
 $('rotR').addEventListener('click', () => R.rotateView(1));
 $('zoomIn').addEventListener('click', () => R.zoomAt(R.w / 2, R.h / 2, 1.25));
