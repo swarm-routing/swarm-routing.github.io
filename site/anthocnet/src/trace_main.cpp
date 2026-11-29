@@ -10,7 +10,10 @@
  * the scenarios come the campaign's upgrades and level 5.3's cut link (#376),
  * each on the world it is played in.
  *
- * Usage: ahn-web-trace [seconds=60] [seed=1]
+ * Usage: ahn-web-trace [--frames] [seconds=60] [seed=1]
+ *        --frames: print each frame's length and a hash of its bytes in place
+ *        of what the protocol decoded from it (ADR-0002 item 3), so two builds
+ *        agree only if every byte on the air is the same
  *        ahn-web-trace --decode   (hex ant bytes per stdin line -> the X-ray's
  *                                  JSON, #637; web/test/xray.test.mjs)
  */
@@ -40,7 +43,7 @@ struct Feature {
 /// the flows' totals. Half way a node is switched off and another dragged,
 /// then the first comes back, so the interaction paths are traced too.
 std::vector<std::string> run(const std::string& name, double seconds, unsigned long long seed,
-                             const Feature& f) {
+                             const Feature& f, bool frames) {
     std::vector<std::string> out;
     char line[160];
     ahn_web::World w(seed);
@@ -58,7 +61,7 @@ std::vector<std::string> run(const std::string& name, double seconds, unsigned l
     w.advanceTo(half + seconds / 4);
     w.setNodeUp(1, true);
     w.advanceTo(seconds);
-    for (const ahn_web::LogEvent& e : w.log()) out.push_back(ahn_web::World::formatEvent(e));
+    for (const ahn_web::LogEvent& e : w.log()) out.push_back(ahn_web::World::formatEvent(e, frames));
     for (std::size_t i = 0; i < w.flows().size(); ++i) {
         const ahn_web::Flow& fl = w.flows()[i];
         std::snprintf(line, sizeof line, "# flow %zu %d->%d sent=%d delivered=%d delaySum=%.9g", i,
@@ -94,10 +97,15 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    const bool frames = argc > 1 && std::strcmp(argv[1], "--frames") == 0;
+    if (frames) {
+        --argc;
+        ++argv;
+    }
     const double seconds = argc > 1 ? std::strtod(argv[1], nullptr) : 60.0;
     const unsigned long long seed = argc > 2 ? std::strtoull(argv[2], nullptr, 10) : 1ULL;
     for (const std::string& name : ahn_web::scenarioNames()) {
-        emit(name, seed, run(name, seconds, seed, Feature{}));
+        emit(name, seed, run(name, seconds, seed, Feature{}, frames));
     }
     // #376: what the campaign's upgrades and level 5.3's hazard switch on, on
     // the worlds they are played in. Each prints the same event log, plus
@@ -129,8 +137,8 @@ int main(int argc, char** argv) {
         // so the two differ only when the feature changed the simulation.
         Feature control;
         control.batteries = f.batteries;
-        const std::vector<std::string> plain = run(f.scenario, seconds, seed, control);
-        const std::vector<std::string> with = run(f.scenario, seconds, seed, f);
+        const std::vector<std::string> plain = run(f.scenario, seconds, seed, control, frames);
+        const std::vector<std::string> with = run(f.scenario, seconds, seed, f, frames);
         emit(std::string(f.scenario) + "+" + f.name, seed, with);
         std::printf("# feature %s live=%d\n", f.name, plain != with ? 1 : 0);
     }

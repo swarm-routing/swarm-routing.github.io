@@ -294,3 +294,17 @@ AntHocNet, it is the core's own table, queue and sent ants on every node.
 - **AntHocNet's own readers stay** (`pheromone`, `distribution`,
   `destinations`, `pendingCount`) for the modes that are AntHocNet's (item
   8): the missions, the campaign and the Workshop.
+
+**Step 4 (the trace, items 3 and 6).** A frame's `logA`/`logB` are now its
+`type` and `detail`: the protocol's words for the event log the UI draws
+from, which the frames trace does not print. The trace runner has `--frames`:
+each frame prints its length and an FNV-1a hash of its bytes in place of
+what the protocol decoded. The default format is unchanged and still the
+gate.
+
+- **The hash found a difference the decisions had hidden** (#400): at the
+  pinned AntHocNet the two builds hold pheromone values one unit in the last
+  place apart, from a libm `pow` in the core's evaporation. The frames
+  comparison is therefore reported, not gating, for AntHocNet until its pin
+  carries the fix; then `--frames` becomes the only format. A second
+  protocol's parity gates on it from its first PR.

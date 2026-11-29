@@ -55,6 +55,14 @@ twice, natively and with `emcmake`, then:
   simulated seconds in both builds. Each trace records every ant and data
   transmission, reception, route change, queue and drop, with its simulated
   time. The native and WebAssembly traces must be byte-identical;
+- runs the same again with `--frames`, where each frame prints its length and
+  an FNV-1a hash of its bytes in place of what the protocol decoded from it
+  (ADR-0002 item 3), so the builds agree only if every byte on the air is the
+  same. **This comparison is reported and does not gate yet:** at the pinned
+  AntHocNet the two builds decide the same but hold pheromone values one unit
+  in the last place apart, because the core's evaporation factor is a libm
+  `pow`, which glibc and Emscripten round differently (#400). It becomes the
+  gate (`FRAMES_GATE=1`) when the pin carries the core's fix;
 - requires every scenario to deliver traffic, because a trace that delivers
   nothing proves nothing.
 
