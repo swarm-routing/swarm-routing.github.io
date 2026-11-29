@@ -1238,8 +1238,8 @@
     }
    ],
    "release": {
-    "tag": "v2.2.0",
-    "url": "https://github.com/swarm-routing/swarm-adapter-ns3/releases/tag/v2.2.0"
+    "tag": "v2.2.1",
+    "url": "https://github.com/swarm-routing/swarm-adapter-ns3/releases/tag/v2.2.1"
    },
    "url": "https://github.com/swarm-routing/swarm-adapter-ns3"
   },
@@ -1320,7 +1320,7 @@
     },
     {
      "closed": null,
-     "completed": 0,
+     "completed": 1,
      "number": 27,
      "state": "open",
      "state_reason": null,
