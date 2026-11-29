@@ -112,5 +112,40 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   check('decode(): bytes that are no scout and no swarm are refused', JSON.parse(M.decode(new Uint8Array([1, 2, 3]))).ok === false && JSON.parse(M.decode(new Uint8Array([1, 3, 0]))).ok === false);
 }
 
+// 5. A battery that ends inside a call of the glue. Every node gets a small one, so nodes go off
+//    while they send: a node that is off sends no data and holds no packet. (Both happened: the
+//    packets resume() had taken out of the queue went on being sent, and a packet was queued after
+//    the scout sent for it had emptied the battery. The built-in worlds have no such battery.)
+{
+  const TX_DATA = 3, NODE_DOWN = 10, NODE_UP = 11;
+  for (const [world, seed, joules] of [['line', 1, 12], ['orbit', 1, 8]]) {
+    const w = new M.World(seed, world);
+    for (let n = 0; n < w.nodeCount(); n++) w.setBattery(n, joules + 0.37 * n);
+    w.start();
+    const off = new Map();  // node -> when it went off
+    const emptied = new Set();  // nodes whose last frame, the one that emptied the battery, was seen
+    let sentOff = 0, wentOff = 0;
+    for (let t = 0.5; t <= 40; t += 0.5) {
+      w.advanceTo(t);
+      const ev = w.drainEvents();
+      for (let i = 0; i < ev.length; i += 7) {
+        const kind = ev[i + 1], node = ev[i + 2];
+        if (kind === NODE_DOWN) { off.set(node, ev[i]); emptied.delete(node); wentOff++; }
+        else if (kind === NODE_UP) off.delete(node);
+        else if (kind === TX_DATA && off.has(node)) {
+          // The frame whose transmission emptied the battery is logged after the NodeDown it caused.
+          if (ev[i] === off.get(node) && !emptied.has(node)) emptied.add(node);
+          else sentOff++;
+        }
+      }
+    }
+    let heldOff = 0;
+    for (const node of off.keys()) heldOff += w.inspect(node).held;
+    w.delete();
+    check(`${world} on small batteries: ${wentOff} nodes went off, none sent data or held a packet while off`,
+      wentOff > 0 && sentOff === 0 && heldOff === 0, `${sentOff} data frames sent and ${heldOff} packets held by nodes that were off`);
+  }
+}
+
 console.log(failed ? `beeadhoc module: FAIL (${failed})` : 'beeadhoc module: PASS');
 process.exit(failed ? 1 : 0);

@@ -227,6 +227,12 @@ void BeeNode::sendControl(int to, std::vector<std::uint8_t> bytes, int type, int
 
 void BeeNode::output(const DataPacket& p) {
     const core::DataDecision d = router_->routeOutput(p.dst, kType);
+    if (!host_.up()) {
+        // The core sent a scout for it and that drained the battery: the node
+        // went off inside the call, after poweredOff() emptied what it held.
+        host_.dropped(p, DropReason::NodeOff);
+        return;
+    }
     if (d.action == RouteAction::Unicast && !d.route.empty()) {
         sendData(p, d.route.front(), d.trailer);
     } else if (d.action == RouteAction::Queue) {
@@ -266,7 +272,15 @@ void BeeNode::resume(NodeAddress dest) {
             ++it;
         }
     }
-    for (const DataPacket& p : mine) output(p);
+    for (std::size_t i = 0; i < mine.size(); ++i) {
+        if (!host_.up()) {
+            // An earlier send drained the battery. These left held_ before
+            // poweredOff() ran, so they are lost here, with the node.
+            for (; i < mine.size(); ++i) host_.dropped(mine[i], DropReason::NodeOff);
+            return;
+        }
+        output(mine[i]);
+    }
 }
 
 void BeeNode::discard(NodeAddress dest) {

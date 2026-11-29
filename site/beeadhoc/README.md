@@ -51,8 +51,8 @@ defaults; every packet rides the energy foragers, as there:
 ## Run it
 
 ```bash
+source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches BeeAdHoc at the pin into build/src/BeeAdHoc
-source /path/to/emsdk/emsdk_env.sh
 FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
 node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
 ```
