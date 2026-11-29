@@ -24,6 +24,7 @@ tools/check_tokens.py fails on a colour literal, a radius or a font stack outsid
 tools/check_image_refs.py  fails on a container image named under site/ that data/images.json does not list (owner, package, tag; #386)
 tools/stamp_build.py  the build marker (#28): stamps every page with the site commit; the live smoke requires it
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
+test/og-image.mjs     draws site/hub/og.png (the link-preview image) and icon-32.png from a built hub (#29); render_hub.py writes each page's head (canonical, Open Graph, icons, JSON-LD), /robots.txt, /sitemap.xml and /favicon.ico, and check_hub.py requires them
 .claude/skills/learn-site/  the procedure for the game: parity, smokes, README figures (moved from AntHocNet, #850)
 .claude/skills/release-sync/  works a `[release-sync] <repo> <tag>` issue: the hand-kept facts brought up to a release (#122)
 docs/adr/             ADR-0001: how the site consumes protocol code; ADR-0002 (accepted, #377): one simulator, one glue class per protocol; step 1 is in: `site/anthocnet/src/world.cpp` names no protocol, `node.cpp` is AntHocNet's glue
