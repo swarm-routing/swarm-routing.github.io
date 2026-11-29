@@ -1423,7 +1423,7 @@
       "step1": "An ns-3 tree (3.36–3.48) with AntHocNet in `contrib/`:",
       "step1a": "from a checkout: `make install-ns3 NS3DIR=/path/to/ns-3`, or",
       "step1b": "from a release: `tar -xzf anthocnet-ns3-modules-<version>.tar.gz -C /path/to/ns-3/contrib`,",
-      "step1c": "or the ready image: `docker run --rm -it -v \"$PWD\":/kit ghcr.io/danieljoppi/ns3:3.42` (ns-3 in `/opt/ns-3`).",
+      "step1c": "or the ready image: `docker run --rm -it -v \"$PWD\":/kit ghcr.io/swarm-routing/ns3-dev:latest` (ns-3 in `/opt/ns-3`).",
       "step2": "Check it: `make ns3-doctor NS3DIR=/path/to/ns-3` (the Workshop's install quest reads its output).",
       "step3": "Configure and build ns-3 with examples, then: `NS3DIR=/path/to/ns-3 bash run.sh`.",
       "cmdIntro": "The command, if you already have the files:",

@@ -79,6 +79,8 @@ jobs:
           node test/shell-search.test.mjs   # the search decodes in script, never through the DOM (#247)
           python3 tools/check_tokens.py --self-test
           python3 tools/check_tokens.py   # no colour, radius or font outside shell/tokens.css (#97)
+          python3 tools/check_image_refs.py --self-test
+          python3 tools/check_image_refs.py   # every image the sources name is one data/images.json lists (#386)
       - name: Read the AntHocNet pin
         if: steps.changes.outputs.docs-only != 'true'
         id: pin

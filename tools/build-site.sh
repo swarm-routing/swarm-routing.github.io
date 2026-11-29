@@ -52,6 +52,8 @@ fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.
 python3 tools/check_tokens.py
+# Every container image the sources name is one data/images.json lists (#386).
+python3 tools/check_image_refs.py
 python3 tools/render_hub.py "$OUT"
 # llms.txt and llms-full.txt (#234), from the same data; check_hub.py checks their links.
 python3 tools/llms_txt.py "$OUT"
