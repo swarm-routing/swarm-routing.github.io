@@ -9,6 +9,9 @@ export const LANGS = Object.freeze({ en: 'English', 'pt-BR': 'Português (Brasil
 let lang = 'en';
 let dict = {};
 let fallback = {};
+let scope = null;  // a protocol's own strings: '<scope>.<key>' is read before '<key>'
+/** Read every key under `name` first, when it has it (a protocol's page: protocol.js). */
+export function setScope(name) { scope = name || null; }
 
 function store(op, value) {
   try {
@@ -85,7 +88,8 @@ function fill(s, vars) {
  * the key itself, so a missing string is visible rather than blank.
  */
 export function t(key, vars) {
-  let v = lookup(dict, key);
+  let v = scope ? lookup(dict, `${scope}.${key}`) ?? lookup(fallback, `${scope}.${key}`) : undefined;
+  if (v === undefined) v = lookup(dict, key);
   if (v === undefined) v = lookup(fallback, key);
   if (v === undefined) return key;
   if (Array.isArray(v)) return v.map((s) => fill(s, vars));

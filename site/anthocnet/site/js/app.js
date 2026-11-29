@@ -15,9 +15,12 @@ import { PROTOCOL, entries } from './protocol.js';
 import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
-import { initI18n, t, num, LANGS, currentLang, setLang } from './i18n.js';
+import { initI18n, t, num, LANGS, currentLang, setLang, setScope } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+// What this protocol's page has (protocol.js): a mode it lacks has no markup either.
+const F = PROTOCOL.features;
+const checked = (id) => !!$(id)?.checked;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_NODES = 80;
 const MAX_FLOWS = 8;
@@ -139,13 +142,13 @@ function describeWorld() {
   $('worldBlurb').textContent = m.blurb;
   const honest = $('worldHonest');
   honest.textContent = m.honest + ' ' + t('app.notBenchmark') + ' ';
-  if (m.results) {
+  if (F.docs && m.results) {
     const a = document.createElement('a');
     a.href = m.results.href;
     a.textContent = m.results.label + ' →';
     honest.append(a);
   }
-  if (m.read) {
+  if (F.docs && m.read) {
     // The Field guide page this world illustrates; opens in the reader (#630).
     const a = document.createElement('a');
     a.href = m.read.href;
@@ -264,7 +267,7 @@ function handle(e, wallNow) {
       flashUntil.set(e.node, wallNow + 260);
       const dur = visualDuration(e.v - e.t);
       if (e.peer < 0) {
-        if (kind !== 'hello' || $('ovHello').checked) {
+        if (kind !== 'hello' || checked('ovHello')) {
           anim.rings.push({ node: e.node, kind, radius: R.meta.range || 300, t0: wallNow, dur: Math.max(dur, 520), antId });
         }
         if (kind === 'linkfail') news(t('app.news.linkfail', { n: e.node }));
@@ -383,7 +386,7 @@ function flushLog() {
  *  and the renderer repaints its trail layer only when this hands it a new list. */
 let phCache = { at: -1e9, world: null, watch: -1, edges: null };
 function pheromoneEdges(w, wallNow) {
-  if (!$('ovPheromone').checked) return null;
+  if (!F.trails || !checked('ovPheromone')) return null;
   const d = playground.watch;
   if (phCache.world === w && phCache.watch === d && wallNow - phCache.at < 200) return phCache.edges;
   const dsts = new Set(playground.flows.map((f) => f.dst));
@@ -430,7 +433,7 @@ function strongestRoutes(w) {
 }
 
 function updateRoutes(w, wallNow) {
-  const fresh = strongestRoutes(w);
+  const fresh = F.trails ? strongestRoutes(w) : [];
   for (const r of fresh) {
     const key = r.complete ? r.path.join('-') : null;
     const prev = routeKeys.get(r.flow);
@@ -451,7 +454,7 @@ function updateRoutes(w, wallNow) {
 /** The API page of `cls`::`member` (from api/api-index.json when built), for the X-ray's headers. */
 function apiHref(cls, member) {
   const info = apiIndex && apiIndex.classes[cls];
-  if (!info) return `api/classanthocnet_1_1core_1_1${cls}.html`;
+  if (!info) return PROTOCOL.apiClass(cls);
   const m = member && info.members.find((x) => x.name === member && x.anchor);
   return `api/${info.url}${m ? '#' + m.anchor : ''}`;
 }
@@ -494,7 +497,9 @@ function renderInspector(w) {
   const motion = playground.worldId === 'satellite' ? '' : ` · <span class="chip">${v > 0.05 ? t('app.insp.moving', { v: num(v, 1) }) : t('app.insp.still')}</span>`;
   p.innerHTML = `<strong>${t('app.insp.node', { n: i })}</strong> · ${t(up ? 'app.insp.on' : 'app.insp.off')}${motion} · ${t('app.insp.summary', { q: info.held, d: dests.size })}`;
   frag.append(p);
-  if (d >= 0 && d !== i) {
+  if (!F.trails) {
+    frag.append(Object.assign(document.createElement('p'), { className: 'muted small', textContent: t('app.insp.noRoutes') }));
+  } else if (d >= 0 && d !== i) {
     // One row per next hop: its value under each of the protocol's labels,
     // and the chance the protocol gives it for the next data packet.
     const byHop = new Map();
@@ -601,8 +606,8 @@ function frame(ts) {
     for (const [n, until] of flashUntil) if (until < ts) { flashUntil.delete(n); flash.delete(n); }
     R.draw({
       time: ts, simNow: w.now(), positions: w.positions(),
-      routes: $('ovRoute').checked ? routes : null, links: w.links(), pheromone: pheromoneEdges(w, ts),
-      ghostRoutes: $('ovRoute').checked && playground.ghostRun ? playground.ghostRun.routes : null,
+      routes: checked('ovRoute') ? routes : null, links: w.links(), pheromone: pheromoneEdges(w, ts),
+      ghostRoutes: checked('ovRoute') && playground.ghostRun ? playground.ghostRun.routes : null,
       showLinks: $('ovLinks').checked, labels: $('ovLabels').checked,
       flights: anim.flights, rings: anim.rings, marks: anim.marks, flash,
       flows: playground.flows, selected: playground.selected, tool: playground.tool,
@@ -790,7 +795,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === '?') {
     // Read about what you are watching (#630): the world's Field guide page.
     const m = playground.custom || worldById(playground.worldId);
-    if (m.read) openReader(m.read.href, m.read.label);
+    if (F.docs && m.read) openReader(m.read.href, m.read.label);
     ev.preventDefault();
     return;
   }
@@ -839,7 +844,7 @@ function currentKit() {
     attrs: playground.bench ? playground.bench.line() : '',
   }));
 }
-$('kitExport').addEventListener('click', () => {
+$('kitExport')?.addEventListener('click', () => {
   const kit = currentKit();
   if (!kit) return;
   const name = `anthocnet-${playground.worldId}-seed${playground.seed}-ns3`;
@@ -851,7 +856,7 @@ $('kitExport').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast(t('kit.saved', { file: `${name}.zip` }), 5000);
 });
-$('kitCopy').addEventListener('click', async () => {
+$('kitCopy')?.addEventListener('click', async () => {
   const kit = currentKit();
   if (!kit) return;
   const cmd = kit.command.replace(/\$KIT\//g, '');
@@ -897,16 +902,9 @@ new ResizeObserver(() => R.resize()).observe(mapEl);
 function buildLegend() {
   const ul = $('legend');
   ul.replaceChildren();
-  // The ant types as docs/ant-types.md names them, each linked to its entry there (#94).
-  const TYPES = 'docs/ant-types/';
-  const items = [
-    ['reactive', TYPES + '#3-lifecycle-reactive-route-setup'], ['backward', TYPES + '#2-comparison-table'],
-    ['proactive', TYPES + '#4-lifecycle-proactive-maintenance-and-diffusion'], ['repair', TYPES + '#5-lifecycle-failure-repair-and-the-death-notice'],
-    ['linkfail', TYPES + '#5-lifecycle-failure-repair-and-the-death-notice'], ['hello', TYPES + '#2-comparison-table'],
-    ['data', null], ['pheromone', TYPES + '#3-lifecycle-reactive-route-setup'],
-    ['virtual', TYPES + '#4-lifecycle-proactive-maintenance-and-diffusion'], ['route', null],
-  ];
-  for (const [k, href] of items) {
+  // The kinds the protocol's map draws, each linked to its entry in the docs where there is one (#94).
+  for (const [k, link] of PROTOCOL.legend) {
+    const href = F.docs ? link : null;
     const li = document.createElement('li');
     const label = document.createElement(href ? 'a' : 'span');
     if (href) label.href = href;
@@ -923,15 +921,20 @@ function hub(fresh) {
   const card = $('hub');
   const close = () => { card.hidden = true; document.body.classList.remove('hub-open'); };
   const open = () => { card.hidden = false; document.body.classList.add('hub-open'); $('hubPlay').focus({ preventScroll: true }); };
-  $('hubFree').addEventListener('click', () => { close(); mapEl.focus({ preventScroll: true }); });
-  // Play (#93): one click into a level. A first visit starts level 1.1; a
-  // returning player continues where they left off, and the button says so.
-  const next = playground.campaign.continueLevel();
-  if (playground.campaign.hasProgress()) $('hubPlay').textContent = t('app.continue', { id: next.id, title: next.title });
-  $('hubPlay').addEventListener('click', () => { close(); playground.campaign.startLevel(next); });
-  // The campaign's map (#566): every chapter and its levels.
-  $('hubCampaign').addEventListener('click', () => { close(); playground.campaign.openMap(); });
-  $('hubMission').addEventListener('click', () => {
+  const free = () => { close(); mapEl.focus({ preventScroll: true }); };
+  $('hubFree')?.addEventListener('click', free);
+  if (playground.campaign) {
+    // Play (#93): one click into a level. A first visit starts level 1.1; a
+    // returning player continues where they left off, and the button says so.
+    const next = playground.campaign.continueLevel();
+    if (playground.campaign.hasProgress()) $('hubPlay').textContent = t('app.continue', { id: next.id, title: next.title });
+    $('hubPlay').addEventListener('click', () => { close(); playground.campaign.startLevel(next); });
+    // The campaign's map (#566): every chapter and its levels.
+    $('hubCampaign').addEventListener('click', () => { close(); playground.campaign.openMap(); });
+  } else {
+    $('hubPlay').addEventListener('click', free);  // no campaign: Play is the open field
+  }
+  $('hubMission')?.addEventListener('click', () => {
     close();
     const first = document.querySelector('#missionBody .missions button');
     if (first) first.click();
@@ -949,6 +952,7 @@ function parseHash() {
 }
 
 async function boot() {
+  setScope(PROTOCOL.scope);
   await initI18n();
   for (const [code, name] of Object.entries(LANGS)) $('lang').append(new Option(name, code));
   $('lang').value = currentLang();
@@ -965,18 +969,20 @@ async function boot() {
   setTool('inspect');
   $('toast').hidden = true;
   const fresh = !location.hash; // a plain visit to the front page, not a shared run
-  const wantCampaign = isCampaignHash(location.hash);  // #campaign?open=all: the classroom link (#623); #level=5.3: a level link (#96)
+  const wantCampaign = F.campaign && isCampaignHash(location.hash);  // #campaign?open=all: the classroom link (#623); #level=5.3: a level link (#96)
   const asked = location.hash;
   const h = parseHash();
   await load(h.world, h.seed);
   if (wantCampaign) history.replaceState(null, '', asked);  // load() wrote the world's address over it
-  playground.campaign = initCampaign(playground);
-  initMissions(playground);
-  playground.bench = await initBench(playground);
+  playground.campaign = F.campaign ? initCampaign(playground) : null;
+  if (F.missions) initMissions(playground);
+  playground.bench = F.bench ? await initBench(playground) : null;
   hub(fresh);
   if (wantCampaign) playground.campaign.openFromHash();
-  initSearch((location, title) => openReader('docs/' + location, title));
-  interceptDocsLinks(document.body);
+  if (F.docs) {
+    initSearch((location, title) => openReader('docs/' + location, title));
+    interceptDocsLinks(document.body);
+  }
   requestAnimationFrame(frame);
 }
 boot().catch((err) => {

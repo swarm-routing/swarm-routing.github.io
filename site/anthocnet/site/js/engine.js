@@ -1,7 +1,10 @@
 // The WebAssembly core and the vocabulary of its event log (#544, #545).
-// The numeric codes mirror web/include/ahn_web/sim.h (Ev, DropReason) and
-// core/include/anthocnet/core/ant_message.h (AntType, AntDirection).
+// The numeric codes mirror web/include/arena_sim/world.h (Ev, DropReason) and
+// core/include/anthocnet/core/ant_message.h (AntType, AntDirection). The
+// import below is the protocol's module: a second protocol's page is this
+// shell with that one line pointing at its own (site/ara/page.py).
 import createAntHocNet from '../anthocnet.js';
+import { PROTOCOL } from './protocol.js';
 
 export const Ev = Object.freeze({
   TxAnt: 1, RxAnt: 2, TxData: 3, Deliver: 4, Drop: 5, RouteAdd: 6,
@@ -12,17 +15,11 @@ export const Dir = Object.freeze({ Forward: 17, Backward: 18 });
 /** Drop reason code -> its i18n key (the text is in i18n/<lang>.json). */
 export const DropReason = Object.freeze({
   1: 'engine.drop.1', 2: 'engine.drop.2', 3: 'engine.drop.3', 4: 'engine.drop.4', 5: 'engine.drop.5',
+  6: 'engine.drop.6', 7: 'engine.drop.7',
 });
 
-/** Which glyph/colour family an ant transmission belongs to. */
-export function antKind(type, dir) {
-  if (type === AntType.Hello) return 'hello';
-  if (type === AntType.LinkFail) return 'linkfail';
-  if (dir === Dir.Backward) return 'backward';
-  if (type === AntType.Proactive) return 'proactive';
-  if (type === AntType.Repair) return 'repair';
-  return 'reactive';
-}
+/** Which glyph/colour family a control transmission belongs to (the protocol's own reading). */
+export const antKind = PROTOCOL.antKind;
 
 let modulePromise = null;
 /** The compiled core, loaded once. */
