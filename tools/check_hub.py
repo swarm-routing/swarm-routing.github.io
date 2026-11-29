@@ -358,7 +358,7 @@ def self_test() -> None:
                 + '<main><a href="../#m">x</a><a href="/">r</a><a href="https://e.org/">e</a></main></html>')
         # The head (#29): each tag is required, the addresses are the page's own, the image and the sitemaps are files.
         seo = [(a_ok.replace('<meta name="description" content="d">', ""), "a/index.html: no meta description"),
-               (a_ok.replace(f'<link rel="icon" href="../og.png">', ""), "a/index.html: no icon"),
+               (a_ok.replace('<link rel="icon" href="../og.png">', ""), "a/index.html: no icon"),
                (a_ok.replace('<meta name="theme-color" content="c">', ""), "a/index.html: no theme-color"),
                (a_ok.replace(f'rel="canonical" href="{SITE}/a/"', f'rel="canonical" href="{SITE}/"'), "a/index.html: canonical is"),
                (a_ok.replace('<meta property="og:title" content="t">', ""), "a/index.html: no og:title"),
