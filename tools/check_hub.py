@@ -41,6 +41,9 @@ import tempfile
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lock  # noqa: E402
+
 
 class Page(HTMLParser):
     def __init__(self) -> None:
@@ -149,6 +152,12 @@ def bar_of(site: str, page: str) -> str | None:
     return LINK.sub(resolve, bar)
 
 
+def not_built(site: str, f: str) -> bool:
+    """True when `f` is under a pinned protocol's pages (/AntHocNet/, /ARA/) and this build has none of
+    them: they are built from the protocol's own code, which a hub-only build (SKIP_ANTHOCNET) skips."""
+    return any(f.startswith(d + os.sep) and not os.path.isdir(d) for d in (os.path.join(site, name) for name in lock.read()))
+
+
 def check(site: str) -> list[str]:
     site = os.path.abspath(site)
     skip = os.path.join(site, "AntHocNet")
@@ -184,8 +193,8 @@ def check(site: str) -> list[str]:
             if not f.startswith(site):
                 errs.append(f"{rel}: {link} leaves the site")
                 continue
-            if f.startswith(skip) and not os.path.isdir(skip):
-                continue  # SKIP_ANTHOCNET build: that half is not there to check
+            if not_built(site, f):
+                continue  # SKIP_ANTHOCNET build: the protocols' pages are not there to check
             if not os.path.isfile(f):
                 errs.append(f"{rel}: {link} -> missing {os.path.relpath(f, site)}")
                 continue
@@ -242,7 +251,7 @@ def check_llms(site: str, skip: str) -> list[str]:
             if not (link == SITE or link.startswith(SITE + "/")):
                 continue
             t, _ = target(site, os.path.join(site, "index.html"), link[len(SITE):] or "/")
-            if t.startswith(skip) and not os.path.isdir(skip):
+            if not_built(site, t):
                 continue  # SKIP_ANTHOCNET build
             if not os.path.isfile(t):
                 errs.append(f"{name}: {link} -> missing {os.path.relpath(t, site)}")
@@ -316,7 +325,7 @@ def check_sitemap(site: str, skip: str, listed: list[str]) -> list[str]:
             t, _ = target(site, os.path.join(site, "index.html"), u[len(SITE):] or "/") if u == SITE or u.startswith(SITE + "/") else (None, "")
             if t is None:
                 errs.append(f"{loc[len(SITE) + 1:]}: {u} is not an address of this site")
-            elif not os.path.isfile(t) and not (t.startswith(skip) and not os.path.isdir(skip)):
+            elif not os.path.isfile(t) and not not_built(site, t):
                 errs.append(f"{loc[len(SITE) + 1:]}: {u} -> missing {os.path.relpath(t, site)}")
     errs += [f"the sitemaps omit {u}" for u in sorted(set(listed) - named)]
     return errs

@@ -14,6 +14,8 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 | `src/trace_main.cpp` | `ara-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner; `--decode` prints the X-ray's JSON for ant bytes |
 | `src/bindings.cpp`, `include/ara_web/xray.h` | the module a page loads (`ara.js`, `ara.wasm`, `createARA`): ARA's `World` on the world's shared embind surface (`arena_sim/bindings.h`), its tunables, and `decode(bytes)` by ARA's own codec |
 | `test/parity.sh` | builds the runner natively and to WebAssembly and requires byte-identical traces |
+| `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
+| `test/smoke.mjs` | `/ARA/` in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese |
 | `test/module.test.mjs` | the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
 | `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
 
@@ -40,9 +42,26 @@ keeps them in a packet tag), so the parity trace's frame hash covers them. The
 duplicate key is (source, destination, flow, packet number), the last two
 truncated as the IP protocol and identification fields are.
 
+## The page
+
+`/ARA/` is the game's shell (`site/anthocnet/site/`: its `index.html`, `css/`,
+`js/`, `i18n/`) with three things of ARA's own, put together by
+`tools/protocol_page.py`:
+
+- `site/js/protocol.js` here, in place of the shell's: ARA's name, the modes
+  its page has (free play only), how a FANT and a BANT are drawn, the legend,
+  and the X-ray's layout for ARA's 16-byte ant;
+- the module, `ara.js` and `ara.wasm`;
+- its words, under `"ara"` in the shell's `i18n/<lang>.json`, read before the
+  shell's own.
+
+The shell's blocks between `<!--AHN-ONLY-->` and `<!--/AHN-ONLY-->` (the
+campaign, the drills, the tuning bench, the ns-3 kit, the docs links, the
+offline shell) are left out. `test/smoke.mjs` plays the page in Chromium, day
+and night, with axe.
+
 ## What is not here yet
 
-- **A page.** The module is built and tested; `/ARA/` follows in its own PR.
 - **Routes in the inspector.** `inspect()` reports the ants sent, and no
   routes: ARA's readers (`pheromone()`, `nextHop()`) age the table they read,
   and inspection must never change a node. They follow when the core has a
@@ -59,4 +78,6 @@ tools/build-site.sh build/site        # fetches ARA at the pin into build/src/AR
 source /path/to/emsdk/emsdk_env.sh
 site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
+# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
+node "$repo/site/ara/test/smoke.mjs" "$repo/build/site"
 ```

@@ -5,6 +5,7 @@
 #   /                  the Colony Arena hub          (site/hub, tools/render_hub.py)
 #   /<Project>/        a space per org project       (site/hub/projects.json)
 #   /AntHocNet/        AntHocNet's game, /docs/, /api/ (site/anthocnet on the pinned commit)
+#   /ARA/              ARA in the game's shell         (site/ara on the pinned commit, tools/protocol_page.py)
 #   /llms{,-full}.txt  the site for language models (tools/llms_txt.py, llmstxt.org)
 # AntHocNet's core/, docs/ and API headers come from swarm-routing/AntHocNet at
 # the commit in protocols.lock; this repo's site/anthocnet/ is laid over that
@@ -51,13 +52,19 @@ pin() {
 if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   src=${AHN_SRC:-$ROOT/build/src/AntHocNet}
   pin AntHocNet "$src" "${AHN_SRC:-}"
-  # ARA (ADR-0002): its core/ at the pin, for site/ara/test/parity.sh. It
-  # has no page yet, so nothing of it is assembled here.
-  pin ARA "${ARA_SRC:-$ROOT/build/src/ARA}" "${ARA_SRC:-}"
+  # ARA (ADR-0002): its core/ at the pin, for its module (below) and for
+  # site/ara/test/parity.sh.
+  ara=${ARA_SRC:-$ROOT/build/src/ARA}
+  pin ARA "$ara" "${ARA_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
+  # /ARA/: the game's shell with ARA's own module, built from its core/ at
+  # the pin (the build tree site/ara/test/parity.sh uses too).
+  emcmake cmake -S site/ara -B build/ara/wasm -DCMAKE_BUILD_TYPE=Release -DARA_SRC="$ara" >/dev/null
+  cmake --build build/ara/wasm -j"$(nproc)" --target ara >/dev/null
+  python3 tools/protocol_page.py ARA build/ara/wasm "$OUT/ARA"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.

@@ -2333,6 +2333,8 @@ def main(argv) -> int:
     paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/"]
     # AntHocNet's half, when this build has it: the game and the API reference here, its docs in mkdocs' own sitemap.
     paths += [rel for rel in ("AntHocNet/", "AntHocNet/api/") if os.path.isfile(os.path.join(out, rel, "index.html"))]
+    # Every other pinned protocol's play page, when this build has it (tools/protocol_page.py writes it first).
+    paths += [f"{name}/" for name in pins if name != "AntHocNet" and os.path.isfile(os.path.join(out, name, "index.html"))]
     docs = "AntHocNet/docs/sitemap.xml"
     for name, text in sitemaps(paths, [docs] if os.path.isfile(os.path.join(out, docs)) else [], build_date()).items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:

@@ -88,7 +88,7 @@ python3 -m http.server -d build/site 8000
 | native vs WebAssembly decision traces, byte-identical | `(cd build/src/AntHocNet && web/test/parity.sh 120 "1 2 7 42")` after a full build | same |
 | the same for ARA (its `core/` at the pin, `site/ara/`), then its module in Node | `site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42" && node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace` after a full build | same |
 | AntHocNet's web tests and site checks (xray, quest parser, i18n, the Nest chambers, bench, experiment, levels, labs, inspect) | the block after this table, after a full build into `build/site` | same |
-| the browser smokes with axe, day and night | see below | same |
+| the browser smokes with axe, day and night (the game, the hub, ARA's page) | see below | same |
 
 AntHocNet's web tests and site checks, as `pages.yml` runs them, from the
 repository root (the subshell stops at the first failure):
@@ -114,7 +114,8 @@ repo=$PWD; pw=$(mktemp -d)
 cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
 (cd "$pw" && npm ci --no-audit --no-fund && npx --no-install playwright-core install chromium \
   && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+  && node "$repo/test/hub-smoke.mjs" "$repo/build/site" \
+  && node "$repo/site/ara/test/smoke.mjs" "$repo/build/site")
 ```
 
 `make test` and the hub crawl run with Python alone; parity, the web tests

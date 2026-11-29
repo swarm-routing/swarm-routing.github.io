@@ -159,6 +159,7 @@ function describeWorld() {
 
 function fillWatch() {
   const sel = $('watch');
+  if (!sel) { playground.watch = -1; return; }  // a page without trails watches no destination
   sel.replaceChildren();
   const seen = new Set();
   for (const f of playground.flows) {
@@ -170,7 +171,7 @@ function fillWatch() {
   setWatch(playground.flows.length ? playground.flows[0].dst : -1);
 }
 
-function setWatch(n) { playground.watch = Number(n); $('watch').value = String(playground.watch); }
+function setWatch(n) { playground.watch = Number(n); if ($('watch')) $('watch').value = String(playground.watch); }
 
 function setSpeed(s) {
   playground.speed = Number(s);
@@ -574,7 +575,7 @@ function updateStatus(w) {
   $('stDropped').textContent = `✕ ${st.drops}`;
   const ants = w.antTransmissions();
   $('stBudget').textContent = t('app.st.ants', { n: ants }) + (st.delivered ? ' · ' + t('app.st.perPkt', { x: num(ants / st.delivered, 1) }) : '');
-  $('stRoutes').textContent = t('app.st.routes', { n: routeChanges });
+  if ($('stRoutes')) $('stRoutes').textContent = t('app.st.routes', { n: routeChanges });
   window10 = window10.filter(([ts]) => ts > now - 10);
   if (window10.length) {
     const ok = window10.reduce((a, [, g]) => a + g, 0) / window10.length;
@@ -885,7 +886,7 @@ $('rotR').addEventListener('click', () => R.rotateView(1));
 $('zoomIn').addEventListener('click', () => R.zoomAt(R.w / 2, R.h / 2, 1.25));
 $('zoomOut').addEventListener('click', () => R.zoomAt(R.w / 2, R.h / 2, 1 / 1.25));
 $('center').addEventListener('click', () => R.resetView());
-$('watch').addEventListener('change', (e) => setWatch(e.target.value));
+$('watch')?.addEventListener('change', (e) => setWatch(e.target.value));
 $('reset').addEventListener('click', () => (playground.custom && playground.restart ? playground.restart() : load(playground.worldId, playground.seed)));
 $('world').addEventListener('change', (e) => load(e.target.value, playground.seed));
 $('seed').addEventListener('change', (e) => load(playground.worldId, Math.max(1, Number(e.target.value) || 1)));
@@ -961,6 +962,7 @@ async function boot() {
   initBar(onTheme);
   // The bar's Play on the game's own page: close the start card, no reload.
   document.querySelector('.ahn-top[data-top="play"]')?.addEventListener('click', (e) => {
+    if (new URL(e.currentTarget.href).pathname !== location.pathname) return;  // another protocol's page: the bar's Play is not this one
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     if (location.hash === '#play') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#play';

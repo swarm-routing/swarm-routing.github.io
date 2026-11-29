@@ -1596,5 +1596,57 @@
     "cmdCopy": "Copiar o comando",
     "kit": "Baixar o kit",
     "ns3Note": "O kit repete a cena da primeira semente (onde cada nó esteve, e os fluxos) no rádio e no MAC do ns-3, com o valor escolhido. É lá que um resultado vira medição."
+  },
+  "ara": {
+    "crumb": {
+      "project": "ARA"
+    },
+    "ui": {
+      "title": "Jogar — ARA — Colony Arena",
+      "description": "Um campo de celulares, drones, carros e satélites rodando o próprio núcleo de roteamento do ARA, compilado para WebAssembly: mova-os, desligue-os, crie fluxos e veja as formigas de ida e de volta encontrarem as rotas.",
+      "hub": {
+        "kicker": "ARA · jogo livre",
+        "title": "Veja as formigas acharem o caminho",
+        "intro": "Cada aparelho neste campo roda o próprio código de roteamento do ARA. Você quebra a rede. As formigas acham outro caminho."
+      },
+      "inspHint": "Escolha <b>Inspecionar</b> e clique num nó para ler o que ele enviou.",
+      "foot": {
+        "note": "Nada medido neste jogo é um número de benchmark."
+      }
+    },
+    "app": {
+      "legend": {
+        "reactive": "formiga de ida (FANT)",
+        "backward": "formiga de volta (BANT)"
+      },
+      "news": {
+        "txfail": "O enlace {n}–{p} caiu: o rádio do nó {n} não teve resposta. O pacote procura outro caminho.",
+        "down": "O nó {n} sai do ar. Os vizinhos descobrem quando um pacote para ele fica sem resposta.",
+        "up": "O nó {n} voltou ao ar, sem lembrar de nada.",
+        "built": "Nó {n} construído e no ar. Ele aprende uma rota quando uma formiga passa."
+      },
+      "insp": {
+        "summary": "{q} pacote(s) esperando"
+      }
+    },
+    "engine": {
+      "kind": {
+        "reactive": "formiga de ida (FANT)",
+        "backward": "formiga de volta (BANT)"
+      }
+    },
+    "xray": {
+      "type": {
+        "fant": "formigas de ida (FANT)",
+        "bant": "formigas de volta (BANT)"
+      },
+      "fieldsCaption": "Os campos, como o próprio codec do ARA (decodeAnt) lê estes bytes",
+      "note": "Toda formiga que o adaptador envia é escrita pelo encodeAnt do ARA; o jogo guarda uma cópia das últimas 512 para esta vista. Nada lê a cópia para decidir coisa alguma."
+    },
+    "world": {
+      "manet": {
+        "blurb": "30 celulares num campo aberto. Vinte são carregados por pessoas (random waypoint, 3–15 m/s: de caminhada a bicicleta) e deixam pegadas; dez ficam parados. Enlaces surgem e caem conforme as pessoas se movem, e as formigas saem de novo quando uma rota se perde."
+      }
+    }
   }
 }
