@@ -25,6 +25,8 @@ Stdlib only.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -205,6 +207,10 @@ def self_test() -> None:
             raise AssertionError(f"bump {names} {to} accepted")
     names = list(read())  # the real file parses
     assert names and names[0] == "AntHocNet" and all(re.fullmatch(r"[A-Za-z0-9-]+", n) for n in names), names  # `names`: safe as shell words
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert main(["names"]) == 0
+    assert out.getvalue().split() == names, "the names command prints every entry's name, in the file's order"
     print("lock.py self-test: ok")
 
 
