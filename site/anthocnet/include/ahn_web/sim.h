@@ -91,6 +91,10 @@ public:
     const anthocnet::core::AntRouterLogic& logic() const { return *logic_; }
     /// Data packets held waiting for a route.
     int pendingCount() const { return static_cast<int>(pending_.size()); }
+    /// IProtocolNode: the pheromone table as routes (regular, with the
+    /// core's own data distribution as the weight) and hints (virtual), the
+    /// pending queue's length and the ants sent by type. Read-only.
+    void inspect(arena_sim::Inspector& out) const override;
 
 private:
     /// A data packet held in the pending queue, or between two of this
@@ -125,6 +129,7 @@ private:
     std::unique_ptr<anthocnet::core::AntRouterLogic> logic_;
     std::deque<Pending> pending_;  ///< bounded by kQueueLen
     std::set<NodeAddress> everRouted_;
+    std::uint64_t sent_[5] = {};  ///< ants handed to the radio, by type (inspection only)
 
     // adapter constants: the ns-3 attribute defaults (anthocnet-routing-protocol.cc)
     static constexpr double kTimerJitter = 0.05;    // TimerJitter

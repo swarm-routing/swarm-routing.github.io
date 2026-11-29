@@ -86,7 +86,7 @@ python3 -m http.server -d build/site 8000
 | the tools' self-tests and the design-token check | `make test` (it includes `python3 tools/images_data.py --self-test`; plus `python3 tools/stamp_build.py --self-test`, `python3 tools/release_sync.py --self-test` and `bash -n tools/bot_pr.sh`, as CI) | `Build, parity, crawl, smoke + axe` |
 | the hub crawl: links, statuses, the one top bar | `python3 tools/check_hub.py build/hub` (or `build/site`) | same |
 | native vs WebAssembly decision traces, byte-identical | `(cd build/src/AntHocNet && web/test/parity.sh 120 "1 2 7 42")` after a full build | same |
-| AntHocNet's web tests and site checks (xray, quest parser, i18n, the Nest chambers, bench, experiment, levels, labs) | the block after this table, after a full build into `build/site` | same |
+| AntHocNet's web tests and site checks (xray, quest parser, i18n, the Nest chambers, bench, experiment, levels, labs, inspect) | the block after this table, after a full build into `build/site` | same |
 | the browser smokes with axe, day and night | see below | same |
 
 AntHocNet's web tests and site checks, as `pages.yml` runs them, from the
@@ -100,7 +100,7 @@ repository root (the subshell stops at the first failure):
   node web/test/quest.test.mjs &&
   python3 web/tools/i18n-check.py &&
   python3 tools/checks/check-site-links.py &&
-  for t in bench.test experiment.test levels labs; do
+  for t in bench.test experiment.test levels labs inspect.test; do
     node "web/test/$t.mjs" "$site" || exit 1
   done
 )

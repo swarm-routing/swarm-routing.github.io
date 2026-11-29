@@ -14,7 +14,7 @@ export function setTunable(w, key, value) {
   let v = Number(value);
   if (typeof value === 'string' && Number.isNaN(v)) {
     const options = w.tunables().find((x) => x.key === key)?.options;
-    v = options ? options.indexOf(value) : NaN;
+    v = options ? options.indexOf(value) : Number.NaN;
   }
   if (!w.setTunable(key, v)) throw new Error(`the core refused ${key} = ${value}`);  // i18n-ok: a build or input error
 }
