@@ -155,6 +155,74 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   else console.log(`ok: map at 375 px — the narrow drawing, ${m} places, names ${px.toFixed(1)} px tall`);
   await ph.close();
 }
+// 3a. The 404 page (#32). Pages serves one 404.html for every missing address,
+// as this test's server does: an unknown address gets the site's top bar and
+// navigation, a project's name (or a near miss) gets a link to its page, and
+// an address under /AntHocNet/ gets the game, docs and API. An address that
+// moved is a stub, not the 404: /AntHocNet/learn/ still lands on the game.
+{
+  const visit = async (url, scheme = 'light', viewport = { width: 1280, height: 900 }) => {
+    const { page, errors } = await open(url, scheme, viewport);
+    // The address itself answers 404: that is the test (one HTTP 404 for it, and
+    // the console's one line about it, which names no address). Anything else must load.
+    const own = new URL(url, base).href;
+    const rest = errors.filter((e) => e !== `HTTP 404: ${own}`);
+    const i = rest.findIndex((e) => /^Failed to load resource: .* 404/.test(e));
+    if (i >= 0) rest.splice(i, 1);
+    return { page, errors: rest };
+  };
+  const hintOf = (page) => page.evaluate(() => {
+    const h = document.getElementById('nf-hint');
+    return { shown: !!h && !h.hidden, text: h ? h.textContent : '', links: h ? [...h.querySelectorAll('a')].map((a) => a.getAttribute('href')) : [] };
+  });
+  const cases = [
+    ['no-such-page', []],
+    ['deep/er/no-such-page/', []],
+    ['ARA/', ['/projects/ARA/']],
+    ['beeadhoc', ['/projects/BeeAdHoc/']],
+    ['projects/ARAA/', ['/projects/ARA/']],
+    ['.github/', ['/projects/org-commons/']],
+    ['ns3-toolz/', ['/projects/sim-tools/']],
+    ['pipline/', ['/pipeline/']],
+    ['AntHocNet/docs/no-such-page/', ['/AntHocNet/', '/AntHocNet/docs/', '/AntHocNet/api/']],
+  ];
+  let bad = 0;
+  for (const [url, want] of cases) {
+    const { page, errors } = await visit(url);
+    const status = await page.evaluate(() => performance.getEntriesByType('navigation')[0].responseStatus);
+    const h1 = await page.locator('main h1').textContent().catch(() => null);
+    const bar = await page.locator('.ahn-bar .ahn-brand').getAttribute('href').catch(() => null);
+    const hint = await hintOf(page);
+    const problems = [...errors];
+    if (status !== 404) problems.push(`HTTP ${status}, expected 404`);
+    if (h1 !== 'Page not found' || bar !== '/') problems.push(`heading "${h1}", brand link ${bar}`);
+    if (hint.links.join(' ') !== want.join(' ') || hint.shown !== want.length > 0) problems.push(`suggests [${hint.links}] (shown ${hint.shown}), expected [${want}]`);
+    for (const href of await page.locator('main a[href^="/"], #nf-hint a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
+      const p = href.endsWith('/') ? href + 'index.html' : href;
+      if (!FILES.has(p) && !(href.startsWith('/AntHocNet/') && !FILES.has('/AntHocNet/index.html'))) problems.push(`links ${href}, which is not in the site`);
+    }
+    for (const m of problems) fail(`404 for /${url}: ${m}`);
+    bad += problems.length;
+    await page.close();
+  }
+  for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390 px', { width: 390, height: 844 }]]) {
+    for (const scheme of ['light', 'dark']) {
+      const { page, errors } = await visit('ARA/', scheme, viewport);
+      const found = await axe(page);
+      for (const v of found) fail(`404 (${scheme}, ${name}): axe ${v.impact} ${v.id}: ${v.help} [${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}]`);
+      for (const e of errors) fail(`404 (${scheme}, ${name}): ${e}`);
+      bad += found.length + errors.length;
+      await page.close();
+    }
+  }
+  if (FILES.has('/AntHocNet/learn/index.html')) {
+    const { page, errors } = await open('AntHocNet/learn/', 'light');
+    const at = new URL(page.url()).pathname;
+    if (at !== '/AntHocNet/' || errors.length) { bad++; fail(`/AntHocNet/learn/ (an old address): ended at ${at} ${errors.join(' | ')}`); }
+    await page.close();
+  }
+  if (!bad) console.log(`ok: 404 page — ${cases.length} missing addresses: top bar, hub navigation, the project or place a near miss meant, AntHocNet's places under /AntHocNet/; axe clean day and night at two widths`);
+}
 // 3b. One top bar, one day/night choice (#97).
 {
   const hasGame = fs.existsSync(path.join(ROOT, 'AntHocNet', 'index.html'));
