@@ -210,6 +210,14 @@ def check(site: str) -> list[str]:
             errs.append(f"{rel}: no top bar")
         elif want is not None and got != want:
             errs.append(f"{rel}: its top bar differs from the hub's")
+        if page.startswith(skip + os.sep):
+            # #29: the game, docs and API pages say where they live and what they are.
+            p = cache.setdefault(page, parse(page))
+            url = SITE + "/" + rel.replace(os.sep, "/").removesuffix("index.html")
+            if p.rel.get("canonical") != url:
+                errs.append(f"{rel}: canonical is {p.rel.get('canonical')!r}, expected {url}")
+            if not p.meta.get("description"):
+                errs.append(f"{rel}: no meta description")
     return errs
 
 
@@ -336,6 +344,8 @@ def self_test() -> None:
             return (f'<header class="ahn-bar" role="banner">\n  <div class="ahn-row">\n    <a href="{hub}">Colony Arena</a>'
                     f'<a href="{ahn}"{on}>Play</a><a href="https://e.org/">GitHub</a>\n  </div>\n{row2}</header>')
         row2 = '  <div class="ahn-row ahn-row2">\n    <a href="./docs/" aria-current="page">Lab</a>\n  </div>\n'
+        def ahd(rel):  # the head of a page of AntHocNet's half (#29)
+            return f'<meta name="description" content="d"><link rel="canonical" href="{SITE}/AntHocNet/{rel.removesuffix("index.html")}">'
         def hd(path, root, ld='{"@context":"https://schema.org","@type":"Thing","url":"URL"}'):  # a page's head (#29)
             url = f"{SITE}/{path}"
             return (f'<meta name="description" content="d"><link rel="icon" href="{root}og.png"><meta name="theme-color" content="c">'
@@ -412,14 +422,17 @@ def self_test() -> None:
         for rel, html in (("index.html", bar("/", "./", ' aria-current="page"', row2)),
                           ("docs/index.html", bar("/", "../", ' aria-current="true"', row2.replace("./docs/", "./")))):
             with open(os.path.join(d, "AntHocNet", rel), "w") as f:
-                f.write(html)
+                f.write(ahd(rel) + html)
         assert check(d) == [], check(d)
         with open(os.path.join(d, "AntHocNet", "docs", "index.html"), "w") as f:
-            f.write(bar("/", "../", "", row2).replace("Play", "Jogar"))
+            f.write(ahd("index.html") + bar("/", "../", "", row2).replace("Play", "Jogar"))
         with open(os.path.join(d, "AntHocNet", "workshop.html"), "w") as f:
             f.write("<html><body>no bar</body></html>")
         got = check(d)
-        for want in ("AntHocNet/docs/index.html: its top bar differs from the hub's", "AntHocNet/workshop.html: no top bar"):
+        for want in ("AntHocNet/docs/index.html: its top bar differs from the hub's", "AntHocNet/workshop.html: no top bar",
+                     # #29: a game, docs or API page names its own address and says what it is
+                     f"AntHocNet/docs/index.html: canonical is '{SITE}/AntHocNet/', expected {SITE}/AntHocNet/docs/",
+                     "AntHocNet/workshop.html: canonical is None", "AntHocNet/workshop.html: no meta description"):
             assert any(want in e for e in got), (want, got)
         shutil.rmtree(os.path.join(d, "AntHocNet"))
         # a redirect (an old address) must land on a page; it needs no top bar of its own

@@ -133,7 +133,9 @@ at build time, never by hand; `check_hub.py` checks their links to the site.
 Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
 `theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are
 written by `render_hub.py` too, and `check_hub.py` fails a page without them
-or a sitemap that omits a page (#29). The link-preview image and the 32 px
+or a sitemap that omits a page (#29). The game and API pages get their
+canonical link from `site/anthocnet/shell/inject.py` (the docs pages from
+mkdocs' `site_url`), and `check_hub.py` checks a sample of each. The link-preview image and the 32 px
 icon are the only committed drawings (`site/hub/og.png`, `icon-32.png`):
 `test/og-image.mjs` draws both from a built hub, so redraw them with it when
 the map, the logo or the tokens change. A change to the game is a change
