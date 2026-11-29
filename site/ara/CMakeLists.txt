@@ -33,10 +33,10 @@ set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
 # item 5). SWARM_CORE_DIR=<swarm-core checkout>/core builds against a local
 # copy (offline).
 set(SWARM_CORE_DIR "" CACHE PATH "swarm-core's core/ directory; empty: ARA's swarm-core.lock")
-# A tree configured before the fetched directory left the cache holds one
-# under its own _deps/: that was fetched, not chosen, so the lock decides again.
-string(FIND "${SWARM_CORE_DIR}" "${CMAKE_BINARY_DIR}/_deps/" _fetched_before)
-if(_fetched_before EQUAL 0)
+# A tree configured before the fetched directory left the cache holds exactly
+# where FetchContent put it: that was fetched, not chosen, so the lock decides
+# again. Any other directory, also one under _deps/, is the builder's choice.
+if(SWARM_CORE_DIR STREQUAL "${CMAKE_BINARY_DIR}/_deps/swarm_core_src-src/core")
   set(SWARM_CORE_DIR "" CACHE PATH "swarm-core's core/ directory; empty: ARA's swarm-core.lock" FORCE)
 endif()
 if(NOT SWARM_CORE_DIR)
