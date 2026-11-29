@@ -17,6 +17,13 @@ add_compile_options(-Wall -Wextra)
 add_compile_options(-ffp-contract=off)
 
 set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/../core)
+# The world every protocol plays in (ADR-0002): site/sim/ in the site
+# repository, laid beside this directory as ../sim wherever it is built
+# (tools/build-site.sh there; AntHocNet's tools/checks/fetch-site-web.sh here).
+set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../sim)
+if(NOT EXISTS "${SIM}/include/arena_sim/world.h")
+  message(FATAL_ERROR "${SIM} is missing: the site's site/sim/ belongs beside this directory as ../sim")
+endif()
 
 # AntHocNet's core/ builds on swarm-core's core/ (swarm-routing/ns3-swarm-core#14,
 # from its slice S1). This build compiles the same core sources, so it gets
@@ -84,10 +91,10 @@ add_library(ahn_web STATIC
   ${CORE}/src/ant_message_codec.cpp
   ${CORE}/src/ant_router_logic.cpp
   ${CORE}/src/link_metric_registry.cpp
-  src/world.cpp
+  ${SIM}/src/world.cpp
   src/node.cpp
-  src/scenarios.cpp)
-target_include_directories(ahn_web PUBLIC ${CORE}/include include)
+  ${SIM}/src/scenarios.cpp)
+target_include_directories(ahn_web PUBLIC ${CORE}/include ${SIM}/include include)
 if(_ahn_swarm_core)
   target_link_libraries(ahn_web PUBLIC swarm::core)
 endif()

@@ -15,7 +15,7 @@ of BeeAdHoc's is copied here, and nothing here chooses a route (golden rule 10).
 | `include/bee_web/xray.h` | `beeJson`: a scout's or a swarm's bytes read by the core's own `decodeScout` / `decodeSwarm`, the module's `decode` |
 | `src/bindings.cpp` | the module a page loads (`beeadhoc.js` + `beeadhoc.wasm`, `createBeeAdHoc`): BeeAdHoc's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
 | `test/module.test.mjs` | the module in Node: BeeAdHoc delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codecs |
-| `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
+| `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## The page
 

@@ -23,10 +23,8 @@ set(HOPNET_SRC "" CACHE PATH "A checkout of swarm-routing/HOPNET at the protocol
 if(NOT EXISTS "${HOPNET_SRC}/core/hopnet-interzone.h")
   message(FATAL_ERROR "HOPNET_SRC=${HOPNET_SRC} is not a checkout of swarm-routing/HOPNET")
 endif()
-# The world every protocol plays in. It lives beside AntHocNet's adapter
-# until it moves to site/sim/ (ADR-0002, the step after AntHocNet's CI
-# fetches that directory).
-set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
+# The world every protocol plays in: site/sim/ (ADR-0002).
+set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../sim)
 
 # swarm-core, at the release HOPNET's own swarm-core.lock names; or
 # SWARM_CORE_DIR=<swarm-core checkout>/core for a local copy (offline). One

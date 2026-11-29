@@ -10,6 +10,7 @@
 | `site/`, `data/` | the site and its adapter code (as AntHocNet's `web/`) | `GPL-2.0-only` |
 | `site/cmake/` | CMake shared by the protocols' glue: `swarm-core-from-lock.cmake` reads a protocol's own `swarm-core.lock` and fetches that swarm-core release (ADR-0002 item 5) | `GPL-2.0-only` |
 | `site/anthocnet/` | AntHocNet's `web/`, moved as-is from `swarm-routing/AntHocNet` at `0dc6782` (its files keep their `Daniel Henrique Joppi` notices) | `GPL-2.0-only` |
+| `site/sim/` | the browser simulator's world every protocol plays in (ADR-0002): moved from `site/anthocnet/`, so its files keep their notices | `GPL-2.0-only` |
 | `site/ara/` | ARA's glue to the browser simulator and its parity runner, written here (ADR-0002); ARA's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/termite/` | Termite's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); Termite's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |

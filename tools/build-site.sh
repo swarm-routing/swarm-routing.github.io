@@ -66,8 +66,12 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # HOPNET: its core/ at the pin, likewise.
   hopnet=${HOPNET_SRC:-$ROOT/build/src/HOPNET}
   pin HOPNET "$hopnet" "${HOPNET_SRC:-}"
-  rm -rf "$src/web"
+  # The adapter as the checkout's web/, and the world beside it as sim/
+  # (web/CMakeLists.txt reads ../sim: the same layout AntHocNet's own CI
+  # fetches, tools/checks/fetch-site-web.sh there).
+  rm -rf "$src/web" "$src/sim"
   cp -r site/anthocnet "$src/web"
+  cp -r site/sim "$src/sim"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
   # /ARA/: the game's shell with ARA's own module, built from its core/ at
