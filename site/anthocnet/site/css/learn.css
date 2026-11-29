@@ -370,3 +370,55 @@ body.in-level .toast { top: auto; bottom: 86px; }
 
 /* Take it to ns-3 (#640). */
 .kit-row { gap: 6px; flex-wrap: wrap; }
+
+/* --- the game on a phone (#98): the field first ------------------------------------------
+   Below 760 px the page is: the top bar, one line of breadcrumb, one line of
+   controls (pause, one speed, a button that opens World, Seed, Step, the other
+   speeds and Language), the field down to the bottom of the screen, and the
+   five tools as a bar of icons fixed there. The level's HUD keeps its title,
+   Run and the next goal; its other goals and Hint, Retry and Map open from "⋯".
+   Nothing is removed: every control is the same element as on a wide screen. */
+.menu-more, .hud-more { display: none; }
+@media (max-width: 760px) {
+  .pagehead { flex-wrap: nowrap; gap: 8px; margin: 6px 8px 0; }
+  .pagehead .ahn-crumb ol { flex-wrap: nowrap; }
+  .pagehead .ahn-crumb li { white-space: nowrap; }
+  .pagehead .ahn-pair { flex: none; min-height: 44px; padding: 4px 14px; }
+  .pagehead .ahn-pair span:not([aria-hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .menubar { margin: 6px 8px 0; padding: 4px 6px; gap: 6px 8px; }
+  .menubar .bevel, .menubar select, .menubar input { min-height: 44px; }
+  .speeds .bevel { min-width: 44px; }
+  .menu-more { display: inline-block; margin-left: auto; }
+  .menubar:not(.open) > .menu, .menubar:not(.open) > #step,
+  .menubar:not(.open) .speeds .bevel:not([data-speed="0"], [data-speed="0.25"], [aria-pressed="true"]) { display: none; }
+  .menubar.open > .menu { display: flex; flex: 1 1 100%; min-width: 0; }
+  .menubar.open > .menu select { flex: 1 1 0; min-width: 0; width: 100%; }
+
+  .desk { padding: 6px 8px 8px; gap: 8px; }
+  /* The field takes what the three rows above and the tool bar below leave. */
+  .map { height: calc(100vh - 236px); height: calc(100dvh - 236px); min-height: 300px; }
+  .mapwin > .titlebar { display: none; }
+  .status { padding: 6px 8px 2px; }
+
+  .toolbox > .titlebar:first-child { display: none; }
+  .toolbox .tools:not(.small) {
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface); border-top: 1px solid var(--border); box-shadow: var(--elev);
+  }
+  .toolbox .tools:not(.small) .tool { min-height: 44px; justify-content: center; padding: 6px 0; }
+  .toolbox .tools:not(.small) .tool svg { width: 24px; height: 24px; }
+  .toolbox .tools.small { grid-template-columns: repeat(5, 1fr); }
+  .toolbox .tools.small .bevel { min-height: 44px; }
+  /* The front panel is the page until Play: the tools come with the field. */
+  body.hub-open .toolbox .tools:not(.small) { display: none; }
+  body:has(.toolbox) { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+
+  .hud { top: 6px; left: 6px; right: 6px; padding: 6px 8px; }
+  .hud-top > b { flex: 1 1 100%; }  /* the level's name on its own line: the row under it never wraps Run away from "⋯" */
+  .hud-top .bevel { min-height: 44px; padding: 4px 14px; font-size: 0.9rem; }
+  .hud-more { display: inline-block; min-width: 44px; font-weight: 800; }
+  .hud:not(.open) .hud-extra, .hud:not(.open) .goals li:not(.next) { display: none; }
+  .dock-btn { min-height: 44px; }
+}

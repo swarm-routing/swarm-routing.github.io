@@ -283,6 +283,7 @@ export function initCampaign(pg) {
   // The HUD is rebuilt only when its controls change (start, place, answer,
   // hint); tick() updates its numbers in place, so focus never jumps.
   let hudRefs = null;
+  let hudOpen = false;  // on a phone: every goal, Hint, Retry and Map shown (learn.css; a wide screen always shows them)
   function goalLine(li, x) {
     const live = x.o.kind === 'deliver' && run.started ? ` (${Math.round((x.value || 0) * 100)} %)` : ''; // i18n-ok
     li.className = x.done ? 'done' : x.final ? 'missed' : '';
@@ -293,7 +294,14 @@ export function initCampaign(pg) {
     if (!hudRefs) return;
     hudRefs.budget.textContent = `${run.budgetLeft} ¢`;
     hudRefs.clock.textContent = `${Math.min(run.world.now(), level.duration).toFixed(0)} / ${level.duration} s`; // i18n-ok: numbers and a unit
-    run.objectives().forEach((x, k) => goalLine(hudRefs.goals[k], x));
+    const objs = run.objectives();
+    // The next goal: the first one still open (all settled: the first). On a
+    // phone the HUD shows only this one until it is opened (#98).
+    const next = Math.max(0, objs.findIndex((x) => !x.done && !x.final));
+    objs.forEach((x, k) => {
+      goalLine(hudRefs.goals[k], x);
+      hudRefs.goals[k].classList.toggle('next', k === next);
+    });
   }
   function buildHud() {
     const objs = run.objectives();
@@ -314,13 +322,21 @@ export function initCampaign(pg) {
     const budget = el('span', { class: 'chip', title: t('campaign.budgetTitle') });
     const clock = el('span', { class: 'chip', title: t('campaign.clockTitle') });
     hudRefs = { budget, clock, goals: goalItems };
+    const more = el('button', { type: 'button', class: 'bevel hud-more', 'aria-expanded': String(hudOpen), 'aria-label': t('campaign.more'),
+      title: t('campaign.more'), onclick: () => {
+        hudOpen = !hudOpen;
+        hud.classList.toggle('open', hudOpen);
+        more.setAttribute('aria-expanded', String(hudOpen));
+      } }, '⋯');
+    hud.classList.toggle('open', hudOpen);
     hud.replaceChildren(
       el('div', { class: 'hud-top' },
         el('b', {}, `${level.id} ${level.title}`), budget, clock,
         run.started ? null : el('button', { type: 'button', class: 'bevel primary', onclick: go }, t('campaign.run')),
-        el('button', { type: 'button', class: 'bevel', onclick: hint, disabled: run.hintsUsed >= level.hints.length }, t('campaign.hint')),
-        el('button', { type: 'button', class: 'bevel', onclick: () => startLevel(level) }, t('campaign.retry')),
-        el('button', { type: 'button', class: 'bevel', onclick: openMap }, t('campaign.map'))),
+        more,
+        el('button', { type: 'button', class: 'bevel hud-extra', onclick: hint, disabled: run.hintsUsed >= level.hints.length }, t('campaign.hint')),
+        el('button', { type: 'button', class: 'bevel hud-extra', onclick: () => startLevel(level) }, t('campaign.retry')),
+        el('button', { type: 'button', class: 'bevel hud-extra', onclick: openMap }, t('campaign.map'))),
       goals, ...(quizEl ? [quizEl] : []));
     hud.hidden = false;
     updateHud();
