@@ -33,6 +33,12 @@ set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
 # item 5). SWARM_CORE_DIR=<swarm-core checkout>/core builds against a local
 # copy (offline).
 set(SWARM_CORE_DIR "" CACHE PATH "swarm-core's core/ directory; empty: ARA's swarm-core.lock")
+# A tree configured before the fetched directory left the cache holds one
+# under its own _deps/: that was fetched, not chosen, so the lock decides again.
+string(FIND "${SWARM_CORE_DIR}" "${CMAKE_BINARY_DIR}/_deps/" _fetched_before)
+if(_fetched_before EQUAL 0)
+  set(SWARM_CORE_DIR "" CACHE PATH "swarm-core's core/ directory; empty: ARA's swarm-core.lock" FORCE)
+endif()
 if(NOT SWARM_CORE_DIR)
   set(_lock ${ARA_SRC}/swarm-core.lock)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_lock})
@@ -58,7 +64,9 @@ if(NOT SWARM_CORE_DIR)
     ${_timestamp}
     SOURCE_SUBDIR does-not-exist)
   FetchContent_MakeAvailable(swarm_core_src)
-  set(SWARM_CORE_DIR ${swarm_core_src_SOURCE_DIR}/core CACHE PATH "" FORCE)
+  # A plain variable, never the cache: a build tree reused after the pin moved
+  # reads the lock again and fetches what it names now.
+  set(SWARM_CORE_DIR ${swarm_core_src_SOURCE_DIR}/core)
 endif()
 
 # ARA's core, built by its own CMakeLists.txt (the target ara::core), without
