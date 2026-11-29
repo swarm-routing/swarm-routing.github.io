@@ -333,3 +333,11 @@ AntHocNet's trace is byte-identical to the one before.
   as for AntHocNet, until a pin sits on a fixed swarm-core
   (swarm-routing/swarm-core#113, #400; the coordinator's direction,
   2026-11-29, recorded on #400).
+
+**Step 6 (one module per protocol, item 4).** The world's embind surface is
+`arena_sim/bindings.h` (`bindWorld()`: the class `ArenaWorld`, the base of
+every protocol's `World`, with every world-level call); a protocol's
+`bindings.cpp` adds its `World` (built by scenario name, its tunables) and
+`decode`. AntHocNet's keeps its own readers; ARA's module is `ara.js` /
+`ara.wasm` (`createARA`), tested in Node by `site/ara/test/module.test.mjs`,
+which also proves that inspecting a world does not change it.

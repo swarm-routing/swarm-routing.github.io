@@ -11,18 +11,34 @@
  * Usage: ara-web-trace [--frames] [seconds=60] [seed=1]
  *        --frames: print each frame's length and a hash of its bytes in place
  *        of what the protocol decoded from it (ADR-0002 item 3)
+ *        ara-web-trace --decode   (hex ant bytes per stdin line -> the X-ray's
+ *                                  JSON; site/ara/test/module.test.mjs)
  */
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <string>
 #include <vector>
 
 #include "ara_web/node.h"
+#include "ara_web/xray.h"
 #include "arena_sim/scenarios.h"
 #include "arena_sim/trace.h"
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--decode") == 0) {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            std::vector<std::uint8_t> bytes;
+            for (std::size_t i = 0; i + 1 < line.size(); i += 2) {
+                bytes.push_back(static_cast<std::uint8_t>(
+                    std::strtoul(line.substr(i, 2).c_str(), nullptr, 16)));
+            }
+            std::printf("%s\n", ara_web::antJson(bytes).c_str());
+        }
+        return 0;
+    }
     const bool frames = argc > 1 && std::strcmp(argv[1], "--frames") == 0;
     if (frames) {
         --argc;

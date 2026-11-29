@@ -5,7 +5,8 @@
 # protocols.lock pins, behind the glue in src/node.cpp. One source set, two builds:
 #   native:      cmake -S site/ara -B <dir> -DARA_SRC=<ARA checkout> && cmake --build <dir>
 #   WebAssembly: emcmake cmake -S site/ara -B <dir> -DARA_SRC=<ARA checkout> && cmake --build <dir>
-# Both produce ara-web-trace (the parity runner).
+# Both produce ara-web-trace (the parity runner); the WebAssembly build also
+# produces the ES module a page loads (ara.js + ara.wasm).
 cmake_minimum_required(VERSION 3.20)
 project(ara_web LANGUAGES CXX)
 
@@ -79,4 +80,11 @@ target_link_libraries(ara-web-trace ara_web)
 if(EMSCRIPTEN)
   target_link_options(ara-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)
+  # The module a page loads: ara.js + ara.wasm, the same embind surface for
+  # the world as every protocol's (ADR-0002 item 4).
+  add_executable(ara src/bindings.cpp)
+  target_link_libraries(ara ara_web)
+  target_link_options(ara PRIVATE --bind -sMODULARIZE=1 -sEXPORT_ES6=1
+                      -sEXPORT_NAME=createARA -sENVIRONMENT=web,worker,node
+                      -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0)
 endif()
