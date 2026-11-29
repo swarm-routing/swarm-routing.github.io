@@ -42,8 +42,12 @@ try {
     const logo = pick('.ahn-logo').cloneNode(true);
     // A committed image must not carry what the issues say (#104): a status in
     // it would be stale the day an epic moves. The places and their names stay.
+    // A trail is "live" and carries three ants, not one, once both its ends
+    // are past planned: that is a status too, so every trail is drawn plain
+    // and the ants (arena.js adds them) are left out.
     for (const e of map.querySelectorAll('.padlock, .scaffold')) e.remove();
-    for (const e of map.querySelectorAll('[class]')) for (const c of [...e.classList]) if (c.startsWith('st-')) e.classList.remove(c);
+    for (const e of map.querySelectorAll('.ants')) e.replaceChildren();
+    for (const e of map.querySelectorAll('[class]')) for (const c of [...e.classList]) if (c.startsWith('st-') || c === 'trail-live') e.classList.remove(c);
     for (const e of map.querySelectorAll('.tag-s')) e.textContent = e.textContent.split(' · ')[0];
     const [, , vw, vh] = map.getAttribute('viewBox').split(/\s+/).map(Number);
     const mapW = Math.round((H * vw) / vh);
