@@ -207,7 +207,8 @@
       "noteDist": "A última coluna é a própria probabilidade do núcleo para o próximo pacote de dados: feromônio elevado a β = 20, normalizado. A trilha mais forte vence quase sempre — quase.",
       "noteNone": "Ainda não há feromônio em direção a este destino: um pacote aqui esperaria enquanto uma formiga reativa procura.",
       "watched": "Este é o destino em observação.",
-      "sent": "Enviado até agora: {list}"
+      "sent": "Enviado até agora: {list}",
+      "noRoutes": "O núcleo deste protocolo ainda não deixa a página ler sua tabela de rotas, por isso nenhuma rota aparece aqui."
     },
     "st": {
       "ants": "formigas {n}",
@@ -249,6 +250,8 @@
       "3": "a rota não voltou dentro do limite de espera da reconvergência",
       "4": "reparo local expirou",
       "5": "nó desligado",
+      "6": "sem rota, e nada fica em espera",
+      "7": "já visto: um laço cortado",
       "other": "descartado"
     },
     "kind": {
