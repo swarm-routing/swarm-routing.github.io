@@ -836,8 +836,8 @@
     }
    ],
    "release": {
-    "tag": "v0.2.1",
-    "url": "https://github.com/swarm-routing/HOPNET/releases/tag/v0.2.1"
+    "tag": "v0.3.0",
+    "url": "https://github.com/swarm-routing/HOPNET/releases/tag/v0.3.0"
    },
    "url": "https://github.com/swarm-routing/HOPNET"
   },
@@ -1330,7 +1330,7 @@
     },
     {
      "closed": null,
-     "completed": 1,
+     "completed": 2,
      "number": 92,
      "state": "open",
      "state_reason": null,
