@@ -147,11 +147,31 @@ def api(apidir: str) -> None:
                               css=("shell.css", "api.css"), script=boot_script(up + "ahn/"))
             out = _api_crumb(out, name, up)
             out = _api_icon_links(out)
+            out = _api_landmarks(out)
             if out != html:
                 with open(p, "w", encoding="utf-8") as f:
                     f.write(out)
                 n += 1
     print(f"inject.py: top bar on {n} API pages")
+
+
+_API_TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+
+
+def _api_landmarks(html: str) -> str:
+    """What Doxygen's pages lack for a screen reader (#387): the page title as
+    a level-1 heading, the contents as the main landmark, and a description.
+    Doxygen draws the title as <div class="title"> and styles it by that
+    class, so the div keeps its tag and takes the heading role; a page with no
+    title div (the member indexes) gets no heading here. The description is
+    the page's own <title>, nothing typed."""
+    html = html.replace('<div class="title">', '<div class="title" role="heading" aria-level="1">', 1)
+    html = html.replace('<div class="contents">', '<div class="contents" role="main">', 1)
+    m = _API_TITLE.search(html)
+    if m and '<meta name="description"' not in html:
+        text = re.sub(r"\s+", " ", m.group(1)).strip().replace('"', "&quot;")
+        html = html.replace("</title>", f'</title>\n<meta name="description" content="{text}">', 1)
+    return html
 
 
 _ICON_LINK = re.compile(r'<a href="([^"]+)">(<span class="icon[a-z]*"></span>)</a>')
@@ -223,7 +243,8 @@ def self_test() -> None:
                  '<!--AHN-TOPBAR{}-->\n<main></main></body></html>')
     docs_html = '<!doctype html><html><head><title>d</title></head><body data-md-color-scheme="default"><main></main></body></html>'
     api_html = ('<html><head><title>AntHocNet: anthocnet::core::X Class Reference</title></head><body>'
-                '<div id="top"></div><a href="x_8h_source.html"><span class="icon"></span></a></body></html>')
+                '<div id="top"></div><div class="header"><div class="title">anthocnet::core::X Class Reference</div></div>'
+                '<div class="contents"><a href="x_8h_source.html"><span class="icon"></span></a></div></body></html>')
     with tempfile.TemporaryDirectory() as d:
         site = os.path.join(d, "site")
         apidir = os.path.join(d, "api")
@@ -285,6 +306,10 @@ def self_test() -> None:
         assert crumb.count("<li>") == 4 and f'<li><a href="{HUB}">Colony Arena</a></li><li><a href="../">AntHocNet</a></li>' in crumb, crumb
         assert '<span aria-current="page">A &lt;page&gt;</span>' in crumb and 'data-place="lab"' in crumb, crumb
         assert ">anthocnet::core::X Class Reference</span>" in pages["api"] and 'aria-label="Source of x.h"' in pages["api"]
+        # #387: one level-1 heading, one main landmark, a description from the page's own title; injected once.
+        assert pages["api"].count('role="heading" aria-level="1"') == 1 and pages["api"].count('role="main"') == 1, pages["api"]
+        assert '<meta name="description" content="AntHocNet: anthocnet::core::X Class Reference">' in pages["api"]
+        assert _api_landmarks(pages["api"]) == pages["api"]
     print("inject.py self-test: ok")
 
 
