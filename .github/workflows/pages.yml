@@ -183,6 +183,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42"
+          node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
       - name: AntHocNet's web tests (quest parser, i18n, bench, experiment, levels, labs)
         if: steps.changes.outputs.docs-only != 'true'
         working-directory: build/src/AntHocNet
