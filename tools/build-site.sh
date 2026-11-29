@@ -15,8 +15,9 @@
 # Usage: tools/build-site.sh [out-dir]            (default build/site)
 # Env:   AHN_SRC=<dir>  use this AntHocNet checkout instead of fetching the pin
 #                       (it must be at the pinned commit; its web/ is replaced)
-#        ARA_SRC=<dir>  use this ARA checkout instead of fetching the pin
-#                       (it must be at the pinned commit; read only)
+#        ARA_SRC=<dir>, BEEADHOC_SRC=<dir>  use this checkout of the protocol
+#                       instead of fetching the pin (it must be at the pinned
+#                       commit; read only)
 #        SKIP_ANTHOCNET=1  hub and project spaces only (no emsdk/mkdocs/doxygen)
 #        SITE_BUILD=<40-char commit>  the build marker's commit (default: git rev-parse HEAD)
 # Needs: git, python3; for AntHocNet: an activated emsdk, mkdocs-material
@@ -53,15 +54,18 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   src=${AHN_SRC:-$ROOT/build/src/AntHocNet}
   pin AntHocNet "$src" "${AHN_SRC:-}"
   # ARA (ADR-0002): its core/ at the pin, for its module (below) and for
-  # site/ara/test/parity.sh.
+  # tools/protocol_parity.sh.
   ara=${ARA_SRC:-$ROOT/build/src/ARA}
   pin ARA "$ara" "${ARA_SRC:-}"
+  # BeeAdHoc: its core/ at the pin, for tools/protocol_parity.sh. It has no
+  # page yet, so nothing of it is assembled here.
+  pin BeeAdHoc "${BEEADHOC_SRC:-$ROOT/build/src/BeeAdHoc}" "${BEEADHOC_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
   # /ARA/: the game's shell with ARA's own module, built from its core/ at
-  # the pin (the build tree site/ara/test/parity.sh uses too).
+  # the pin (the build tree tools/protocol_parity.sh uses too).
   emcmake cmake -S site/ara -B build/ara/wasm -DCMAKE_BUILD_TYPE=Release -DARA_SRC="$ara" >/dev/null
   cmake --build build/ara/wasm -j"$(nproc)" --target ara >/dev/null
   python3 tools/protocol_page.py ARA build/ara/wasm "$OUT/ARA"

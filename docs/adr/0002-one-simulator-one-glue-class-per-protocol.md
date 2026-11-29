@@ -368,3 +368,24 @@ out, and the builder refuses a shell it no longer understands.
 - **The top bar's Play stays AntHocNet's game.** `/ARA/` is reached from ARA's
   project page. A chooser between playable protocols belongs with duel mode
   (#100).
+
+**Step 8 (a third protocol behind the seam: BeeAdHoc's trace).** `site/beeadhoc/`
+is BeeAdHoc's glue (`BeeNode` over `beeadhoc::core::Router`, pinned at a
+commit of its `main`, Q3 on #372) and its trace runner. One script,
+`tools/protocol_parity.sh <name> <checkout>`, is every protocol's parity now.
+
+- **A source route travels in the frame** (item 3): a data frame's bytes are
+  BeeAdHoc's own route trailer, encoded and decoded by its core.
+- **The glue holds packets while a scout is out**, at most 64 per node, the
+  oldest going first (rule 7); the core's `RouteReady` sends them and its
+  `DiscardPending` drops them, as the ns-3 adapter's deferred queue does.
+- **Energy is a port the world can answer**: the node's battery when the
+  world gives it one, unknown otherwise.
+- **A node switched off keeps its hive.** BeeAdHoc's core has no reset; its
+  timers keep running while the node is off (the world sends nothing for it)
+  and its foragers age out by their own lifetime.
+- **The byte gate is on from the first PR.** BeeAdHoc's core calls no libm
+  function and uses none of swarm-core's (#400), and its two builds agree on
+  every frame's bytes on seeds 1, 2, 7 and 42.
+- **`inspect()` reports no routes yet:** the forager store has no const way
+  to list its foragers.

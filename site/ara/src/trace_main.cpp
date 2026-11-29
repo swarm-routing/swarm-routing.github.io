@@ -5,7 +5,7 @@
  * ara-web-trace: run every built-in scenario with ARA at every node for a
  * fixed time and print the full event log, as ahn-web-trace does for
  * AntHocNet (ADR-0002 item 6): the same scenarios, seeds and interactions.
- * The parity gate (site/ara/test/parity.sh) builds this natively and with
+ * The parity gate (tools/protocol_parity.sh) builds this natively and with
  * Emscripten and requires byte-identical output.
  *
  * Usage: ara-web-trace [--frames] [seconds=60] [seed=1]
