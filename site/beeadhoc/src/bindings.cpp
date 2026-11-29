@@ -29,7 +29,7 @@ std::string decode(const val& bytes) {
 EMSCRIPTEN_BINDINGS(beeadhoc) {
     arena_sim::bind::bindWorld();
     function("decode", &decode);
-    // Whether inspect() reports routes: not until the core can list its foragers.
+    // Whether inspect() reports routes: true once the pinned core can list its foragers (BeeAdHoc#304).
     constant("trails", bee_web::World::trails());
     class_<bee_web::World, base<arena_sim::World>>("World")
         .constructor(&arena_sim::bind::makeWorld<bee_web::World>, allow_raw_pointers())

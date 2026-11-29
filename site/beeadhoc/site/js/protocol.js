@@ -26,10 +26,16 @@ export const PROTOCOL = {
   // one that walks home, a swarm as the winged one: it flies foragers home.
   antKind: (type) => (type === BACKWARD ? 'backward' : type === SWARM ? 'proactive' : 'reactive'),
   // Foragers ride inside data packets, so the map draws no fourth kind.
-  legend: [['reactive', null], ['backward', null], ['proactive', null], ['data', null]],
-  // No routes table: the module reports no routes (its `trails` is false)
-  // until the pinned core can list its foragers; its columns come with that.
-  labels: [],
+  // A forager carries its whole route, so only the node that holds it has an
+  // entry toward the destination: the page traces no hop-by-hop route.
+  sourceRouted: true,
+  // The last one shows only when the module reports routes: with a pinned
+  // core that can list its foragers (swarm-routing/BeeAdHoc#304).
+  legend: [['reactive', null], ['backward', null], ['proactive', null], ['data', null], ['pheromone', null, true]],
+  // A node's foragers toward a destination, per first hop: its own (from its
+  // scouts) and foreign ones (that arrived carrying data).
+  // `digits: 0`: a count of foragers is shown whole.
+  labels: [{ key: 'own', word: 'app.insp.own', api: null, digits: 0 }, { key: 'foreign', word: 'app.insp.foreign', api: null, digits: 0 }],
   chance: null,
   type: (name) => `xray.type.${name}`,
   apiClass: () => null,

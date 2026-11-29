@@ -23,6 +23,10 @@ const F = PROTOCOL.features;
 const checked = (id) => !!$(id)?.checked;
 // Whether inspect() reports routes: the module says so (a protocol's core may not let its table be read without changing it).
 const trails = () => !!playground.M?.trails;
+// A flow's strongest route can be traced hop by hop only where every node on
+// the way holds an entry toward the destination: not in a source-routed
+// protocol, whose route travels with the packet (PROTOCOL.sourceRouted).
+const traced = () => trails() && !PROTOCOL.sourceRouted;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_NODES = 80;
 const MAX_FLOWS = 8;
@@ -436,7 +440,7 @@ function strongestRoutes(w) {
 }
 
 function updateRoutes(w, wallNow) {
-  const fresh = trails() ? strongestRoutes(w) : [];
+  const fresh = traced() ? strongestRoutes(w) : [];
   for (const r of fresh) {
     const key = r.complete ? r.path.join('-') : null;
     const prev = routeKeys.get(r.flow);
@@ -528,7 +532,7 @@ function renderInspector(w) {
     for (const r of rows) {
       const pr = r.chance;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], 2) : '—'}</td>`).join('')}
+      tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], l.digits ?? 2) : '—'}</td>`).join('')}
         <td><span class="bar" style="width:${Math.round(pr * 56)}px"></span> ${num(pr * 100, pr > 0 && pr < 0.01 ? 2 : 0)}%</td>`;
       tb.append(tr);
     }
@@ -979,6 +983,8 @@ async function boot() {
   const h = parseHash();
   await load(h.world, h.seed);
   buildLegend();  // again, now that the module can say whether it reports routes
+  // No route to trace: its overlay switch and its counter leave the page.
+  if (!traced()) for (const el of [$('ovRoute')?.closest('label'), $('stRoutes')]) if (el) el.hidden = true;
   if (wantCampaign) history.replaceState(null, '', asked);  // load() wrote the world's address over it
   playground.campaign = F.campaign ? initCampaign(playground) : null;
   if (F.missions) initMissions(playground);

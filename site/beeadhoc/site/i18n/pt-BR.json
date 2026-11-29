@@ -17,6 +17,11 @@
     "st": {
       "budget": "Custo de controle: transmissões de batedoras e enxames por pacote entregue (a sobrecarga de roteamento, NRL)"
     },
+    "ov": {
+      "pheromone": "forrageiras"
+    },
+    "watch": "Forrageiras para",
+    "watchLabel": "Mostrar forrageiras em direção a",
     "mast": "O Diário da Colmeia",
     "log": "Diário das abelhas",
     "logf": {
@@ -31,7 +36,15 @@
       "reactive": "batedora de ida",
       "backward": "batedora de volta",
       "proactive": "enxame (forrageiras voltando para casa)",
-      "data": "pacote de dados (uma forrageira o leva)"
+      "data": "pacote de dados (uma forrageira o leva)",
+      "pheromone": "forrageiras guardadas (mais brilho: mais)"
+    },
+    "insp": {
+      "own": "forrageiras próprias",
+      "foreign": "forrageiras de fora",
+      "caption": "Para o nó {d}, como o núcleo do BeeAdHoc guarda suas forrageiras agora",
+      "noteDist": "O núcleo sorteia uma de suas forrageiras próprias para o próximo pacote de dados, e uma de fora só quando não tem nenhuma própria. A última coluna é a parte delas que começa por cada salto.",
+      "noteNone": "Sem forrageira para este destino: um pacote aqui espera enquanto uma batedora procura."
     },
     "st": {
       "ants": "abelhas {n}"

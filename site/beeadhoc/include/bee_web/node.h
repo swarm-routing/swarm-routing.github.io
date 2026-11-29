@@ -44,9 +44,14 @@ public:
     void receive(int from, const arena_sim::Frame& frame) override;
     void txFailed(int to, const arena_sim::Frame& frame) override;
     void poweredOff() override;
-    /// The packets held and the scouts and swarms sent, by type. No routes:
-    /// the forager store has no const way to list its foragers yet.
+    /// The packets held, the scouts and swarms sent by type, and the foragers
+    /// held as routes (per destination and first hop, own and foreign), when
+    /// the pinned core can list them without changing them (kTrails).
     void inspect(arena_sim::Inspector& out) const override;
+    /// Whether the core this glue was built against has the forager store's
+    /// const enumeration (swarm-routing/BeeAdHoc#304): decided by the
+    /// compiler from the pinned core's own header.
+    static const bool kTrails;
 
 private:
     // swarm::core::IClock, IRng: the host's clock and this node's core stream.
@@ -97,8 +102,8 @@ public:
     explicit World(std::uint64_t seed);
     /// The protocol Config every node is built with: the core's defaults.
     const beeadhoc::core::Config& config() const { return config_; }
-    /// Whether inspect() reports routes: not yet (see BeeNode::inspect).
-    static bool trails() { return false; }
+    /// Whether inspect() reports routes (BeeNode::kTrails): the module tells the page.
+    static bool trails() { return BeeNode::kTrails; }
     /// What a scenario may change (ADR-0002 item 7).
     std::vector<arena_sim::Tunable> tunables() const;
     bool setTunable(const std::string& key, double value);

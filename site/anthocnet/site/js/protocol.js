@@ -51,6 +51,9 @@ export const PROTOCOL = {
   ],
   // The kinds of entry inspect() reports, in the order the inspector shows
   // them: the i18n key of each one's column and the core member it reads.
+  // A label may carry `digits` (how many decimals its value shows; 2 when
+  // absent). A protocol whose routes travel with the packet says
+  // `sourceRouted: true`, and the page then traces no strongest route.
   labels: [
     { key: 'regular', word: 'app.insp.reg', api: ['PheromoneTable', 'getPheromoneRegular'] },
     { key: 'virtual', word: 'app.insp.vir', api: ['PheromoneTable', 'getPheromoneVirtual'] },

@@ -50,12 +50,22 @@ defaults; every packet rides the energy foragers, as there:
 - **Scouts and swarms** are the core's own encodings; the second byte tells a
   swarm from a scout, as in the adapter.
 
-## What is not here yet
+## What the inspector shows
 
-- **Routes in the inspector.** `inspect()` reports the packets held and the
-  scouts and swarms sent. The forager store has no const way to list its
-  foragers (`size()` and `count()` need the destination and say nothing of
-  the first hop).
+`inspect()` reports the packets held, the scouts and swarms sent, and the
+foragers the node holds, read through the store's const enumeration
+(`router.foragers().forEach`, swarm-routing/BeeAdHoc#304): per destination and
+first hop, how many of its own and how many foreign ones start there. The
+last column of the page's table is the share of the foragers the core draws
+from that start with that hop (`ForagerStore::take` draws one of the own at
+random, a foreign one only when no own is left): a figure for the reader,
+used by no decision. A core pinned before that reader reports no routes, and
+the page then has no table (the compiler decides from the pinned header,
+`BeeNode::kTrails`).
+
+BeeAdHoc is source-routed: a forager carries its whole route, so a relay holds
+nothing toward the destination and the page traces no hop-by-hop "strongest
+route" (`sourceRouted: true` in `site/js/protocol.js`).
 
 ## Run it
 

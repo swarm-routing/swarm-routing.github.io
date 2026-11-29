@@ -426,3 +426,23 @@ commit of its `main`, Q3 on #372) and its trace runner. One script,
   home, a swarm as the winged one. Foragers ride inside data packets and are
   not drawn apart. The page's words say bees, scouts and swarms where the
   shell says ants.
+
+**Step 11 (BeeAdHoc's foragers in the inspector, item 7).** The pin moves to
+BeeAdHoc `d740f5f` (swarm-routing/BeeAdHoc#304: `ForagerStore::forEach`, a
+const enumeration), and `BeeNode::inspect` reports the foragers as routes with
+the `Inspector` unchanged:
+
+- **One route per destination, first hop and kind** (`own`, `foreign`): the
+  value is the number of foragers that start with that hop.
+- **The weight is the share of the foragers the core draws from** that start
+  with that hop: its own, or the foreign ones when it holds none of its own,
+  as `ForagerStore::take` documents its draw. As with ARA's statistical
+  selection (step 7), it is a figure for the inspector, read by no decision;
+  the draw stays the core's, and the page's note says what the column is.
+- **`sourceRouted` in the page's descriptor.** A source-routed protocol has
+  no entry at its relays, so the page's hop-by-hop "strongest route" cannot
+  be traced: with `sourceRouted: true` the page hides that overlay's switch
+  and its counter. A label may also say how many decimals its value shows
+  (`digits`), so a count of foragers reads whole.
+- **By the pin alone:** against a core without the reader, `kTrails` is
+  false, no route is reported, and the page is the one of step 10.
