@@ -125,7 +125,11 @@ int main(int argc, char** argv) {
         {"energy", "forest", [](ahn_web::World& w) { w.setLinkMetric("energy"); }, nullptr, true},
     };
     for (const Feature& f : features) {
-        const std::vector<std::string> plain = run(f.scenario, seconds, seed, Feature{});
+        // The control prints what the feature run prints (the batteries too),
+        // so the two differ only when the feature changed the simulation.
+        Feature control;
+        control.batteries = f.batteries;
+        const std::vector<std::string> plain = run(f.scenario, seconds, seed, control);
         const std::vector<std::string> with = run(f.scenario, seconds, seed, f);
         emit(std::string(f.scenario) + "+" + f.name, seed, with);
         std::printf("# feature %s live=%d\n", f.name, plain != with ? 1 : 0);
