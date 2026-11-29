@@ -178,7 +178,7 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   const cases = [
     ['no-such-page', []],
     ['deep/er/no-such-page/', []],
-    ['Termite/', ['/projects/Termite/']],  // a protocol with no page of its own yet (ARA has one: /ARA/)
+    ['HOPNET/', ['/projects/HOPNET/']],  // a protocol with no page of its own yet (ARA has one: /ARA/)
     ['beeadhoc', ['/projects/BeeAdHoc/']],
     ['projects/ARAA/', ['/projects/ARA/']],
     ['.github/', ['/projects/org-commons/']],
@@ -209,7 +209,7 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   }
   for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390 px', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
-      const { page, errors } = await visit('Termite/', scheme, viewport);
+      const { page, errors } = await visit('HOPNET/', scheme, viewport);
       const found = await axe(page);
       for (const v of found) fail(`404 (${scheme}, ${name}): axe ${v.impact} ${v.id}: ${v.help} [${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}]`);
       for (const e of errors) fail(`404 (${scheme}, ${name}): ${e}`);

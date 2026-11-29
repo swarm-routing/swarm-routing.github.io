@@ -42,12 +42,27 @@ Call for call what Termite's ns-3 adapter does
   `onUndelivered(sent header, arrival link)`: the core may send it another
   way. The arrival link travels with the frame as its host tag.
 
+## The module and the page
+
+| File | What |
+|------|------|
+| `include/termite_web/xray.h` | `termiteJson`: a header's bytes read by the core's own `decodePacket`, the module's `decode` |
+| `src/bindings.cpp` | the module a page loads (`termite.js` + `termite.wasm`, `createTermite`): Termite's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
+| `test/module.test.mjs` | the module in Node: Termite delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
+| `site/js/protocol.js`, `site/i18n/<lang>.json` | how the map draws a hello, a route request, a route reply and a seed, the X-ray's fields, and the page's own words |
+| `test/page.mjs` | what `/Termite/` must say, for `test/protocol-smoke.mjs` |
+
+`/Termite/` is the game's shell (`site/anthocnet/site/`) with those, put
+together by `tools/protocol_page.py`.
+
 ## What is not here yet
 
-- **A module and a page.** They follow, as ARA's and BeeAdHoc's did.
 - **Routes in the inspector.** `inspect()` reports the packets held and the
   control packets sent by type. The core's table has const readers
-  (`Router::table()`), so the routes come with the module.
+  (`Router::table()`), but Termite's chance for a next hop depends on the link
+  the packet arrived on (eq. 4.3 leaves it out), so there is no single figure
+  for the table's last column: the page needs a way to show a routes table
+  without one first.
 
 ## Parity
 
@@ -55,6 +70,9 @@ Call for call what Termite's ns-3 adapter does
 source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches Termite at the pin into build/src/Termite
 KNOWN_ISSUE=swarm-routing/Termite#259 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
+node site/termite/test/module.test.mjs build/termite/wasm build/termite/native/termite-web-trace
+# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
+node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite
 ```
 
 The decision trace is the gate. Termite's core calls libm itself (`std::exp`

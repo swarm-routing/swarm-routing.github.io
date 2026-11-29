@@ -475,3 +475,23 @@ it added to the seam:
   agree on every frame's bytes (the header carries no pheromone value).
 - **`inspect()` reports no routes yet;** the core's const readers
   (`Router::table()`) are used when the module comes.
+
+**Step 13 (Termite's module and page, items 4, 7 and 8).** `termite.js` +
+`termite.wasm` on the shared world surface, and `/Termite/` in the game's
+shell, built as the other two:
+
+- **`decode(bytes)`** reads a header with the core's own `decodePacket`
+  (`termite_web/xray.h`); the native runner prints the same JSON
+  (`termite-web-trace --decode`), compared on real hellos, seeds, RREQs and
+  RREPs by `site/termite/test/module.test.mjs`.
+- **How Termite is drawn** uses the kinds the map has: a hello as the
+  beacon, a route request as the one that searches, a route reply as the one
+  that walks home, a seed as the winged one. The page's words say control
+  packets and trails where the shell says ants.
+- **No routes table yet.** Termite's chance for a next hop depends on the
+  link the packet arrived on (eq. 4.3 leaves the arrival link out), so the
+  `Inspector`'s single chance per next hop does not fit it. The next step
+  for this page is a routes table without that column (the pheromone per
+  neighbour, read through `Router::table()`), not a figure computed here.
+- **The page shows the core as it is:** on a quiet field Termite delivers
+  little at first (step 12's README note), and the world's blurb says so.

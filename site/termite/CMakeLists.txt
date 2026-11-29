@@ -5,7 +5,8 @@
 # protocols.lock pins, behind the glue in src/node.cpp. One source set, two builds:
 #   native:      cmake -S site/termite -B <dir> -DTERMITE_SRC=<Termite checkout> && cmake --build <dir>
 #   WebAssembly: emcmake cmake -S site/termite -B <dir> -DTERMITE_SRC=<Termite checkout> && cmake --build <dir>
-# Both produce termite-web-trace (the parity runner).
+# Both produce termite-web-trace (the parity runner); the WebAssembly build also
+# produces the module a page loads (termite.js + termite.wasm).
 cmake_minimum_required(VERSION 3.20)
 project(termite_web LANGUAGES CXX)
 
@@ -59,4 +60,11 @@ endif()
 if(EMSCRIPTEN)
   target_link_options(termite-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)
+  # The module a page loads: termite.js + termite.wasm, the same embind
+  # surface for the world as every protocol's (ADR-0002 item 4).
+  add_executable(termite src/bindings.cpp)
+  target_link_libraries(termite termite_web)
+  target_link_options(termite PRIVATE --bind -sMODULARIZE=1 -sEXPORT_ES6=1
+                      -sEXPORT_NAME=createTermite -sENVIRONMENT=web,worker,node
+                      -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0)
 endif()

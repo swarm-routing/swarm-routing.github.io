@@ -5,7 +5,7 @@
 #   /                  the Colony Arena hub          (site/hub, tools/render_hub.py)
 #   /<Project>/        a space per org project       (site/hub/projects.json)
 #   /AntHocNet/        AntHocNet's game, /docs/, /api/ (site/anthocnet on the pinned commit)
-#   /ARA/, /BeeAdHoc/  each in the game's shell        (site/ara, site/beeadhoc on the pinned commits, tools/protocol_page.py)
+#   /ARA/, /BeeAdHoc/, /Termite/  each in the game's shell  (site/ara, site/beeadhoc, site/termite on the pinned commits, tools/protocol_page.py)
 #   /llms{,-full}.txt  the site for language models (tools/llms_txt.py, llmstxt.org)
 # AntHocNet's core/, docs/ and API headers come from swarm-routing/AntHocNet at
 # the commit in protocols.lock; this repo's site/anthocnet/ is laid over that
@@ -60,9 +60,9 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # BeeAdHoc: its core/ at the pin, likewise.
   bee=${BEEADHOC_SRC:-$ROOT/build/src/BeeAdHoc}
   pin BeeAdHoc "$bee" "${BEEADHOC_SRC:-}"
-  # Termite: its core/ at the pin, for tools/protocol_parity.sh. It has no
-  # page yet, so nothing of it is assembled here.
-  pin Termite "${TERMITE_SRC:-$ROOT/build/src/Termite}" "${TERMITE_SRC:-}"
+  # Termite: its core/ at the pin, likewise.
+  termite=${TERMITE_SRC:-$ROOT/build/src/Termite}
+  pin Termite "$termite" "${TERMITE_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
@@ -76,6 +76,10 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   emcmake cmake -S site/beeadhoc -B build/beeadhoc/wasm -DCMAKE_BUILD_TYPE=Release -DBEEADHOC_SRC="$bee" >/dev/null
   cmake --build build/beeadhoc/wasm -j"$(nproc)" --target beeadhoc >/dev/null
   python3 tools/protocol_page.py BeeAdHoc build/beeadhoc/wasm "$OUT/BeeAdHoc"
+  # /Termite/: the same shell with Termite's own module.
+  emcmake cmake -S site/termite -B build/termite/wasm -DCMAKE_BUILD_TYPE=Release -DTERMITE_SRC="$termite" >/dev/null
+  cmake --build build/termite/wasm -j"$(nproc)" --target termite >/dev/null
+  python3 tools/protocol_page.py Termite build/termite/wasm "$OUT/Termite"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.
