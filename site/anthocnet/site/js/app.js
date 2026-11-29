@@ -507,7 +507,10 @@ function renderInspector(w) {
     }
     const first = PROTOCOL.labels[0].key;
     const rows = [...byHop.values()].sort((a, b) => b.chance - a.chance || (b.values[first] || 0) - (a.values[first] || 0));
-    const routed = all.some((e) => e.dest === d && e.weight >= 0);
+    // A route with a chance above zero: the core may hold pheromone and still
+    // give an empty distribution (a power that underflows), and then the
+    // table shows the entries at 0 % under the note that there is no route.
+    const routed = all.some((e) => e.dest === d && e.weight > 0);
     const tbl = document.createElement('table');
     tbl.className = 'ph';
     tbl.innerHTML = `<caption>${t('app.insp.caption', { d })}</caption>

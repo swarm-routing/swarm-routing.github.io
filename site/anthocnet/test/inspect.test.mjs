@@ -64,7 +64,11 @@ for (const [world, seconds] of [['manet', 40], ['vanet', 30], ['satellite', 20]]
       if (mine.length !== expect) note(`node ${i} -> ${d}: ${mine.length} entries, the core holds ${expect}`);
     }
     const counted = sent.get(i) || {};
-    for (const [name, c] of Object.entries(info.counters)) if (c !== (counted[name] || 0)) note(`node ${i}: counter ${name} ${c}, the log has ${counted[name] || 0}`);
+    // Every type either side names: a type the log counted and inspect() left out is a miss too.
+    for (const name of new Set([...Object.keys(info.counters), ...Object.keys(counted)])) {
+      const c = info.counters[name] || 0;
+      if (c !== (counted[name] || 0)) note(`node ${i}: counter ${name} ${c}, the log has ${counted[name] || 0}`);
+    }
   }
   check(`${world}: inspect() is the core's table, queue and sent ants on all ${n} nodes (${routes} routes, ${hints} hints)`, !wrong && routes > 0, wrong || 'no route formed');
   check(`${world}: every label is one the page has a column for`, [...labels].every((l) => PROTOCOL.labels.some((x) => x.key === l)), [...labels].join());
