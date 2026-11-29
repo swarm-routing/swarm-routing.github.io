@@ -21,6 +21,8 @@ const $ = (id) => document.getElementById(id);
 // What this protocol's page has (protocol.js): a mode it lacks has no markup either.
 const F = PROTOCOL.features;
 const checked = (id) => !!$(id)?.checked;
+// Whether inspect() reports routes: the module says so (a protocol's core may not let its table be read without changing it).
+const trails = () => !!playground.M?.trails;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_NODES = 80;
 const MAX_FLOWS = 8;
@@ -387,7 +389,7 @@ function flushLog() {
  *  and the renderer repaints its trail layer only when this hands it a new list. */
 let phCache = { at: -1e9, world: null, watch: -1, edges: null };
 function pheromoneEdges(w, wallNow) {
-  if (!F.trails || !checked('ovPheromone')) return null;
+  if (!trails() || !checked('ovPheromone')) return null;
   const d = playground.watch;
   if (phCache.world === w && phCache.watch === d && wallNow - phCache.at < 200) return phCache.edges;
   const dsts = new Set(playground.flows.map((f) => f.dst));
@@ -434,7 +436,7 @@ function strongestRoutes(w) {
 }
 
 function updateRoutes(w, wallNow) {
-  const fresh = F.trails ? strongestRoutes(w) : [];
+  const fresh = trails() ? strongestRoutes(w) : [];
   for (const r of fresh) {
     const key = r.complete ? r.path.join('-') : null;
     const prev = routeKeys.get(r.flow);
@@ -459,7 +461,7 @@ function apiHref(cls, member) {
   const m = member && info.members.find((x) => x.name === member && x.anchor);
   return `api/${info.url}${m ? '#' + m.anchor : ''}`;
 }
-const apiTh = (label, cls, member) => `<th><a href="${apiHref(cls, member)}" data-cls="${cls}" data-member="${member}" title="${cls}::${member}">${label}</a></th>`;
+const apiTh = (label, cls, member) => (!cls || !F.docs ? `<th>${label}</th>` : `<th><a href="${apiHref(cls, member)}" data-cls="${cls}" data-member="${member}" title="${cls}::${member}">${label}</a></th>`);
 
 /** Open `cls`::`member` in the reader, at the member once the API index is read. */
 async function openMember(cls, member) {
@@ -496,9 +498,9 @@ function renderInspector(w) {
   const p = document.createElement('p');
   const v = R.speedOf(i);
   const motion = playground.worldId === 'satellite' ? '' : ` · <span class="chip">${v > 0.05 ? t('app.insp.moving', { v: num(v, 1) }) : t('app.insp.still')}</span>`;
-  p.innerHTML = `<strong>${t('app.insp.node', { n: i })}</strong> · ${t(up ? 'app.insp.on' : 'app.insp.off')}${motion} · ${t('app.insp.summary', { q: info.held, d: dests.size })}`;
+  p.innerHTML = `<strong>${t('app.insp.node', { n: i })}</strong> · ${t(up ? 'app.insp.on' : 'app.insp.off')}${motion} · ${t(trails() ? 'app.insp.summary' : 'app.insp.summaryHeld', { q: info.held, d: dests.size })}`;
   frag.append(p);
-  if (!F.trails) {
+  if (!trails()) {
     frag.append(Object.assign(document.createElement('p'), { className: 'muted small', textContent: t('app.insp.noRoutes') }));
   } else if (d >= 0 && d !== i) {
     // One row per next hop: its value under each of the protocol's labels,
@@ -520,7 +522,7 @@ function renderInspector(w) {
     const tbl = document.createElement('table');
     tbl.className = 'ph';
     tbl.innerHTML = `<caption>${t('app.insp.caption', { d })}</caption>
-      <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...l.api)).join('')}${apiTh(t('app.insp.next'), ...PROTOCOL.chance)}</tr></thead>`;
+      <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...(l.api || []))).join('')}${apiTh(t('app.insp.next'), ...(PROTOCOL.chance || []))}</tr></thead>`;
     tbl.querySelectorAll('a[data-member]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openMember(a.dataset.cls, a.dataset.member); }));
     const tb = document.createElement('tbody');
     for (const r of rows) {
@@ -796,7 +798,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === '?') {
     // Read about what you are watching (#630): the world's Field guide page.
     const m = playground.custom || worldById(playground.worldId);
-    if (F.docs && m.read) openReader(m.read.href, m.read.label);
+    if (F.docs && m.read) void openReader(m.read.href, m.read.label);
     ev.preventDefault();
     return;
   }
@@ -904,7 +906,8 @@ function buildLegend() {
   const ul = $('legend');
   ul.replaceChildren();
   // The kinds the protocol's map draws, each linked to its entry in the docs where there is one (#94).
-  for (const [k, link] of PROTOCOL.legend) {
+  for (const [k, link, needsTrails] of PROTOCOL.legend) {
+    if (needsTrails && !trails()) continue;
     const href = F.docs ? link : null;
     const li = document.createElement('li');
     const label = document.createElement(href ? 'a' : 'span');
@@ -975,6 +978,7 @@ async function boot() {
   const asked = location.hash;
   const h = parseHash();
   await load(h.world, h.seed);
+  buildLegend();  // again, now that the module can say whether it reports routes
   if (wantCampaign) history.replaceState(null, '', asked);  // load() wrote the world's address over it
   playground.campaign = F.campaign ? initCampaign(playground) : null;
   if (F.missions) initMissions(playground);

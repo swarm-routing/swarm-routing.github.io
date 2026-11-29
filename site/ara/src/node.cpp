@@ -7,6 +7,7 @@
 
 #include "ara_web/node.h"
 
+#include <concepts>
 #include <span>
 #include <utility>
 
@@ -191,10 +192,62 @@ void AraNode::poweredOff() {
     if (router_) router_->reset();
 }
 
+namespace {
+
+// The core's const readers (swarm-routing/ARA#346): there or not, by the
+// pinned core's own header.
+template <typename R>
+concept HasTrailReaders = requires(const R& r, NodeAddress dest) {
+    r.forEachTrail([](NodeAddress, NodeAddress, double) {});
+    { r.peekNextHop(dest) } -> std::convertible_to<NodeAddress>;
+};
+
+// Every trail as a route: the pheromone as the core reads it now, and the
+// chance data takes that hop. The core says which hop that is
+// (peekNextHop: the strongest trail, the chance 1). With
+// statisticalPathSelection the core draws a hop with probability
+// phi(d, j) / sum_k phi(d, k) (its Config's own words), which is what is
+// shown: a figure for the inspector, read by no decision.
+template <typename R>
+void reportTrails(const R& router, bool statistical, arena_sim::Inspector& out) {
+    if constexpr (HasTrailReaders<R>) {
+        struct Trail {
+            NodeAddress dest, over;
+            double value;
+        };
+        std::vector<Trail> trails;
+        router.forEachTrail([&trails](NodeAddress dest, NodeAddress over, double value) {
+            trails.push_back({dest, over, value});
+        });
+        for (std::size_t i = 0; i < trails.size();) {
+            std::size_t end = i;
+            double sum = 0;
+            for (; end < trails.size() && trails[end].dest == trails[i].dest; ++end)
+                sum += trails[end].value;
+            const NodeAddress best = router.peekNextHop(trails[i].dest);
+            for (; i < end; ++i) {
+                const Trail& t = trails[i];
+                const double chance =
+                    statistical ? (sum > 0 ? t.value / sum : 0.0) : (t.over == best ? 1.0 : 0.0);
+                out.route(t.dest, t.over, chance, t.value, "trail");
+            }
+        }
+    } else {
+        (void)router;
+        (void)statistical;
+        (void)out;
+    }
+}
+
+}  // namespace
+
+const bool AraNode::kTrails = HasTrailReaders<core::Router>;
+
 void AraNode::inspect(arena_sim::Inspector& out) const {
     out.held(0);  // no buffering: a packet with no trail is dropped
     out.counter("fant", sent_[0]);
     out.counter("bant", sent_[1]);
+    if (router_) reportTrails(*router_, config_.statisticalPathSelection, out);
 }
 
 // --- carrying out --------------------------------------------------------------------------

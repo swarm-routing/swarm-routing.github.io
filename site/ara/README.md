@@ -62,10 +62,16 @@ and night, with axe.
 
 ## What is not here yet
 
-- **Routes in the inspector.** `inspect()` reports the ants sent, and no
-  routes: ARA's readers (`pheromone()`, `nextHop()`) age the table they read,
-  and inspection must never change a node. They follow when the core has a
-  const reader (swarm-routing/ARA#346).
+- **Trails at this pin.** `inspect()` reports routes only when the pinned
+  core can be read without changing it: ARA's `pheromone()` and `nextHop()`
+  age the table they read, and inspection must never change a node. The const
+  readers (`forEachTrail`, `peekNextHop`: swarm-routing/ARA#346) are on ARA's
+  `main` and not in v0.3.0. Nothing here waits to be edited: the glue finds
+  them at compile time (`AraNode::kTrails`), the module says so (`trails`),
+  and `tools/protocol_page.py` keeps the trail controls when it does. Built
+  against ARA `main` (`a26b4ca`), the page shows the pheromone overlay, each
+  flow's strongest trail and the routes table, and both tests pass in that
+  form too.
 - **The byte gate.** `parity.sh` compares each frame's length and hash too,
   and reports it; it gates (`FRAMES_GATE=1`) once ARA is pinned at a release
   on a swarm-core whose `evaporationFactor` no longer calls libm's `pow`

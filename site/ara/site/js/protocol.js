@@ -20,12 +20,13 @@ export const PROTOCOL = {
     bench: false,     // the bench's field data comes from AntHocNet's docs
     kit: false,       // the ns-3 kit runs AntHocNet's example
     docs: false,      // ARA's docs and API are not built beside this page
-    trails: false,    // inspect() reports no routes yet: ARA's readers age the table (swarm-routing/ARA#346)
   },
   // A FANT is drawn as the ant that searches, a BANT as the one that walks home.
   antKind: (type) => (type === BACKWARD ? 'backward' : 'reactive'),
-  legend: [['reactive', null], ['backward', null], ['data', null]],
-  labels: [],
+  // The trail entries show only when the module reports routes: with a pinned
+  // core that has const readers (swarm-routing/ARA#346), nothing else changes.
+  legend: [['reactive', null], ['backward', null], ['data', null], ['pheromone', null, true], ['route', null, true]],
+  labels: [{ key: 'trail', word: 'app.insp.trail', api: null }],
   chance: null,
   type: (name) => `xray.type.${name}`,
   apiClass: () => null,

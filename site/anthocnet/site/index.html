@@ -89,7 +89,7 @@
       </div>
       <div class="titlebar" data-i18n="ui.overlays">Overlays</div>
       <div class="overlays">
-<!--AHN-ONLY-->
+<!--AHN-ONLY trails-->
         <label><input type="checkbox" id="ovRoute" checked> <span data-i18n="ui.ov.route">strongest route</span></label>
         <label><input type="checkbox" id="ovPheromone" checked> <span data-i18n="ui.ov.pheromone">pheromone</span></label>
 <!--/AHN-ONLY-->
@@ -116,7 +116,7 @@
         <span id="stDelivered" data-i18n-attr="title:ui.st.delivered" title="Data packets delivered / sent">✓ 0</span>
         <span id="stDropped" data-i18n-attr="title:ui.st.dropped" title="Data packets dropped">✕ 0</span>
         <span id="stBudget" data-i18n-attr="title:ui.st.budget" title="Control budget: ant transmissions per delivered packet (the routing overhead, NRL)"></span>
-<!--AHN-ONLY-->
+<!--AHN-ONLY trails-->
         <span id="stRoutes" data-i18n-attr="title:ui.st.routes" title="How often a flow's strongest pheromone route switched to a different path"></span>
 <!--/AHN-ONLY-->
         <span class="health" data-i18n-attr="title:ui.st.health" title="Network health: delivery ratio over the last 10 s"><span class="meter"><span id="healthBar"></span></span><span id="health">—</span></span>
@@ -143,8 +143,10 @@
         <div class="body">
           <p id="worldBlurb"></p>
           <p class="muted small" id="worldHonest"></p>
-<!--AHN-ONLY-->
+<!--AHN-ONLY trails-->
           <p class="small"><span data-i18n="ui.watch">Pheromone to</span> <select id="watch" data-i18n-attr="aria-label:ui.watchLabel" aria-label="Show pheromone toward"></select></p>
+<!--/AHN-ONLY-->
+<!--AHN-ONLY-->
           <div class="row kit-row">
             <button type="button" class="bevel" id="kitExport" data-i18n="kit.export" data-i18n-attr="title:kit.exportTitle" title="Download this scene as an ns-3 kit: the movement trace, the flows, run.sh and a README">Export to ns-3</button>
             <button type="button" class="bevel" id="kitCopy" data-i18n="kit.copyCmd">Copy the command</button>

@@ -7,6 +7,7 @@
 //   2. a world is the same however its advanceTo() calls are sliced, and
 //      whether or not it is inspected while it runs (inspection changes nothing);
 //   3. tunables() lists the glue's keys and setTunable() refuses what it must;
+//      routes are reported exactly when the module says so (M.trails);
 //   4. decode(bytes) says what the native codec says for the same bytes.
 // Usage: node site/ara/test/module.test.mjs <dir with ara.js> <native ara-web-trace>
 import path from 'node:path';
@@ -70,7 +71,29 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   w.start();
   check('a started world takes no tunable', !w.setTunable('evaporationRate', 0.3) && w.tunables().find((x) => x.key === 'evaporationRate').value === 0.2);
   const info = w.inspect(0);
-  check('inspect() names the control types and holds nothing', info.held === 0 && 'fant' in info.counters && 'bant' in info.counters && info.routes.length === 0, JSON.stringify(info.counters));
+  check('inspect() names the control types and holds nothing', info.held === 0 && 'fant' in info.counters && 'bant' in info.counters, JSON.stringify(info.counters));
+  w.delete();
+}
+
+// 3b. Routes follow the pinned core: reported only when it has const readers (swarm-routing/ARA#346).
+{
+  const w = new M.World(3, 'mesh');
+  w.start();
+  w.advanceTo(40);
+  let routes = 0, wrong = '';
+  for (let n = 0; n < w.nodeCount(); n++) {
+    const info = w.inspect(n);
+    const r = info.routes;
+    const taken = new Map();  // destination -> the sum of its routes' chances
+    for (let k = 0; k < r.length; k += 5) {
+      routes++;
+      if (!(r[k + 2] >= 0 && r[k + 2] <= 1) || !(r[k + 3] > 0) || info.labels[r[k + 4]] !== 'trail') wrong ||= `node ${n}: ${Array.from(r.slice(k, k + 5))}`;
+      taken.set(r[k], (taken.get(r[k]) || 0) + r[k + 2]);
+    }
+    for (const [dest, sum] of taken) if (Math.abs(sum - 1) > 1e-9) wrong ||= `node ${n}: the chances toward ${dest} add up to ${sum}`;
+  }
+  if (M.trails) check(`the module reports routes: ${routes} trails in the mesh, each a pheromone above zero, one hop taken per destination`, routes > 0 && !wrong, wrong);
+  else check('the module reports no routes (the pinned core has no const readers)', routes === 0);
   w.delete();
 }
 
