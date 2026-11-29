@@ -1,0 +1,214 @@
+# 0002. One browser simulator, one glue class per protocol
+
+- **Status:** proposed
+- **Date:** 2026-11-29
+- **Issue:** #377 (for #13, epic #3; evidence in #372)
+
+## Context
+
+[ADR-0001](0001-the-site-builds-protocols-from-pinned-commits.md) item 4 left
+the browser simulator inside AntHocNet's adapter "for now", to be extracted
+into a protocol-neutral `site/sim/` when a second protocol needs it. #13 is
+that second protocol, and the maintainer asked on 2026-11-28 for ARA,
+BeeAdHoc, Termite and HOPNET to be playable in the same game shell, not in a
+fork of it per protocol.
+
+What is there today (`site/anthocnet/`, at `main` `638c778`):
+
+- `src/sim.cpp` (965 lines) is one class, `World`, with one node type. About
+  600 lines know nothing of AntHocNet: the seeded SplitMix64 streams, the
+  event queue ordered by (time, sequence), six mobility kinds on
+  `detSin`/`detCos`, four channels (disk, urban, ISL, mixed), the FIFO
+  transmitter with MAC retries, attenuation and jamming zones, batteries, CBR
+  flows and the event log. About 365 lines are AntHocNet's node: creating
+  `AntRouterLogic`, carrying out its `RouteDecision`s, sending and receiving
+  ants as `codec` bytes, the pending queue, and the hello, proactive and
+  retry timers, which the host owns.
+- `include/ahn_web/xray.h` and about 80 lines of `src/bindings.cpp`
+  (`pheromone`, `destinations`, `distribution`, `getConfig`, `setConfig`,
+  `decodeAnt`) are AntHocNet's; the other 250 lines of bindings are the
+  world's. In `site/js/`, 43 references name pheromone, config or the X-ray.
+- `src/scenarios.cpp` (448 lines) builds worlds and names no protocol.
+
+What the four cores need from a host (read at each repository's `main`, built
+natively and with Emscripten 4.0.10 without a change; #372):
+
+| | Engine | Timers | Data on the air | The host must also |
+|---|---|---|---|---|
+| ARA | `Router`, ants out through a `Sink` | core, through `ITimerScheduler` | per hop, with a `DataKey` | report route failure for backtracking |
+| BeeAdHoc | `Router`, scouts and swarms | core | source-routed, a `RouteTrailer` on the packet | provide `IEnergyProvider`; flush on `RouteReady` |
+| Termite | `Router`, output through `IRouterOutput` | core | one 23-byte header on every frame | pass overheard frames in |
+| HOPNET | `IntraZone` and `InterZone` | host (internal-ant period, repair, query) | a `DataHeader` | provide `ILinkState`; carry out `Outcome` |
+
+swarm-core's `core/` has no router base class. The cores share its ports
+(`IClock`, `IRng`, `ITimerScheduler`, `ILinkState`, `IEnergyProvider`,
+`IRouterObserver`) and `RouteDecision`; the nearest common contract,
+`INodeAdapter<Msg>` in its testbench, is test code templated on the message
+type and covers control traffic only. So the seam cannot be taken from
+upstream, and golden rule 10 says what it may not be: routing logic.
+
+AntHocNet's CI fetches `site/anthocnet/` from this repository's `main` as its
+`web/` (`tools/checks/fetch-site-web.sh`, ADR-0001 item 5) and runs parity
+against every `core/` PR there. Whatever moves must keep that working.
+
+## Decision
+
+1. **The world becomes `site/sim/`; a protocol is a glue class.** `site/sim/`
+   holds the neutral simulator (namespace `arena_sim`): streams, event queue,
+   mobility, channels, transmitter, zones, batteries, flows, scenarios, the
+   event log and its format. It includes no protocol header. Each protocol
+   has `site/<protocol>/src/node.cpp`: one class implementing `IProtocolNode`
+   below over that protocol's public `core/` headers. A glue class translates
+   and carries out; it never chooses a next hop, scores a route or decides to
+   drop, and it keeps no routing state of its own (rule 10). Queues the core
+   expects its host to hold (AntHocNet's pending queue, HOPNET's) are the
+   glue's, bounded by the core's own configured cap (rule 7).
+
+2. **The interface.** The world drives a node through:
+
+   ```cpp
+   struct IProtocolNode {
+       virtual void start() = 0;                               // arm what the core wants armed
+       virtual void originate(const DataPacket&) = 0;          // a flow's packet, born here
+       virtual void receive(int from, const Frame&, bool addressedToMe) = 0;
+       virtual void txFailed(int to, const Frame&) = 0;        // MAC gave up
+       virtual void linkLost(int neighbour) = 0;               // only where the channel reports it
+       virtual void inspect(Inspector&) const = 0;             // read-only, for the UI
+       virtual ~IProtocolNode() = default;
+   };
+   ```
+
+   and a node acts through the host it was built with:
+
+   ```cpp
+   struct IHost {                                              // one per node
+       virtual double now() const = 0;
+       virtual double uniform() = 0;                           // this node's core stream
+       virtual int uniformInt(int n) = 0;
+       virtual TimerId schedule(double delay, std::function<void()>) = 0;
+       virtual void cancel(TimerId) = 0;
+       virtual void send(int to /* or kBroadcast */, Frame) = 0;
+       virtual void deliver(const DataPacket&) = 0;            // reached its destination
+       virtual void dropped(const DataPacket&, DropReason) = 0;
+       virtual void routeChanged(int dest, int nextHop, bool added) = 0;  // log only
+       virtual bool neighbourUp(int other) const = 0;          // ILinkState
+       virtual double energyFraction() const = 0;              // NaN without a battery
+       virtual bool kinematics(Kinematics&) const = 0;
+   };
+   ```
+
+   A glue class adapts `IHost` to the ports its core takes (`IClock`, `IRng`,
+   `ITimerScheduler`, ...). Timers are host events with their own sequence
+   numbers, so a core-owned timer and a host-owned one order the same way on
+   both builds. `receive` is called for every frame a node's radio decodes,
+   with `addressedToMe` false for an overheard unicast; a glue that has no
+   use for overhearing returns at once.
+
+3. **A frame is bytes plus a class.** `Frame{bytes, kind}` with `kind` one of
+   control or data, and for data the `DataPacket` it carries (flow, sequence,
+   source, destination, created). The world never parses `bytes`: airtime
+   comes from their length, the trace prints kind, length and a hash of the
+   bytes, and the protocol's own decoder (item 7) turns them into words for
+   the X-ray. A protocol whose data carries a header or a source route puts
+   it in `bytes`.
+
+4. **One WebAssembly module per protocol.** Each protocol links `site/sim/`,
+   its glue and its `core/` (plus swarm-core `core/`) into
+   `/<Protocol>/<protocol>.{js,wasm}`, with the same embind surface for the
+   world and a protocol section for its inspectors. The shell loads the module
+   of the page it is on. One module for all five would make every visitor
+   download five cores and would tie five release trains to one size budget;
+   `size-budget.json` gets a line per module instead.
+
+5. **`protocols.lock` gains a line per protocol**, in ADR-0001's format; the
+   site path is the repository's name (`/ARA/`, `/BeeAdHoc/`, `/Termite/`,
+   `/HOPNET/`). swarm-core is not listed: each protocol's build reads the
+   commit and tarball digest from that protocol's own `swarm-core.lock` at its
+   pin, fetches that and verifies the digest, so no version is typed here and
+   two protocols may sit on different swarm-core releases. A protocol is
+   pinned at a release when the release's `core/` can play (Q3 on #372
+   settles the two whose releases lag `main`). `release-sync.yml` already
+   moves any pinned repository to its next release.
+
+6. **Parity is per protocol, and the split has its own gate.** Each protocol
+   has a trace runner over the same scenarios, seeds and interactions as
+   AntHocNet's, built natively and with Emscripten, compared byte for byte in
+   `pages.yml` on every PR (rule 11), with the same floor: every scenario
+   delivers something. The split itself (moving the world to `site/sim/`,
+   AntHocNet's node behind `IProtocolNode`) lands in PRs whose AntHocNet
+   trace is byte-identical to the one before them, on seeds 1, 2, 7 and 42:
+   the refactor changes no decision. The trace format changes (item 3's hash
+   in place of AntHocNet's decoded fields) in a PR of its own, so "same
+   decisions" and "new format" are never the same diff.
+
+7. **What the UI may ask a protocol.** Through `inspect`, in neutral terms:
+   for a node, its routes as `{destination, nextHop, weight in [0,1],
+   label}` (pheromone for the ants, forager quality for BeeAdHoc, zone or
+   inter-zone for HOPNET), its control-traffic counters by named type, and
+   its tunables as a list of `{key, value, min, max}` read from the core's
+   `Config`. Plus one module function, `decode(bytes)`, returning JSON for
+   the X-ray. The overlays, the inspector panel and the X-ray render that
+   contract; words for types and labels come from `i18n/<lang>.json` under a
+   per-protocol key. No JS branches on a protocol's name to decide what a
+   packet does.
+
+   **Writing configuration.** Tunables are written per world, before
+   `start()`, never per node and never while a world runs: one `Config` is
+   shared by every node of a world, as `World::config()` is today. The
+   module exposes `tunables()` (the list above, with each key's bounds and
+   default, built by the glue from the core's `Config`) and
+   `setTunable(key, value)`, which returns false and changes nothing for an
+   unknown key, a value outside its bounds, or a started world. It replaces
+   AntHocNet's `setConfig`/`getConfig` table in `bindings.cpp`; a link metric
+   (`setLinkMetric`) is one more tunable with an enumerated value. A glue
+   class lists only the keys its core documents as safe to change in a
+   scenario (AntHocNet ADR-0019: worlds never change the rest). Who writes:
+   the campaign's upgrades (AntHocNet only), the tuning bench, and the
+   experiment page, which applies its `config` before `start()` for any
+   protocol; Free play and the worlds use each core's defaults. Every value
+   written is part of what the parity trace runs (item 6): a tunable a
+   feature uses gets a traced world, as #376 did for the upgrades.
+
+8. **Game modes.** Free play, the worlds, the experiment page and the X-ray
+   are for every protocol. The campaign, its upgrades and the drills stay
+   AntHocNet's: they teach AntHocNet mechanisms gated in AntHocNet's core
+   (AntHocNet ADR-0019). Another protocol gets levels when its own
+   repository has the mechanisms and the measured pages to link. Duel mode
+   (#100) is what this seam makes possible; it is not part of #13.
+
+9. **Layout and AntHocNet's CI.** `site/anthocnet/` keeps AntHocNet's glue,
+   bindings section, tests and the game shell; the shell moves to a neutral
+   path only after every protocol plays, in its own change. Because
+   AntHocNet's `fetch-site-web.sh` copies `site/anthocnet/` only, the first
+   split PR needs AntHocNet to fetch `site/sim/` too. Until that change is in
+   AntHocNet (requested from the maintainer; this repository's sessions do
+   not write there), `site/anthocnet/` carries a build-time copy step, not a
+   second copy in git: `site/anthocnet/CMakeLists.txt` takes
+   `-DARENA_SIM_DIR`, defaulting to `../sim`, and the overlay places
+   `site/sim/` beside `web/`.
+
+10. **Licensing.** `site/sim/` and every glue class are GPL-2.0-only, as the
+    rest of `site/` (rule 13); `LICENSING.md` gets their rows in the PRs that
+    create them. They include dual-licensed cores, the allowed direction
+    (rule 2). Nothing written here, and nothing of AntHocNet's adapter, is
+    offered to a dual-licensed protocol repository: a need there is stated
+    to the maintainer as a requirement, never as a patch.
+
+## Consequences
+
+- A second protocol costs one glue class (250 to 400 lines by the estimates
+  in #372), a CMake target, a lock line, a trace and a smoke; the world,
+  the scenarios and the shell are shared.
+- AntHocNet's parity trace is the regression test for the split, and stays
+  the gate for AntHocNet's own `core/` PRs once its fetch script takes
+  `site/sim/`.
+- The world can no longer peek into a protocol (today `World::execute` reads
+  `RouteDecision` directly); everything the UI shows comes through
+  `inspect`, so a protocol that exposes less shows less.
+- Overhearing and cancellable timers become host features every protocol
+  pays for in event count; the trace grows.
+- Five modules mean five size budgets and five parity runs in `pages.yml`;
+  the Pages job gets longer (measure in the first protocol's PR, and split
+  the job by protocol if it passes ten minutes).
+- Ruled out: a protocol implemented in JS or in the glue, a shell forked per
+  protocol, a vendored core, a typed swarm-core version.
