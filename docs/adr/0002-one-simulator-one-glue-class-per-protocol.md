@@ -359,8 +359,8 @@ out, and the builder refuses a shell it no longer understands.
   says whether it reports routes (`trails`), the page asks it, and the
   builder keeps the shell's `<!--AHN-ONLY trails-->` blocks when it does. At
   v0.3.0 there are none: the inspector says so and shows what the node sent.
-  Built against ARA `main` the overlay, the strongest trail and the routes
-  table appear with nothing changed on the site's side.
+  From v0.4.0, the pin since #411, the overlay, the strongest trail and the
+  routes table appear with nothing changed on the site's side.
 - **A chance the core does not hand over.** With ARA's statistical path
   selection on, the weight of a route is `phi(d, j) / sum_k phi(d, k)`, the
   rule in the core's `Config`, worked out in the glue for the inspector

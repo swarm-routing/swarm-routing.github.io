@@ -52,7 +52,7 @@ public:
     /// read without changing it (kTrails). pheromone() and nextHop() age the
     /// table they read, and inspection must not change the node, so the
     /// trails come only from the core's const readers (forEachTrail,
-    /// peekNextHop: swarm-routing/ARA#346), which a later pin has.
+    /// peekNextHop: swarm-routing/ARA#346), which ARA has from v0.4.0.
     void inspect(arena_sim::Inspector& out) const override;
     /// Whether the core this glue was built against has those const readers:
     /// decided by the compiler from the pinned core's own header, so the

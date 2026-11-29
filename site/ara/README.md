@@ -60,18 +60,21 @@ campaign, the drills, the tuning bench, the ns-3 kit, the docs links, the
 offline shell) are left out. `test/smoke.mjs` plays the page in Chromium, day
 and night, with axe.
 
+## The trails follow the pin
+
+`inspect()` reports routes only when the pinned core can be read without
+changing it: ARA's `pheromone()` and `nextHop()` age the table they read, and
+inspection must never change a node. The const readers (`forEachTrail`,
+`peekNextHop`: swarm-routing/ARA#346) came with ARA v0.4.0, the release
+`protocols.lock` pins now, so the page shows the pheromone overlay, each
+flow's strongest trail and the routes table. Nothing here was edited for
+that: the glue finds the readers at compile time (`AraNode::kTrails`), the
+module says so (`trails`), and `tools/protocol_page.py` keeps the trail
+controls when it does. Against a core without them (v0.3.0) the same sources
+build a page with no trail controls, and both tests pass in that form too.
+
 ## What is not here yet
 
-- **Trails at this pin.** `inspect()` reports routes only when the pinned
-  core can be read without changing it: ARA's `pheromone()` and `nextHop()`
-  age the table they read, and inspection must never change a node. The const
-  readers (`forEachTrail`, `peekNextHop`: swarm-routing/ARA#346) are on ARA's
-  `main` and not in v0.3.0. Nothing here waits to be edited: the glue finds
-  them at compile time (`AraNode::kTrails`), the module says so (`trails`),
-  and `tools/protocol_page.py` keeps the trail controls when it does. Built
-  against ARA `main` (`a26b4ca`), the page shows the pheromone overlay, each
-  flow's strongest trail and the routes table, and both tests pass in that
-  form too.
 - **The byte gate.** `parity.sh` compares each frame's length and hash too,
   and reports it; it gates (`FRAMES_GATE=1`) once ARA is pinned at a release
   on a swarm-core whose `evaporationFactor` no longer calls libm's `pow`
