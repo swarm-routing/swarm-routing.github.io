@@ -27,6 +27,7 @@
 #include "ahn_web/scenarios.h"
 #include "ahn_web/sim.h"
 #include "ahn_web/xray.h"
+#include "arena_sim/trace.h"
 
 namespace {
 
@@ -44,37 +45,10 @@ struct Feature {
 /// then the first comes back, so the interaction paths are traced too.
 std::vector<std::string> run(const std::string& name, double seconds, unsigned long long seed,
                              const Feature& f, bool frames) {
-    std::vector<std::string> out;
-    char line[160];
     ahn_web::World w(seed);
     ahn_web::buildScenario(w, name);
     if (f.before) f.before(w);
-    w.start();
-    std::snprintf(line, sizeof line, "nodes=%d", w.nodeCount());
-    out.push_back(line);
-    const double half = seconds / 2;
-    w.advanceTo(half);
-    w.setNodeUp(1, false);
-    const ahn_web::Vec3 p = w.position(2);
-    w.moveNode(2, p.x + 120, p.y, p.z);
-    if (f.halfWay) f.halfWay(w);
-    w.advanceTo(half + seconds / 4);
-    w.setNodeUp(1, true);
-    w.advanceTo(seconds);
-    for (const ahn_web::LogEvent& e : w.log()) out.push_back(ahn_web::World::formatEvent(e, frames));
-    for (std::size_t i = 0; i < w.flows().size(); ++i) {
-        const ahn_web::Flow& fl = w.flows()[i];
-        std::snprintf(line, sizeof line, "# flow %zu %d->%d sent=%d delivered=%d delaySum=%.9g", i,
-                      fl.src, fl.dst, fl.sent, fl.delivered, fl.delaySum);
-        out.push_back(line);
-    }
-    if (f.batteries) {
-        for (int n = 0; n < w.nodeCount(); ++n) {
-            std::snprintf(line, sizeof line, "# battery %d left=%.9g", n, w.batteryLeft(n));
-            out.push_back(line);
-        }
-    }
-    return out;
+    return arena_sim::traceRun(w, seconds, frames, f.halfWay, f.batteries);
 }
 
 void emit(const std::string& label, unsigned long long seed, const std::vector<std::string>& t) {

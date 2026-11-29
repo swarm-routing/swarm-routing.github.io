@@ -137,6 +137,8 @@ enum class DropReason : int {
     HoldCap = 3,        ///< a reconvergence hold outlived ReconvHoldCap (200 ms)
     RepairDiscard = 4,  ///< a local repair expired: the core's DiscardPending
     NodeOff = 5,        ///< the holding or receiving node was switched off
+    NoRoute = 6,        ///< no route, and the protocol holds no packet for one (ARA)
+    Duplicate = 7,      ///< seen before: a loop the protocol cut (ARA's DUPLICATE_ERROR)
 };
 
 /// One entry of the event log (see Ev for what each field means per kind).

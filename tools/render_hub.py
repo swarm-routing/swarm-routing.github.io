@@ -587,7 +587,8 @@ def project_diagrams(p, pins) -> list[str]:
                 st[3] if st[0] == "msg" else st[2] for st in s["steps"] if st[0] in ("msg", "self")) + ".",
             "Sequence diagram (UML): solid arrows are control messages, dashed arrows return, bold arrows "
             "carry data; boxes are combined fragments (<code>opt</code>, <code>loop</code>, <code>alt</code>). "
-            + ("Read from AntHocNet's <code>core/</code> and its ant-types page." if live else
+            # A pin alone does not make a drawing: only AntHocNet's was read from its code.
+            + ("Read from AntHocNet's <code>core/</code> and its ant-types page." if live and pid == "AntHocNet" else
                "Drawn from the paper; the repository's fidelity sheet is the authority once written."),
             s["actors"], s["steps"]))
         module = {"AntHocNet": "anthocnet"}.get(pid, pid.lower())

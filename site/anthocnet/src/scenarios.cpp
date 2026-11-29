@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 Daniel Henrique Joppi
 
-#include "ahn_web/scenarios.h"
+#include "arena_sim/scenarios.h"
 
-namespace ahn_web {
+namespace arena_sim {
 
 namespace {
 
@@ -445,4 +445,4 @@ bool buildScenario(World& w, const std::string& name) {
     return true;
 }
 
-}  // namespace ahn_web
+}  // namespace arena_sim
