@@ -4,6 +4,7 @@
 """Read protocols.lock (ADR-0001): the protocol commits the site builds from.
 
 Usage:  python3 tools/lock.py <name> repo|commit|tag   one field
+        python3 tools/lock.py names                    every entry's name, one per line
         python3 tools/lock.py --check                  validate the file
         python3 tools/lock.py bump <name> [--to <tag>]  move <name> to a release (#121)
         python3 tools/lock.py bump --all               move every entry to its latest release
@@ -24,6 +25,8 @@ Stdlib only.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -202,7 +205,12 @@ def self_test() -> None:
                 assert open(p).read() == before, "a failed bump wrote the file"
                 continue
             raise AssertionError(f"bump {names} {to} accepted")
-    read()  # the real file parses
+    names = list(read())  # the real file parses
+    assert names and names[0] == "AntHocNet" and all(re.fullmatch(r"[A-Za-z0-9-]+", n) for n in names), names  # `names`: safe as shell words
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert main(["names"]) == 0
+    assert out.getvalue().split() == names, "the names command prints every entry's name, in the file's order"
     print("lock.py self-test: ok")
 
 
@@ -234,6 +242,9 @@ def main(argv: list[str]) -> int:
         for name in moved:
             e = read()[name]
             print(f"changed: {name} {e['tag']}")
+        return 0
+    if argv == ["names"]:
+        print("\n".join(read()))
         return 0
     if len(argv) == 2 and argv[1] in FIELDS:
         entries = read()
