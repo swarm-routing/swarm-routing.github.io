@@ -218,6 +218,54 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.close();
 }
 
+// 2d'. The inspector's note follows the chance, not the pheromone (#406). With
+//      betaData = 1000 and hopTimeSec = 10 (both inside the core's bounds) the
+//      power underflows: the core holds pheromone and gives every hop a chance
+//      of zero. The table still lists the hops, at 0 %, under the note that
+//      there is no route; with the defaults the same node reads "strongest".
+{
+  const { p, errors } = await page('#manet?seed=1');
+  await p.locator('#missionBody .missions button').first().waitFor({ timeout: 15000 });
+  const read = (config) => p.evaluate(async (config) => {
+    const { playground: g } = await import('./js/app.js');
+    const { entries } = await import('./js/protocol.js');
+    await g.load('manet', 1, { config });
+    g.setSpeed(0);
+    g.world.advanceTo(30);
+    // A node holding regular pheromone toward some destination, read through inspect() as the page reads it.
+    for (let n = 0; n < g.world.nodeCount(); n++) {
+      const held = entries(g.world.inspect(n)).filter((e) => e.weight >= 0 && e.value > 0);
+      if (!held.length) continue;
+      const d = held[0].dest;
+      g.setWatch(d);
+      g.selectNode(n);
+      // The inspector is drawn by the frame loop: two frames, so one has run since the selection.
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const body = document.getElementById('inspBody');
+      return {
+        rows: body.querySelectorAll('table.ph tbody tr').length,
+        chances: held.filter((e) => e.dest === d).map((e) => e.weight),
+        note: body.querySelector('table.ph + p')?.textContent || '',
+      };
+    }
+    return null;
+  }, config);
+  const zero = await read({ betaData: 1000, hopTimeSec: 10 });
+  const usual = await read({});
+  const none = /No pheromone toward this destination yet/, dist = /The strongest trail wins almost always/;
+  const bad = [];
+  if (!zero || !usual) bad.push('no node holds pheromone after 30 s');
+  else {
+    if (!(zero.rows > 0 && zero.chances.every((c) => c === 0))) bad.push(`with the underflowing power: ${zero.rows} rows, chances ${zero.chances.join(' ')}`);
+    if (!none.test(zero.note) || dist.test(zero.note)) bad.push(`every chance is zero, yet the note is "${zero.note.slice(0, 80)}"`);
+    if (!(usual.rows > 0 && usual.chances.some((c) => c > 0)) || !dist.test(usual.note)) bad.push(`with the defaults: ${usual.rows} rows, chances ${usual.chances.join(' ')}, note "${usual.note.slice(0, 80)}"`);
+  }
+  for (const e of errors) bad.push(`page error: ${e}`);
+  if (bad.length) fail(`inspector note: ${bad.join(' | ')}`);
+  else console.log(`ok: inspector note — ${zero.rows} hops at 0 % read "no route"; with the defaults the same table reads "strongest trail"`);
+  await p.close();
+}
+
 // 2e. Take it to ns-3 (#640): after a few seconds of a world, "Export to
 //     ns-3" downloads a zip holding the four kit files, built in the page.
 {
