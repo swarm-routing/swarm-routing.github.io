@@ -511,18 +511,22 @@ function renderInspector(w) {
     // A route with a chance above zero: the core may hold pheromone and still
     // give an empty distribution (a power that underflows), and then the
     // table shows the entries at 0 % under the note that there is no route.
-    const routed = all.some((e) => e.dest === d && e.weight > 0);
+    // A protocol that states no single chance per hop (PROTOCOL.noChance: it
+    // depends on where the packet came from) has no last column, and is
+    // routed when it holds an entry.
+    const C = !PROTOCOL.noChance;
+    const routed = C ? all.some((e) => e.dest === d && e.weight > 0) : rows.length > 0;
     const tbl = document.createElement('table');
     tbl.className = 'ph';
     tbl.innerHTML = `<caption>${t('app.insp.caption', { d })}</caption>
-      <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...(l.api || []))).join('')}${apiTh(t('app.insp.next'), ...(PROTOCOL.chance || []))}</tr></thead>`;
+      <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...(l.api || []))).join('')}${C ? apiTh(t('app.insp.next'), ...(PROTOCOL.chance || [])) : ''}</tr></thead>`;
     tbl.querySelectorAll('a[data-member]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openMember(a.dataset.cls, a.dataset.member); }));
     const tb = document.createElement('tbody');
     for (const r of rows) {
       const pr = r.chance;
       const tr = document.createElement('tr');
       tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], l.digits ?? 2) : '—'}</td>`).join('')}
-        <td><span class="bar" style="width:${Math.round(pr * 56)}px"></span> ${num(pr * 100, pr > 0 && pr < 0.01 ? 2 : 0)}%</td>`;
+        ${C ? `<td><span class="bar" style="width:${Math.round(pr * 56)}px"></span> ${num(pr * 100, pr > 0 && pr < 0.01 ? 2 : 0)}%</td>` : ''}`;
       tb.append(tr);
     }
     tbl.append(tb);

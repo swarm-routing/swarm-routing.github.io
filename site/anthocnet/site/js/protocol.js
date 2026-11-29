@@ -53,7 +53,9 @@ export const PROTOCOL = {
   // them: the i18n key of each one's column and the core member it reads.
   // A label may carry `digits` (how many decimals its value shows; 2 when
   // absent). A protocol whose routes travel with the packet says
-  // `sourceRouted: true`, and the page then traces no strongest route.
+  // `sourceRouted: true`, and the page then traces no strongest route. One
+  // whose chance for a hop depends on where the packet came from says
+  // `noChance: true`, and the table then has no "next data packet" column.
   labels: [
     { key: 'regular', word: 'app.insp.reg', api: ['PheromoneTable', 'getPheromoneRegular'] },
     { key: 'virtual', word: 'app.insp.vir', api: ['PheromoneTable', 'getPheromoneVirtual'] },

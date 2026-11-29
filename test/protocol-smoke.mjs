@@ -136,7 +136,8 @@ for (const scheme of ['light', 'dark']) {
     const routes = await p.evaluate(() => window.smokeGame.strongestRoutes(window.smokeGame.world));
     const shown = await p.evaluate(() => ['ovRoute', 'stRoutes'].filter((id) => document.getElementById(id)?.checkVisibility()).length);
     if (PAGE.sourceRouted) { if (shown) bad.push('a source-routed protocol shows the strongest-route controls'); }
-    else if (!routes.some((r) => r.complete) || shown !== 2) bad.push(`no flow has a complete strongest route, or its controls are hidden (${shown} of 2 shown): ${JSON.stringify(routes)}`);
+    // (PAGE.lateTrails: a protocol that learns from traffic has no end-to-end trail this early; its controls must still be there.)
+    else if ((!PAGE.lateTrails && !routes.some((r) => r.complete)) || shown !== 2) bad.push(`no flow has a complete strongest route, or its controls are hidden (${shown} of 2 shown): ${JSON.stringify(routes)}`);
     bad.push(...PAGE.routes(rows));
   }
   await p.locator('#inspBody button.chip-btn').first().click();

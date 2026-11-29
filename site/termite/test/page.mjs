@@ -8,8 +8,12 @@ export const PAGE = {
   sent: /(hellos|seeds|route requests \(RREQ\)|route replies \(RREP\)) \d/,
   legend: [/hello/, /RREQ/, /RREP/, /seed/],
   legendSize: 5,            // hello, RREQ, RREP, seed and data
-  legendSizeWithTrails: 5,  // no route entry yet: the module reports no routes
-  routes: () => [],
+  legendSizeWithTrails: 7,  // and the pheromone and the strongest trail
+  lateTrails: true,         // Termite learns from traffic: 30 s into a quiet field no flow has an end-to-end trail yet
+  /** The routes table of a flow's source: pheromone per neighbour, and no chance column (noChance). */
+  routes(rows) {
+    return !rows.length || rows.some((r) => /%/.test(r)) ? [`the routes table has ${rows.length} rows, or shows a chance: ${rows.join(' / ')}`] : [];
+  },
   xray(x) {
     const bad = [];
     if (x.fields !== 'source destination previousHop nextHop messageId ttl') bad.push(`the X-ray's fields are ${x.fields}`);

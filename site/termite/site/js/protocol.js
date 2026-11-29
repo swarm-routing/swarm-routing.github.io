@@ -26,9 +26,12 @@ export const PROTOCOL = {
   // a route reply as the one that walks home, a seed as the winged one: it
   // wanders to spread a node's trail.
   antKind: (type) => (type === HELLO ? 'hello' : type === RREP ? 'backward' : type === SEED ? 'proactive' : 'reactive'),
-  legend: [['hello', null], ['reactive', null], ['backward', null], ['proactive', null], ['data', null]],
-  // No routes table yet: the module reports no routes (its `trails` is false).
-  labels: [],
+  legend: [['hello', null], ['reactive', null], ['backward', null], ['proactive', null], ['data', null], ['pheromone', null, true], ['route', null, true]],
+  // The pheromone a node holds toward a destination, per neighbour.
+  labels: [{ key: 'trail', word: 'app.insp.trail', api: null }],
+  // Termite's chance for a hop leaves out the link the packet arrived on
+  // (eq. 4.3), so there is no single figure per hop to show.
+  noChance: true,
   chance: null,
   type: (name) => `xray.type.${name}`,
   apiClass: () => null,

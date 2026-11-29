@@ -29,7 +29,7 @@ std::string decode(const val& bytes) {
 EMSCRIPTEN_BINDINGS(termite) {
     arena_sim::bind::bindWorld();
     function("decode", &decode);
-    // Whether inspect() reports routes: not yet (termite_web::World::trails).
+    // Whether inspect() reports routes (termite_web::World::trails).
     constant("trails", termite_web::World::trails());
     class_<termite_web::World, base<arena_sim::World>>("World")
         .constructor(&arena_sim::bind::makeWorld<termite_web::World>, allow_raw_pointers())

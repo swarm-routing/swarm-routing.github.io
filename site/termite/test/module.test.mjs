@@ -60,7 +60,13 @@ for (const world of ['manet', 'mesh', 'satellite']) {
     let miss = '', routes = 0;
     for (let n = 0; n < w.nodeCount(); n++) {
       const info = w.inspect(n), counted = sent.get(n) || {};
-      routes += info.routes.length / 5;
+      // Each route is a cell of the core's table: pheromone inside the core's floor and ceiling
+      // (Config's defaults: 0.1 and 10000), toward another node, with no chance stated.
+      const r = info.routes;
+      routes += r.length / 5;
+      for (let k = 0; k < r.length; k += 5) {
+        if (!(r[k + 3] >= 0.1 && r[k + 3] <= 10000) || r[k + 2] !== 0 || info.labels[r[k + 4]] !== 'trail' || r[k] === n || r[k + 1] === n) miss ||= `node ${n}: route ${Array.from(r.slice(k, k + 5))}`;
+      }
       for (const name of new Set([...Object.keys(info.counters), ...Object.keys(counted)])) {
         if ((info.counters[name] || 0) !== (counted[name] || 0)) miss ||= `node ${n}: ${name} ${info.counters[name]}, the log has ${counted[name]}`;
       }
@@ -81,8 +87,7 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   check(`${world}: per-frame and 250 ms slices agree`, a.out === b.out, `${a.out.slice(0, 80)} vs ${b.out.slice(0, 80)}`);
   check(`${world}: a world inspected every slice is the same world`, b.out === c.out, `${b.out.slice(0, 80)} vs ${c.out.slice(0, 80)}`);
   check(`${world}: inspect() counts the control packets the log shows, by type, on every node`, !a.miss, a.miss);
-  if (M.trails) check(`${world}: the module reports routes (${a.routes})`, a.routes > 0);
-  else check(`${world}: the module reports no routes (the glue does not report them yet)`, a.routes === 0);
+  check(`${world}: the module reports the table's cells as routes (${a.routes})`, M.trails && a.routes > 0);
 }
 
 // 3. The tunables contract.

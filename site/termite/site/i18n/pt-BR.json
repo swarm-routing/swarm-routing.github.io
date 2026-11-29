@@ -31,7 +31,15 @@
       "reactive": "pedido de rota (RREQ)",
       "backward": "resposta de rota (RREP)",
       "proactive": "semente (vagueia para espalhar uma trilha)",
-      "data": "pacote de dados (também deixa feromônio)"
+      "data": "pacote de dados (também deixa feromônio)",
+      "pheromone": "feromônio (mais brilho: mais)",
+      "route": "trilha mais forte"
+    },
+    "insp": {
+      "trail": "feromônio",
+      "caption": "Para o nó {d}, como o núcleo do Termite guarda seu feromônio agora",
+      "noteDist": "Um pacote toma um destes vizinhos ao acaso, com mais frequência quanto mais forte o feromônio, nunca aquele de onde acabou de vir. Nenhuma chance por vizinho é mostrada: ela depende de onde o pacote veio.",
+      "noteNone": "Sem feromônio para este destino: um pacote aqui espera enquanto pedidos de rota procuram."
     },
     "st": {
       "ants": "controle {n}"

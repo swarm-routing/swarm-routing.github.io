@@ -55,14 +55,15 @@ Call for call what Termite's ns-3 adapter does
 `/Termite/` is the game's shell (`site/anthocnet/site/`) with those, put
 together by `tools/protocol_page.py`.
 
-## What is not here yet
+## What the inspector shows
 
-- **Routes in the inspector.** `inspect()` reports the packets held and the
-  control packets sent by type. The core's table has const readers
-  (`Router::table()`), but Termite's chance for a next hop depends on the link
-  the packet arrived on (eq. 4.3 leaves it out), so there is no single figure
-  for the table's last column: the page needs a way to show a routes table
-  without one first.
+`inspect()` reports the packets held, the control packets sent by type, and
+every cell of the core's pheromone table (`Router::table()`, its const
+readers) as a route: the pheromone toward a destination over a neighbour.
+Termite's chance for a next hop depends on the link the packet arrived on
+(eq. 4.3 leaves it out), so no single chance per hop exists: the glue states
+none, `site/js/protocol.js` says `noChance`, and the page's table has no
+"next data packet" column. Nothing is computed here.
 
 ## Parity
 
@@ -89,4 +90,5 @@ and overhearing a neighbour's hello reply fills it; such a node stays silent,
 so its neighbours do not know it until it sends something. On the six-node
 line with one flow, the route requests of the first seconds die one hop out
 and the held packets time out; delivery starts once seeds and data have laid
-trails. That is the core's behaviour at the pin, shown as it is.
+trails. That is the core's behaviour at the pin, shown as it is; whether it is
+intended is being looked at in swarm-routing/Termite#260.
