@@ -25,6 +25,9 @@ writes:
                                    available, never a failed build)
   <out>/arena/{,<id>/}index.html   redirects: a project page was at
                                    /arena/<id>/ until #102
+  <out>/404.html                   the one page Pages serves for a missing
+                                   address (#32): root-absolute links, and a
+                                   "did you mean" for a project's name
   <out>/arena/arena.{css,js}       the hub's assets (copied from site/hub/)
   <out>/arena/{tokens.css,shell.css,theme.js,shell.js}
                                    the site shell, copied from
@@ -1472,6 +1475,89 @@ its quests, how to cite it, and the works it rests on. <a href="{root}references
                 root, body, "projects")
 
 
+def not_found_names(data) -> dict:
+    """What the 404 page can suggest: every name a reader may type for a project
+    (its id, its repository's name, an id it had before a rename), lower-cased,
+    to the project's id; and the site's own first-level places."""
+    ids = {p["id"] for p in data["projects"]}
+    names = {i.lower(): i for i in ids}
+    for p in data["projects"]:
+        for alias in [p.get("repo", "").rpartition("/")[2], *p.get("was", [])]:
+            if alias:
+                names.setdefault(alias.lower(), p["id"])
+    return {"projects": dict(sorted(names.items())), "places": ["projects", "references", "images", "pipeline"]}
+
+
+# The 404 page's script (#32). Pages serves one 404.html for every missing
+# address, so the page cannot know the address when it is rendered: the script
+# reads it and fills the one line the page leaves empty. Without script the
+# page is the same, less that line. Text goes in as text, never as markup.
+NOT_FOUND_JS = """(() => {
+  const D = %s;
+  const hint = document.getElementById("nf-hint");
+  const seg = location.pathname.split("/").filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
+  if (!hint || !seg.length) return;
+  const say = (lead, links) => {
+    hint.textContent = lead + " ";
+    links.forEach(([href, text], i) => {
+      const a = document.createElement("a");
+      a.href = href; a.textContent = text;
+      if (i) hint.append(i === links.length - 1 ? " or " : ", ");
+      hint.append(a);
+    });
+    hint.append(links.length > 1 ? "." : "?");
+    hint.hidden = false;
+  };
+  if (seg[0].toLowerCase() === "anthocnet") {
+    return say("This address is inside AntHocNet, which has moved some pages. Try", [["/AntHocNet/", "the game"],
+      ["/AntHocNet/docs/", "the field guide and docs"], ["/AntHocNet/api/", "the API reference"]]);
+  }
+  const first = seg[0].toLowerCase();
+  const name = ((first === "projects" || first === "arena") && seg[1] ? seg[1] : seg[0]).toLowerCase();
+  const dist = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  // Own names only: "constructor" or "toString" in the address is not a project.
+  const known = (key) => Object.hasOwn(D.projects, key);
+  const to = (key) => (known(key) ? ["/projects/" + D.projects[key] + "/", D.projects[key]] : ["/" + key + "/", "/" + key + "/"]);
+  if (known(name)) return say("Did you mean", [to(name)]);
+  let best = null, bestD = 3;
+  for (const key of Object.keys(D.projects).concat(D.places)) {
+    const d = dist(name, key);
+    if (d < bestD && 2 * d < name.length) { best = key; bestD = d; }
+  }
+  if (best) say("Did you mean", [to(best)]);
+})();"""
+
+
+def not_found(data) -> str:
+    """The site's one 404 page (#32). Pages serves it for any missing address, at
+    any depth, so every link in it is root-absolute."""
+    root = "/"
+    script = NOT_FOUND_JS % json.dumps(not_found_names(data), separators=(",", ":")).replace("</", "<\\/")
+    body = f"""
+<section class="hero" aria-labelledby="nf-t"><div><p class="eyebrow">404 · swarm-routing</p>
+<h1 id="nf-t">Page not found</h1>
+<p class="lede">Nothing lives at this address. It may have moved, or the address may be mistyped.</p>
+<p class="lede" id="nf-hint" hidden></p>
+<p class="cta"><a class="button primary" href="{root}">Colony Arena</a>
+<a class="button" href="{root}{PROJECTS}/">Projects</a>
+<a class="button" href="{root}AntHocNet/">Play AntHocNet</a>
+<a class="button" href="{root}pipeline/">How it runs</a></p>
+<p class="note">Every project has a page at <code>/{PROJECTS}/&lt;name&gt;/</code>; <a href="{root}references/">References</a> and
+<a href="{root}images/">Images</a> have their own.</p></div></section>
+<script>{script}</script>
+"""
+    html = page("Page not found — Colony Arena", "This address is not a page of the swarm-routing site.", root, body)
+    return html.replace('<meta name="color-scheme"', '<meta name="robots" content="noindex">\n<meta name="color-scheme"', 1)
+
+
 def references_page(sink) -> str:
     root = "../"
     works = sorted(sink.values(), key=lambda w: w["sort"])
@@ -1805,6 +1891,18 @@ references:
         except SystemExit:
             continue
         raise AssertionError(f"moved() let was={bad!r} through")
+    # The 404 page (#32): a name a reader may type goes to the project's page; every link is root-absolute.
+    nf = {"projects": [{"id": "ARA", "repo": "swarm-routing/ARA"}, {"id": "org-commons", "repo": "swarm-routing/.github"},
+                       {"id": "sim-tools", "repo": "swarm-routing/sim-tools", "was": ["ns3-tools"]}]}
+    names = not_found_names(nf)
+    assert names["projects"] == {".github": "org-commons", "ara": "ARA", "ns3-tools": "sim-tools",
+                                 "org-commons": "org-commons", "sim-tools": "sim-tools"}, names
+    html = not_found(nf)
+    for want in ('<meta name="robots" content="noindex">', 'id="nf-hint" hidden', '"ara":"ARA"', 'href="/projects/"',
+                 'href="/arena/tokens.css"', 'class="ahn-brand" href="/"', 'data-top="play" href="/AntHocNet/"'):
+        assert want in html, want
+    relative = re.findall(r'(?:href|src)="(?!/|https://|#)[^"]*"', html)
+    assert not relative, relative
     self_test_status()
     self_test_images()
     print("render_hub.py self-test: ok")
@@ -2087,6 +2185,8 @@ def main(argv) -> int:
     write("arena", redirect(f"../{PROJECTS}/", "Projects — Colony Arena"))
     write("references", references_page(sink))
     write("images", images_page(load_images(), data))
+    with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
+        f.write(not_found(data))
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "
           f"({len(sink)} works), the images page and {len(old)} redirects from old addresses in {out}")
     return 0

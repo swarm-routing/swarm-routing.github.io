@@ -45,15 +45,16 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
-  # The org site has one 404 page for every path; AntHocNet's carries its top
-  # bar and root-absolute /AntHocNet/ links (its live smoke checks both).
-  cp "$OUT/AntHocNet/404.html" "$OUT/404.html"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.
 python3 tools/check_tokens.py
 # Every container image the sources name is one data/images.json lists (#386).
 python3 tools/check_image_refs.py
+# render_hub.py also writes /404.html, the one 404 page Pages serves for every
+# missing address (#32): the site's top bar, root-absolute links, and for a
+# path under /AntHocNet/ the game, docs and API (AntHocNet's live smoke checks
+# the bar's Play and Colony Arena links on it).
 python3 tools/render_hub.py "$OUT"
 # llms.txt and llms-full.txt (#234), from the same data; check_hub.py checks their links.
 python3 tools/llms_txt.py "$OUT"
