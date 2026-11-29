@@ -1319,8 +1319,8 @@ randomness, neighbours and timers through ports and returns decisions. The brows
 core sources, unmodified, at the commit this site pins ({pin}):</p>
 <ul class="sources">{src}</ul>
 <p>Around them, the browser adapter (<code>site/anthocnet/src/</code>: the world, mobility and radio in
-<code>sim.cpp</code>, the scenarios, and the Embind binding in <code>bindings.cpp</code>) only moves packets and
-carries out the core's decisions. The JavaScript draws what the WebAssembly module reports; it holds no routing
+<code>world.cpp</code>, AntHocNet's glue class in <code>node.cpp</code>, the scenarios, and the Embind binding in
+<code>bindings.cpp</code>) only moves packets and carries out the core's decisions. The JavaScript draws what the WebAssembly module reports; it holds no routing
 logic (AntHocNet ADR-0021).</p></div>
 <aside class="facts" aria-labelledby="cf-t"><h2 id="cf-t">The module</h2><dl>
 <div><dt>Language</dt><dd>C++23, the core unmodified</dd></div>

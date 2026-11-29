@@ -64,7 +64,7 @@ val links(const World& w) {
 /// Node `n`'s pheromone row for `dest`: flat [neighbour, regular, virtual, ...]
 /// straight from the core's PheromoneTable (no recomputation).
 val pheromone(const World& w, int n, int dest) {
-    const auto& t = w.node(n).logic().table();
+    const auto& t = w.logic(n).table();
     std::vector<double> out;
     for (int nb : t.neighbors()) {
         out.push_back(nb);
@@ -78,7 +78,7 @@ val pheromone(const World& w, int n, int dest) {
 /// from (betaData, `prevHop` excluded per A1): flat [neighbour, p, ...].
 /// Straight from PheromoneTable::nextHopDistribution -- no recomputation.
 val distribution(const World& w, int n, int dest, int prevHop) {
-    const auto& logic = w.node(n).logic();
+    const auto& logic = w.logic(n);
     std::vector<double> out;
     for (const auto& e :
          logic.table().nextHopDistribution(dest, false, logic.config().betaData, prevHop)) {
@@ -90,8 +90,8 @@ val distribution(const World& w, int n, int dest, int prevHop) {
 
 /// Destinations node `n` holds regular pheromone for.
 val destinations(const World& w, int n) {
-    std::vector<int> out(w.node(n).logic().table().regularDestinations().begin(),
-                         w.node(n).logic().table().regularDestinations().end());
+    std::vector<int> out(w.logic(n).table().regularDestinations().begin(),
+                         w.logic(n).table().regularDestinations().end());
     return val::global("Int32Array").new_(typed_memory_view(out.size(), out.data()));
 }
 
@@ -259,61 +259,66 @@ val scenarioList() {
 EMSCRIPTEN_BINDINGS(anthocnet) {
     function("scenarios", &scenarioList);
     function("decodeAnt", &decodeAnt);
-    class_<World>("World")
+    // The world's own surface: the same for every protocol's module (ADR-0002 item 4).
+    class_<arena_sim::World>("ArenaWorld")
+        .function("setArea", &arena_sim::World::setArea)
+        .function("setDiskChannel", &arena_sim::World::setDiskChannel)
+        .function("setUrbanChannel", &arena_sim::World::setUrbanChannel)
+        .function("setIslChannel", &arena_sim::World::setIslChannel)
+        .function("addIslLink", &arena_sim::World::addIslLink)
+        .function("cutIslLink", &arena_sim::World::cutIslLink)
+        .function("addNode", &arena_sim::World::addNode)
+        .function("setNodeRange", &arena_sim::World::setNodeRange)
+        .function("nodeRange", &arena_sim::World::nodeRange)
+        .function("setBattery", &arena_sim::World::setBattery)
+        .function("batteryLeft", &arena_sim::World::batteryLeft)
+        .function("setGroundStation", &arena_sim::World::setGroundStation)
+        .function("setBitrate", &arena_sim::World::setBitrate)
+        .function("setMixedChannel", &arena_sim::World::setMixedChannel)
+        .function("setSatellite", &arena_sim::World::setSatellite)
+        .function("scheduleNodeUp", &arena_sim::World::scheduleNodeUp)
+        .function("addFlow", &arena_sim::World::addFlow)
+        .function("start", &arena_sim::World::start)
+        .function("advanceTo", &arena_sim::World::advanceTo)
+        .function("now", &arena_sim::World::now)
+        .function("moveNode", &arena_sim::World::moveNode)
+        .function("setNodeUp", &arena_sim::World::setNodeUp)
+        .function("nodeCount", &arena_sim::World::nodeCount)
+        .function("range", &arena_sim::World::range)
+        .function("blocksX", &arena_sim::World::urbanBlocksX)
+        .function("blocksY", &arena_sim::World::urbanBlocksY)
+        .function("streetWidth", &arena_sim::World::streetWidth);
+    // AntHocNet's world: built by name, plus what reads or sets AntHocNet's
+    // core (the pheromone table, Config, the link metric, the X-ray) and the
+    // helpers that still take this type.
+    class_<World, base<arena_sim::World>>("World")
         .constructor(&makeWorld, allow_raw_pointers())
-        .function("setArea", &World::setArea)
-        .function("setDiskChannel", &World::setDiskChannel)
-        .function("setUrbanChannel", &World::setUrbanChannel)
-        .function("setIslChannel", &World::setIslChannel)
-        .function("addIslLink", &World::addIslLink)
-        .function("cutIslLink", &World::cutIslLink)
-        .function("addNode", &World::addNode)
-        .function("setNodeRange", &World::setNodeRange)
-        .function("nodeRange", &World::nodeRange)
         .function("setMobility", &setMobility)
         .function("setRoute", &setRoute)
         .function("setOrbit", &setOrbit)
         .function("addAttenuationZone", &addAttenuationZone)
-        .function("setBattery", &World::setBattery)
-        .function("batteryLeft", &World::batteryLeft)
-        .function("setGroundStation", &World::setGroundStation)
         .function(
             "zones", optional_override([](const World& w) {
                 const std::vector<double> z = w.zonesFlat();
                 return val::global("Float64Array").new_(typed_memory_view(z.size(), z.data()));
             }))
-        .function("setBitrate", &World::setBitrate)
-        .function("setMixedChannel", &World::setMixedChannel)
-        .function("setSatellite", &World::setSatellite)
         .function("addJammingZone", &addJammingZone)
-        .function("scheduleNodeUp", &World::scheduleNodeUp)
         .function(
             "jamZones", optional_override([](const World& w) {
                 const std::vector<double> z = w.jamZonesFlat();
                 return val::global("Float64Array").new_(typed_memory_view(z.size(), z.data()));
             }))
-        .function("addFlow", &World::addFlow)
         .function("setConfig", &setConfig)
         .function("setLinkMetric", &World::setLinkMetric)
         .function("getConfig", &getConfig)
-        .function("start", &World::start)
-        .function("advanceTo", &World::advanceTo)
-        .function("now", &World::now)
-        .function("moveNode", &World::moveNode)
-        .function("setNodeUp", &World::setNodeUp)
-        .function("nodeCount", &World::nodeCount)
         .function("pendingCount", &World::pendingCount)
         // As a double: a uint64 would reach JS as a BigInt and poison arithmetic.
         .function("antTransmissions", optional_override([](const World& w) {
                       return static_cast<double>(w.antTransmissions());
                   }))
         .function("antBytes", &antBytes)
-        .function("range", &World::range)
         .function("channel",
                   optional_override([](const World& w) { return static_cast<int>(w.channel()); }))
-        .function("blocksX", &World::urbanBlocksX)
-        .function("blocksY", &World::urbanBlocksY)
-        .function("streetWidth", &World::streetWidth)
         .function("areaX", optional_override([](const World& w) { return w.area().x; }))
         .function("areaY", optional_override([](const World& w) { return w.area().y; }))
         .function("areaZ", optional_override([](const World& w) { return w.area().z; }))

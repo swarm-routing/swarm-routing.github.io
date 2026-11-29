@@ -26,7 +26,7 @@ tools/stamp_build.py  the build marker (#28): stamps every page with the site co
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
 .claude/skills/learn-site/  the procedure for the game: parity, smokes, README figures (moved from AntHocNet, #850)
 .claude/skills/release-sync/  works a `[release-sync] <repo> <tag>` issue: the hand-kept facts brought up to a release (#122)
-docs/adr/             ADR-0001: how the site consumes protocol code; ADR-0002 (proposed, #377): one simulator, one glue class per protocol
+docs/adr/             ADR-0001: how the site consumes protocol code; ADR-0002 (accepted, #377): one simulator, one glue class per protocol; step 1 is in: `site/anthocnet/src/world.cpp` names no protocol, `node.cpp` is AntHocNet's glue
 docs/pipeline.md      the compile (core/ -> WebAssembly), the parity proof, package and deploy, step by step
 data/                 hub.json: each public repository's epics, sub-issue counts and latest release, written by tools/hub_data.py (#104);
                       images.json: the container images and their tags, written by tools/images_data.py;
@@ -420,7 +420,7 @@ chat, not the record.
 |--------------|-------|
 | The game and its adapter | `site/anthocnet/` (AntHocNet's `web/`, README there), AntHocNet `docs/learn-campaign.md`, the `learn-site` skill (`.claude/skills/learn-site/`) |
 | How the site consumes protocol code | `docs/adr/0001-the-site-builds-protocols-from-pinned-commits.md`, `protocols.lock`, `tools/build-site.sh` |
-| How a second protocol joins the game (the host/node seam, one module per protocol) | `docs/adr/0002-one-simulator-one-glue-class-per-protocol.md` (proposed, #377; #13) |
+| How a second protocol joins the game (the host/node seam, one module per protocol) | `docs/adr/0002-one-simulator-one-glue-class-per-protocol.md` (accepted, #377; #13); the seam: `site/anthocnet/include/arena_sim/world.h` (`IHost`, `IProtocolNode`, `Frame`) |
 | How the core is compiled to WebAssembly, proven identical, packaged and deployed | `docs/pipeline.md` (the record), `/pipeline/` (`pipeline_page()` in `tools/render_hub.py`; keep the two in step) |
 | The hub's facts, map and diagrams | `site/hub/projects.json`, `tools/render_hub.py`, `tools/diagrams.py` |
 | Sync the site with a release of another org repository | `.github/workflows/release-sync.yml` (epic #120); the `[release-sync]` issue and the `release-sync` skill (`.claude/skills/release-sync/`); `tools/lock.py bump`, `tools/release_sync.py` |

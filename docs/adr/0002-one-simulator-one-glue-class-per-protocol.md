@@ -1,6 +1,6 @@
 # 0002. One browser simulator, one glue class per protocol
 
-- **Status:** proposed
+- **Status:** accepted (2026-11-29, the maintainer's decision recorded on #377)
 - **Date:** 2026-11-29
 - **Issue:** #377 (for #13, epic #3; evidence in #372)
 
@@ -212,3 +212,40 @@ against every `core/` PR there. Whatever moves must keep that working.
   the job by protocol if it passes ten minutes).
 - Ruled out: a protocol implemented in JS or in the glue, a shell forked per
   protocol, a vendored core, a typed swarm-core version.
+
+## As built
+
+What the code settled, where it differs from the sketch in item 2. The header
+is `site/anthocnet/include/arena_sim/world.h` until the move to `site/sim/`.
+
+**Step 1 (the seam, inside `site/anthocnet/`).** `world.cpp` is the world and
+includes no protocol header; `node.cpp` is AntHocNet's glue (`AntNode`), and
+`ahn_web::World` is the world built with it, holding the `Config` and link
+metric its nodes share. The AntHocNet trace is byte-identical to the one
+before it on seeds 1, 2, 7 and 42 (item 6).
+
+- **Only what a protocol uses is in the interface.** `IProtocolNode` has
+  `start`, `originate`, `receive`, `txFailed` and `poweredOff`. `inspect`
+  arrives with the UI contract (item 7), and `linkLost`, overheard frames
+  (`addressedToMe`) and `cancel` with the first protocol that needs each.
+  Overhearing will be opt-in per protocol: a reception the world schedules
+  for a node that ignores it would still move the loss stream, so AntHocNet's
+  trace would change.
+- **`poweredOff()`** is new: the pending queue is the glue's, so the glue
+  reports what it held as dropped when its node is switched off.
+- **`IHost` gained** `id()`, `up()` (a timer still fires on a node that is
+  off, so that the streams do not depend on when it was off; the glue skips
+  its work and re-arms), `jitter()` (the node's timer stream, separate from
+  the core's, as ns-3's `m_timerRng`), `scheduleAt(when)` beside
+  `schedule(delay)` (an expiry computed as a time must not be rounded through
+  `now + (when - now)`), and `queued()` for the log. `neighbourUp` waits for
+  HOPNET.
+- **A data packet carries its hop limit** (`DataPacket::ttl`, decremented by
+  the glue as an IP forwarder would), and a frame carries a **host-side tag**
+  (`tagTime`, `tagNode`), as an ns-3 packet tag: it takes no airtime and the
+  world never reads it. AntHocNet's glue keeps in it what its adapter always
+  kept with a packet between hops (when it was first queued, and the hop it
+  came from, for re-injection after a MAC failure).
+- **Until the trace format changes** (item 6, its own PR), a control frame
+  carries the two numbers the log prints for it (`logA`, `logB`: AntHocNet's
+  ant type and direction). No world decision reads them.
