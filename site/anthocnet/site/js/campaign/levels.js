@@ -1,4 +1,4 @@
-// The campaign's levels (#567 format; chapters 1 and 2, #569 and #570). Each
+// The campaign's levels (#567 format; chapters 1 to 8). Each
 // level is data: the devices already there, the calls to carry, what the player
 // may add, what clears it, and a par solution the level test (web/test/levels.mjs)
 // plays on five seeds so no level ships impossible. Distances are metres; a link
@@ -339,7 +339,7 @@ export const LEVELS = [
     budget: 40, palette: [{ class: 'rsu', cost: 40, limit: 1 }], duration: 150,
     objectives: [{ kind: 'deliver', flows: [0], ratio: 0.8, from: 30, to: 150 }],
     stars: { budgetLeft: 0, maxNrl: 80 },
-    debrief: { links: [['doc.vanet', RES + 'scenarios/vanet/'], ['doc.antTypesRepair', DOC + 'ant-types/#repair-ants']] },
+    debrief: { links: [['doc.vanet', RES + 'scenarios/vanet/'], ['doc.antTypesRepair', DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice']] },
     par: [{ class: 'rsu', x: 400, y: 400 }],
   },
   {
@@ -391,7 +391,7 @@ export const LEVELS = [
     budget: 150, palette: [{ class: 'drone', cost: 50, limit: 3, moves: false }], duration: 120,
     objectives: [{ kind: 'quiz', answer: 0 }, { kind: 'deliver', flows: [0], ratio: 0.8, from: 20, to: 120 }],
     stars: { budgetLeft: 0, maxNrl: 40 },
-    debrief: { links: [['doc.fanet', RES + 'scenarios/fanet/'], ['doc.antTypesRepair', DOC + 'ant-types/#repair-ants']] },
+    debrief: { links: [['doc.fanet', RES + 'scenarios/fanet/'], ['doc.antTypesRepair', DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice']] },
     par: [{ answer: 0 }, { class: 'drone', x: 220, y: 220 }, { class: 'drone', x: 400, y: 400 }, { class: 'drone', x: 580, y: 580 }],
   },
   {
@@ -445,7 +445,7 @@ export const LEVELS = [
     hazards: [{ at: 60, do: 'storm', every: 10, offset: 3 }],
     objectives: [{ kind: 'quiz', answer: 0 }, { kind: 'deliver', flows: 'all', ratio: 0.3, from: 70, to: 150 }],
     stars: { budgetLeft: 0, maxNrl: 1e9 },
-    debrief: { links: [['doc.satellite', RES + 'satellite/leo-walker/'], ['doc.antTypesRepair', DOC + 'ant-types/#repair-ants']] },
+    debrief: { links: [['doc.satellite', RES + 'satellite/leo-walker/'], ['doc.antTypesRepair', DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice']] },
     par: [{ answer: 0 }],
   },
   {
@@ -480,7 +480,7 @@ export const LEVELS = [
     hazards: [{ at: 40, do: 'down', device: 7 }, { at: 70, do: 'down', device: 8 }],  // the aftershocks
     objectives: [{ kind: 'deliver', flows: 'all', ratio: 0.75, from: 30, to: 120 }],
     stars: { budgetLeft: 0, maxNrl: 40 },
-    debrief: { links: [['doc.disaster', RES + 'scenarios/disaster/'], ['doc.antTypesRepair', DOC + 'ant-types/#repair-ants']] },
+    debrief: { links: [['doc.disaster', RES + 'scenarios/disaster/'], ['doc.antTypesRepair', DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice']] },
     par: [{ class: 'mast', x: 270, y: 250 }, { class: 'mast', x: 730, y: 250 }],
   },
   {
@@ -521,7 +521,7 @@ export const LEVELS = [
     budget: 120, palette: [{ class: 'mast', cost: 40, limit: 3 }], duration: 120,
     objectives: [{ kind: 'deliver', flows: 'all', ratio: 0.8, from: 35, to: 120 }],
     stars: { budgetLeft: 0, maxNrl: 40 },
-    debrief: { links: [['doc.antTypesRepair', DOC + 'ant-types/#repair-ants'], ['doc.tactical', RES + 'scenarios/disaster/#the-tactical-narrowband-cell-deferred']] },
+    debrief: { links: [['doc.antTypesRepair', DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice'], ['doc.tactical', RES + 'scenarios/disaster/#the-tactical-narrowband-cell-deferred']] },
     par: [{ class: 'mast', x: 300, y: 100 }, { class: 'mast', x: 600, y: 100 }, { class: 'mast', x: 900, y: 100 }],
   },
   {

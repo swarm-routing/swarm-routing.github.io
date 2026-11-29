@@ -80,5 +80,36 @@ for (const u of UPGRADES) {
   else if (lost.length) { failed++; console.log(`FAIL: drill(s) with no campaign level: ${lost.map((m) => `${m.id} -> ${m.level}`).join(', ')}`); }
   else console.log(`ok: one star count, ${total.max} over ${LEVELS.length} levels; ${MISSIONS.length} drills, each practice for a level`);
 }
+// Every debrief and drill link resolves in the assembled site (#375): the
+// page exists and, with a fragment, has that id. The game builds these links
+// in JS, so the site crawl, which reads HTML, never sees them.
+{
+  const { MISSIONS } = await import(url('js/missions-data.js'));
+  const hrefs = new Map();  // href -> where it is used
+  const collect = (where, v) => {
+    if (Array.isArray(v)) { v.forEach((x) => collect(where, x)); return; }
+    if (!v || typeof v !== 'object') return;
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'links' && Array.isArray(x)) for (const [, href] of x) hrefs.set(href, (hrefs.get(href) || []).concat(where));
+      else collect(where, x);
+    }
+  };
+  LEVELS.forEach((l) => collect(`level ${l.id}`, l));
+  MISSIONS.forEach((m) => collect(`drill ${m.id}`, m));
+  const broken = [];
+  for (const [href, where] of hrefs) {
+    if (/^[a-z]+:/i.test(href)) continue;  // an outside address: not this site's to check
+    const [file, frag] = href.split('#');
+    let f = path.resolve(root, file);
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    if (!fs.existsSync(f)) { broken.push(`${href} (${where.join(', ')}): no such page`); continue; }
+    if (frag && !new RegExp(`\\sid="${frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(fs.readFileSync(f, 'utf8'))) {
+      broken.push(`${href} (${where.join(', ')}): the page has no id "${frag}"`);
+    }
+  }
+  for (const b of broken) { failed++; console.log(`FAIL: link ${b}`); }
+  if (!hrefs.size) { failed++; console.log('FAIL: no debrief or drill link found: the link check reads nothing'); }
+  else if (!broken.length) console.log(`ok: ${hrefs.size} debrief and drill links resolve in the assembled site`);
+}
 if (failed) { console.log(`levels: FAIL (${failed})`); process.exit(1); }
 console.log(`levels: PASS (${LEVELS.length} levels × ${SEEDS.length} seeds)`);
