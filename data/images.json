@@ -1,5 +1,5 @@
 {
- "asOf": "2026-11-28",
+ "asOf": "2026-11-29",
  "notListed": [
   {
    "name": "ns3-dev-ci",
@@ -880,15 +880,56 @@
    "versions": "ns-3"
   },
   {
-   "about": "ns-3 3.49 (optimized) with routing-bench built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:4f360051ab341eeb4daf1d9c254ff096f038d172ad65548a28b296f9722a832b",
+   "about": "ns-3 3.49 (optimized) with routing-bench built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
    "aboutFrom": "label",
-   "current": "v1.1.4",
+   "current": "v1.2.0",
    "guide": [
     "How release images are built",
     "https://github.com/swarm-routing/.github/blob/main/.github/workflows/reusable-ns3-image.yml"
    ],
    "image": "ghcr.io/swarm-routing/ns3-tools",
    "images": [
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (debug) with routing-bench built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "digest": "sha256:18662fd453a621387e7c417876704b23f609928333e14cbe3b6a505c2e02ace9",
+     "from": "sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "8c1a9b36d1aa4f20242b24b8692c69256b1f8564",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 747236001,
+     "tags": [
+      "v1.2.0-debug"
+     ],
+     "title": "ns3-tools",
+     "version": "v1.2.0"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (optimized) with routing-bench built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "digest": "sha256:0245e49fbde6b81343824663089d0ea3ad22469dc666802d939f9e291d94a6ff",
+     "from": "sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "optimized",
+     "revision": "8c1a9b36d1aa4f20242b24b8692c69256b1f8564",
+     "rolling": [
+      "latest",
+      "latest-optimized"
+     ],
+     "size": 290637794,
+     "tags": [
+      "v1.2.0-optimized"
+     ],
+     "title": "ns3-tools",
+     "version": "v1.2.0"
+    },
     {
      "base": "ubuntu",
      "created": "2026-11-24",
@@ -899,9 +940,7 @@
      "pin": null,
      "profile": "debug",
      "revision": "9b0908d0734b5a235f7d31c6051594d767801de3",
-     "rolling": [
-      "latest-debug"
-     ],
+     "rolling": [],
      "size": 746340403,
      "tags": [
       "v1.1.4-debug"
@@ -919,10 +958,7 @@
      "pin": null,
      "profile": "optimized",
      "revision": "9b0908d0734b5a235f7d31c6051594d767801de3",
-     "rolling": [
-      "latest",
-      "latest-optimized"
-     ],
+     "rolling": [],
      "size": 290489445,
      "tags": [
       "v1.1.4-optimized"
@@ -1153,15 +1189,56 @@
    "versions": "release"
   },
   {
-   "about": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f9e607e02c550f2201d26827c497dfc182f84d409b62c4147f105b0848d9519e",
+   "about": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
    "aboutFrom": "label",
-   "current": "v2.2.0",
+   "current": "v2.2.1",
    "guide": [
     "How release images are built",
     "https://github.com/swarm-routing/.github/blob/main/.github/workflows/reusable-ns3-image.yml"
    ],
    "image": "ghcr.io/swarm-routing/swarm-adapter-ns3",
    "images": [
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (debug) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "digest": "sha256:9128029b5958f0ae6fef91104f716b026b857b2c8d6c022747772e3835b38630",
+     "from": "sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "327bb7f14e753201e57b127072ee82da7b71641b",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 749779650,
+     "tags": [
+      "v2.2.1-debug"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.1"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "digest": "sha256:9969b57a33c1e799c3a27affdf83d2aabe14c12677d1803bb6953244bfa45d02",
+     "from": "sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "optimized",
+     "revision": "327bb7f14e753201e57b127072ee82da7b71641b",
+     "rolling": [
+      "latest",
+      "latest-optimized"
+     ],
+     "size": 291518460,
+     "tags": [
+      "v2.2.1-optimized"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.1"
+    },
     {
      "base": "ubuntu",
      "created": "2026-11-26",
@@ -1172,9 +1249,7 @@
      "pin": null,
      "profile": "debug",
      "revision": "6cb713f68a938c88138de1dbe1c2e4812be38967",
-     "rolling": [
-      "latest-debug"
-     ],
+     "rolling": [],
      "size": 749744794,
      "tags": [
       "v2.2.0-debug"
@@ -1192,10 +1267,7 @@
      "pin": null,
      "profile": "optimized",
      "revision": "6cb713f68a938c88138de1dbe1c2e4812be38967",
-     "rolling": [
-      "latest",
-      "latest-optimized"
-     ],
+     "rolling": [],
      "size": 291502245,
      "tags": [
       "v2.2.0-optimized"
