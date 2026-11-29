@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 // Copyright (C) 2026 Daniel Henrique Joppi
+// SPDX-License-Identifier: GPL-2.0-only
 
 // AntHocNet's glue to the browser simulator (ADR-0002): see ahn_web/sim.h.
 // Everything here carries out what the core returned or reports what the
@@ -70,7 +71,7 @@ void AntNode::receive(int from, const Frame& frame) {
         return;
     }
     if (frame.data.dst == host_.id()) {
-        host_.deliver(frame.data);
+        host_.deliver(frame.data, from);
         return;
     }
     routeData(Pending{frame.data, kInvalidAddress, frame.tagTime, 0, false}, from);

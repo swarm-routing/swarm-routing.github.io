@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 // Copyright (C) 2026 Daniel Henrique Joppi
+// SPDX-License-Identifier: GPL-2.0-only
 
 /**
  * AntHocNet in the browser simulator (#544, AntHocNet ADR-0021; this site's

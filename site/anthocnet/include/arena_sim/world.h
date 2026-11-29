@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 // Copyright (C) 2026 Daniel Henrique Joppi
+// SPDX-License-Identifier: GPL-2.0-only
 
 /**
  * The browser simulator's world (#544, AntHocNet ADR-0021; this site's
@@ -224,8 +225,10 @@ struct IHost {
     virtual void scheduleAt(double when, std::function<void()> fn) = 0;
     /// Put a frame on this node's FIFO transmitter: to `to`, or kBroadcast.
     virtual void send(int to, Frame frame) = 0;
-    /// A data packet reached its destination here: counts it and logs it.
-    virtual void deliver(const DataPacket& p) = 0;
+    /// A data packet reached its destination here, handed over by `from`:
+    /// counts it and logs it. `from` is passed, not remembered by the world, so
+    /// a protocol that delivers later than it received still names its sender.
+    virtual void deliver(const DataPacket& p, int from) = 0;
     /// A data packet was lost here: `reason` is a DropReason. Log only.
     virtual void dropped(const DataPacket& p, DropReason reason) = 0;
     /// A data packet is held here waiting for a route. Log only.
@@ -282,7 +285,7 @@ public:
     void schedule(double delay, std::function<void()> fn) override;
     void scheduleAt(double when, std::function<void()> fn) override;
     void send(int to, Frame frame) override;
-    void deliver(const DataPacket& p) override;
+    void deliver(const DataPacket& p, int from) override;
     void dropped(const DataPacket& p, DropReason reason) override;
     void queued(const DataPacket& p) override;
     void routeChanged(int dest, int nextHop, bool added) override;
@@ -304,7 +307,6 @@ private:
     mutable int mhDir_ = 0;
     mutable bool rwpPaused_ = false;
     std::unique_ptr<IProtocolNode> proto_;  ///< the protocol's node (after World::start())
-    int rxFrom_ = -1;                       ///< who sent the frame being received (Ev::Deliver's peer)
     bool up_ = true;
     double range_ = -1;     ///< own radio range (#568); < 0 = the world's
     double busyUntil_ = 0;  ///< FIFO transmitter

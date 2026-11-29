@@ -238,7 +238,9 @@ before it on seeds 1, 2, 7 and 42 (item 6).
   its work and re-arms), `jitter()` (the node's timer stream, separate from
   the core's, as ns-3's `m_timerRng`), `scheduleAt(when)` beside
   `schedule(delay)` (an expiry computed as a time must not be rounded through
-  `now + (when - now)`), and `queued()` for the log. `neighbourUp` waits for
+  `now + (when - now)`), and `queued()` for the log. `deliver(packet, from)`
+  takes the node that handed the packet over, so that a protocol delivering
+  later than it received still logs its sender. `neighbourUp` waits for
   HOPNET.
 - **A data packet carries its hop limit** (`DataPacket::ttl`, decremented by
   the glue as an IP forwarder would), and a frame carries a **host-side tag**

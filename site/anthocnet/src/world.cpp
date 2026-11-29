@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 // Copyright (C) 2026 Daniel Henrique Joppi
+// SPDX-License-Identifier: GPL-2.0-only
 
 #include "arena_sim/world.h"
 
@@ -94,11 +95,11 @@ void Node::scheduleAt(double when, std::function<void()> fn) { w_.schedule(when,
 
 void Node::send(int to, Frame frame) { w_.transmit(*this, to, std::move(frame)); }
 
-void Node::deliver(const DataPacket& p) {
+void Node::deliver(const DataPacket& p, int from) {
     Flow& f = w_.flows_[p.flow];
     f.delivered += 1;
     f.delaySum += w_.now_ - p.created;
-    w_.emit(w_.now_, Ev::Deliver, id_, rxFrom_, p.flow, p.seq, w_.now_ - p.created);
+    w_.emit(w_.now_, Ev::Deliver, id_, from, p.flow, p.seq, w_.now_ - p.created);
 }
 
 void Node::dropped(const DataPacket& p, DropReason reason) {
@@ -715,7 +716,6 @@ void World::arrive(int node, int from, const Frame& frame) {
         return;
     }
     if (frame.kind == FrameKind::Control) emit(now_, Ev::RxAnt, node, from, frame.logA, frame.logB, 0);
-    n.rxFrom_ = from;
     n.proto_->receive(from, frame);
 }
 
