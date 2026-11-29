@@ -264,8 +264,8 @@ void AntNode::sendAnt(const AntMessage& m, int to) {
     Frame f;
     f.kind = FrameKind::Control;
     f.bytes = core::codec::serialize(m);
-    f.logA = static_cast<int>(m.type);
-    f.logB = static_cast<int>(m.direction);
+    f.type = static_cast<int>(m.type);
+    f.detail = static_cast<int>(m.direction);
     host_.send(to, std::move(f));
 }
 

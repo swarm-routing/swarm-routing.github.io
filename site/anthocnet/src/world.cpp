@@ -217,8 +217,17 @@ void World::schedule(double t, std::function<void()> fn) {
     events_.push(Scheduled{t, seq_++, std::move(fn)});
 }
 
-void World::emit(double t, Ev kind, int node, int peer, int a, int b, double v) {
-    log_.push_back(LogEvent{t, kind, node, peer, a, b, v});
+void World::emit(double t, Ev kind, int node, int peer, int a, int b, double v,
+                 const Frame* frame) {
+    LogEvent e{t, kind, node, peer, a, b, v};
+    if (frame) {
+        // FNV-1a, 32 bits: integer arithmetic only, the same on both builds.
+        std::uint32_t h = 2166136261u;
+        for (std::uint8_t byte : frame->bytes) h = (h ^ byte) * 16777619u;
+        e.length = static_cast<std::uint32_t>(frame->bytes.size());
+        e.digest = h;
+    }
+    log_.push_back(e);
     if (kind == Ev::TxAnt) ++antTx_;
 }
 
@@ -233,10 +242,19 @@ void World::advanceTo(double t) {
     if (t > now_) now_ = t;
 }
 
-std::string World::formatEvent(const LogEvent& e) {
-    char buf[160];
-    std::snprintf(buf, sizeof buf, "%.9f %d %d %d %d %d %.9g", e.t, static_cast<int>(e.kind),
-                  e.node, e.peer, e.a, e.b, e.v);
+std::string World::formatEvent(const LogEvent& e, bool frames) {
+    char buf[200];
+    if (frames && (e.kind == Ev::TxAnt || e.kind == Ev::RxAnt))
+        std::snprintf(buf, sizeof buf, "%.9f %d %d %d len=%u hash=%08x %.9g", e.t,
+                      static_cast<int>(e.kind), e.node, e.peer, static_cast<unsigned>(e.length),
+                      static_cast<unsigned>(e.digest), e.v);
+    else if (frames && e.kind == Ev::TxData)
+        std::snprintf(buf, sizeof buf, "%.9f %d %d %d %d %d %.9g len=%u hash=%08x", e.t,
+                      static_cast<int>(e.kind), e.node, e.peer, e.a, e.b, e.v,
+                      static_cast<unsigned>(e.length), static_cast<unsigned>(e.digest));
+    else
+        std::snprintf(buf, sizeof buf, "%.9f %d %d %d %d %d %.9g", e.t, static_cast<int>(e.kind),
+                      e.node, e.peer, e.a, e.b, e.v);
     return buf;
 }
 
@@ -667,10 +685,10 @@ void World::transmit(Node& n, int to, Frame frame) {
     if (n.battery0_ >= 0) drainBattery(n, dur);  // #575
     const int from = n.id_;
     const Ev tx = control ? Ev::TxAnt : Ev::TxData;
-    const int a = control ? frame.logA : frame.data.flow;
-    const int b = control ? frame.logB : frame.data.seq;
+    const int a = control ? frame.type : frame.data.flow;
+    const int b = control ? frame.detail : frame.data.seq;
     if (to < 0) {
-        emit(now_, tx, from, -1, a, b, start + dur);
+        emit(now_, tx, from, -1, a, b, start + dur, &frame);
         for (int j = 0; j < nodeCount(); ++j) {
             if (!linkUpAt(from, j, start)) continue;
             if (loss_ > 0 && lossRng_.uniform() < loss_) continue;
@@ -681,7 +699,7 @@ void World::transmit(Node& n, int to, Frame frame) {
     }
     if (linkUpAt(from, to, start) && !(loss_ > 0 && lossRng_.uniform() < loss_)) {
         const double at = start + dur + propagation(from, to, start);
-        emit(now_, tx, from, to, a, b, at);
+        emit(now_, tx, from, to, a, b, at, &frame);
         schedule(at, [this, to, from, frame] { arrive(to, from, frame); });
         return;
     }
@@ -689,7 +707,7 @@ void World::transmit(Node& n, int to, Frame frame) {
     // failure (AntHocNet ADR-0008 detector D); the frame is lost.
     const double failAt = start + kMacRetries * dur;
     n.busyUntil_ = failAt;
-    emit(now_, tx, from, to, a, b, failAt);
+    emit(now_, tx, from, to, a, b, failAt, &frame);
     schedule(failAt, [this, from, to, frame] {
         Node& me = *nodes_[from];
         const bool data = frame.kind == FrameKind::Data;
@@ -715,7 +733,7 @@ void World::arrive(int node, int from, const Frame& frame) {
         if (frame.kind == FrameKind::Data) n.dropped(frame.data, DropReason::NodeOff);
         return;
     }
-    if (frame.kind == FrameKind::Control) emit(now_, Ev::RxAnt, node, from, frame.logA, frame.logB, 0);
+    if (frame.kind == FrameKind::Control) emit(now_, Ev::RxAnt, node, from, frame.type, frame.detail, 0, &frame);
     n.proto_->receive(from, frame);
 }
 

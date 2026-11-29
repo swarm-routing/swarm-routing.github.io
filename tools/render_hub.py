@@ -1436,6 +1436,10 @@ WebAssembly, and both builds of the trace runner replay every built-in scenario.
 transmission, reception, route change, queue and drop is written with its simulated time; the two traces must
 match byte for byte, and so must the scenario features' link-rule checks. It runs on every pull request here and on every <code>core/</code> pull request in
 AntHocNet, whose CI fetches this adapter.</p>
+<p class="intro">What that proves today is that the two builds decide the same. A stricter comparison, of a hash of every
+frame's bytes, runs beside it and does not gate yet: it shows pheromone values one unit in the last place apart between
+the builds, from a library <code>pow</code> in the core that the two platforms round differently
+(<a href="{GH}/swarm-routing.github.io/issues/400">#400</a>).</p>
 {dg.pipeline("pl-parity", "Native vs WebAssembly parity", "The parity gate: the same sources build a native and a WebAssembly trace runner; both run every scenario for seeds 1, 2, 7 and 42 over 120 simulated seconds; the traces are compared byte for byte and must also show delivered packets.", "Determinism makes the comparison possible: randomness is drawn into named locals, mobility uses arithmetic sine and cosine, never libm trigonometry.", [("same sources", ["core/ + adapter"], ""), ("native build", ["ahn-web-trace", "g++ / clang"], ""), ("WASM build", ["ahn-web-trace", "emcc, node"], ""), ("every scenario", ["seeds 1 2 7 42", "120 s simulated"], ""), ("diff", ["byte-identical", "and delivering"], "d-good")], bw=150, wrap=5)}
 </section>
 <section id="deploy" aria-labelledby="d-t"><h2 id="d-t">Package and deploy</h2>

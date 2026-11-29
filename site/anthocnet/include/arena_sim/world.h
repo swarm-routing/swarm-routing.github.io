@@ -145,9 +145,14 @@ struct LogEvent {
     Ev kind;   ///< what happened
     int node;  ///< where it happened
     int peer;  ///< the other node, -1 for broadcast, or a DropReason
-    int a;     ///< kind-specific (AntType, flow, destination)
-    int b;     ///< kind-specific (AntDirection, sequence number)
+    int a;     ///< kind-specific (the protocol's control type, flow, destination)
+    int b;     ///< kind-specific (the protocol's control detail, sequence number)
     double v;  ///< kind-specific (arrival time, end-to-end delay)
+    /// A frame on the air (TxAnt, RxAnt, TxData): the length of its bytes and
+    /// their FNV-1a hash. The parity trace prints these for a control frame
+    /// in place of `a` and `b`, which are the protocol's words for the UI.
+    std::uint32_t length = 0;
+    std::uint32_t digest = 0;
 };
 
 /// A constant-bit-rate data flow and its running totals.
@@ -182,9 +187,11 @@ struct Frame {
     /// kIpUdpBytes, and for data plus the kPayloadBytes of payload.
     std::vector<std::uint8_t> bytes;
     DataPacket data;  ///< kind == Data: the packet this frame carries
-    /// The log's two numbers for a control frame (Ev::TxAnt, Ev::RxAnt: a, b),
-    /// set by the glue. For the trace only: no world decision reads them.
-    int logA = 0, logB = 0;
+    /// The protocol's own type and one detail of a control frame, set by the
+    /// glue for the event log the UI draws from (Ev::TxAnt, Ev::RxAnt: a, b).
+    /// No world decision reads them, and the parity trace does not print
+    /// them: it prints the length and a hash of `bytes` (ADR-0002 item 3).
+    int type = 0, detail = 0;
     /// A host-side tag, as an ns-3 packet tag: it travels with the frame, takes
     /// no airtime, and the world never reads it. The glue's, for what its
     /// adapter keeps with a packet between hops.
@@ -496,8 +503,13 @@ public:
     /// Field size in metres.
     Vec3 area() const { return area_; }
 
-    /// One trace line per logged event (the parity format).
-    static std::string formatEvent(const LogEvent& e);
+    /// One trace line per logged event (the parity format): time, kind, node,
+    /// peer, a, b, v. With `frames` (ADR-0002 item 3) nothing a protocol
+    /// decoded is printed for a frame: a control frame prints
+    /// `len=<bytes> hash=<FNV-1a, 8 hex>` in place of `a b`, and a data
+    /// frame ends with its own `len=` and `hash=`, so two builds agree only
+    /// if every byte they put on the air is the same.
+    static std::string formatEvent(const LogEvent& e, bool frames = false);
 
 private:
     friend class Node;
@@ -513,7 +525,9 @@ private:
     };
 
     void schedule(double t, std::function<void()> fn);
-    void emit(double t, Ev kind, int node, int peer, int a, int b, double v);
+    /// Log one event; `frame` is the frame on the air, for the events that have one.
+    void emit(double t, Ev kind, int node, int peer, int a, int b, double v,
+              const Frame* frame = nullptr);
 
     // mobility
     void extendLegs(Node& n, double until) const;

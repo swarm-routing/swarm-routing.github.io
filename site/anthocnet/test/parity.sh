@@ -5,7 +5,9 @@
 # the same core making the same decisions as a native build. Builds
 # ahn-web-trace both ways, runs every built-in scenario for several seeds, and
 # requires byte-identical traces (every ant and data transmission, reception,
-# route change, queue and drop, with simulated time).
+# route change, queue and drop, with simulated time). It then compares the
+# same runs with each frame's length and a hash of its bytes (--frames):
+# reported, and gating with FRAMES_GATE=1.
 #
 # Usage: web/test/parity.sh [seconds=120] [seeds="1 2 7 42"]
 # Needs: a native C++ toolchain, cmake, node, and an activated emsdk (emcmake).
@@ -53,6 +55,26 @@ for s in $SEEDS; do
         echo "FAIL: seed $s — a scenario delivered nothing"
         grep '^# flow' "$OUT/native-$s.txt"
         fail=1
+    fi
+    # The same runs with every frame's length and a hash of its bytes in the
+    # trace (ADR-0002 item 3): the two builds must put the same bytes on the
+    # air, not only decide the same. Reported, not gating, until the pinned
+    # core computes its evaporation factor without libm's pow, whose last
+    # bit differs between glibc and Emscripten (swarm-routing.github.io#400);
+    # FRAMES_GATE=1 makes it a failure.
+    web/build/ahn-web-trace --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
+    node web/build-wasm/ahn-web-trace.js --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
+    if cmp -s "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt"; then
+        echo "ok: seed $s — every frame's bytes are the same in both builds"
+    else
+        differ=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -c '^<' || true)
+        first=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -m1 '^<' || true)
+        if [ "${FRAMES_GATE:-0}" = 1 ]; then
+            echo "FAIL: seed $s — $differ frame line(s) carry different bytes in the two builds; first: $first"
+            fail=1
+        else
+            echo "KNOWN (swarm-routing.github.io#400): seed $s — $differ frame line(s) carry different bytes in the two builds; first: $first"
+        fi
     fi
     # #376: the upgrades' and the ISL cut's sections are there, and each one
     # changed its world (live=1): a knob that does nothing proves nothing.
