@@ -74,5 +74,25 @@ for (const [world, seconds] of [['manet', 40], ['vanet', 30], ['satellite', 20]]
   check(`${world}: every label is one the page has a column for`, [...labels].every((l) => PROTOCOL.labels.some((x) => x.key === l)), [...labels].join());
   w.delete();
 }
+
+// The trails the map draws from those entries (js/trails.js), on made-up nodes:
+// a hop reported twice (BeeAdHoc: 9 own foragers and 1 foreign) is one trail
+// of 10, a hint (weight < 0, AntHocNet's virtual pheromone) stays beside the
+// value and is not added to it, and only the destinations asked for count.
+{
+  const { trailEdges } = await import(url('js/trails.js'));
+  const nodes = [
+    [{ dest: 3, to: 1, weight: 0.9, value: 9, label: 'own' }, { dest: 3, to: 1, weight: 0.1, value: 1, label: 'foreign' },
+      { dest: 3, to: 2, weight: 1, value: 4, label: 'own' }, { dest: 5, to: 1, weight: 1, value: 7, label: 'own' }],
+    [{ dest: 3, to: 2, weight: 0.5, value: 2.5, label: 'regular' }, { dest: 3, to: 2, weight: -1, value: 0.75, label: 'virtual' }],
+    [], [{ dest: 3, to: 0, weight: 1, value: 8, label: 'own' }],
+  ];
+  const edges = trailEdges((n) => nodes[n], nodes.length, new Set([3]), 3);
+  const at = (from, to) => edges.find((e) => e.from === from && e.to === to);
+  check('trails: a hop reported twice is one trail, its values added (9 own + 1 foreign = 10)', at(0, 1)?.value === 10, JSON.stringify(at(0, 1)));
+  check('trails: a hint stays beside the value, not in it', at(1, 2)?.value === 2.5 && at(1, 2)?.hint === 0.75, JSON.stringify(at(1, 2)));
+  check('trails: one edge per holder and next hop, toward the destinations asked for, never from the destination itself',
+    edges.length === 3 && at(0, 2)?.value === 4 && edges.every((e) => e.watched), JSON.stringify(edges));
+}
 console.log(failed ? `inspect: FAIL (${failed})` : 'inspect: PASS');
 process.exit(failed ? 1 : 0);

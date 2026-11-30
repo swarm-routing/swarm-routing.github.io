@@ -9,8 +9,15 @@ export const PAGE = {
   sent: /forward scouts \d/,
   legend: [/forward scout/, /backward scout/, /swarm/],
   legendSize: 4,            // the two scouts, the swarm and data
-  legendSizeWithTrails: 4,  // no route entry yet: the module reports no routes
-  routes: () => [],
+  legendSizeWithTrails: 5,  // and the foragers held (swarm-routing/BeeAdHoc#304)
+  sourceRouted: true,       // no hop-by-hop route to trace: a forager carries its whole route
+  /** The routes table of a flow's source: whole foragers per hop, and the shares add up to all of them. */
+  routes(rows) {
+    const share = rows.map((r) => Number((r.match(/([\d.,]+)\s*%/) || [])[1]?.replace(',', '.')));
+    const total = share.reduce((a, b) => a + b, 0);
+    return !rows.length || share.some(Number.isNaN) || Math.abs(total - 100) > rows.length
+      ? [`the routes table has ${rows.length} rows whose shares add up to ${total} %: ${rows.join(' / ')}`] : [];
+  },
   xray(x) {
     const bad = [];
     const swarm = /^source destination foragerType/.test(x.fields);

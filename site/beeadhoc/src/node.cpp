@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <span>
 #include <utility>
 
@@ -207,11 +208,59 @@ void BeeNode::poweredOff() {
     held_.clear();
 }
 
+namespace {
+
+// The forager store's const enumeration (swarm-routing/BeeAdHoc#304). A core
+// pinned before it has none, and then no route is reported: the compiler
+// decides from the pinned core's own header.
+template <typename S>
+concept HasForagerReader = requires(const S& s) {
+    s.forEach([](NodeAddress, core::ForagerType, const core::Forager&) {});
+};
+
+// The foragers a node holds, as routes: per destination and first hop, how
+// many of its own and how many foreign ones start there. The chance shown is
+// the share of the foragers the core draws from that start with that hop:
+// ForagerStore::take draws one of the own foragers at random, a foreign one
+// only when no own is left (its header's words). A figure for the inspector,
+// read by no decision; the draw itself stays the core's.
+template <typename S>
+void reportForagers(const S& store, arena_sim::Inspector& out) {
+    if constexpr (HasForagerReader<S>) {
+        struct Count {
+            int own = 0, foreign = 0;
+        };
+        // Destination, then first hop: the store's own order, so the report
+        // is deterministic. As many entries as foragers held, at most.
+        std::map<std::pair<NodeAddress, NodeAddress>, Count> hops;
+        std::map<NodeAddress, Count> totals;
+        store.forEach([&](NodeAddress dest, core::ForagerType type, const core::Forager& f) {
+            if (type != kType || f.route.empty()) return;  // data rides the energy foragers only
+            Count& c = hops[{dest, f.route.front()}];
+            Count& t = totals[dest];
+            ++(f.own ? c.own : c.foreign);
+            ++(f.own ? t.own : t.foreign);
+        });
+        for (const auto& [key, c] : hops) {
+            const Count& t = totals[key.first];
+            const double chance = t.own > 0 ? static_cast<double>(c.own) / t.own
+                                            : static_cast<double>(c.foreign) / t.foreign;
+            if (c.own > 0) out.route(key.first, key.second, chance, c.own, "own");
+            if (c.foreign > 0) out.route(key.first, key.second, chance, c.foreign, "foreign");
+        }
+    }
+}
+
+}  // namespace
+
+const bool BeeNode::kTrails = HasForagerReader<core::ForagerStore>;
+
 void BeeNode::inspect(arena_sim::Inspector& out) const {
     out.held(static_cast<int>(held_.size()));
     out.counter("scout", sent_[0]);
     out.counter("backscout", sent_[1]);
     out.counter("swarm", sent_[2]);
+    if (router_) reportForagers(router_->foragers(), out);
 }
 
 // --- carrying out --------------------------------------------------------------------------

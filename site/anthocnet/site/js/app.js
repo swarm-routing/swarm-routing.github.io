@@ -12,6 +12,7 @@ import { initBench } from './bench.js';
 import { renderAnt } from './xray.js';
 import { setTunable } from './tunables.js';
 import { PROTOCOL, entries } from './protocol.js';
+import { trailEdges } from './trails.js';
 import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
@@ -23,6 +24,10 @@ const F = PROTOCOL.features;
 const checked = (id) => !!$(id)?.checked;
 // Whether inspect() reports routes: the module says so (a protocol's core may not let its table be read without changing it).
 const trails = () => !!playground.M?.trails;
+// A flow's strongest route can be traced hop by hop only where every node on
+// the way holds an entry toward the destination: not in a source-routed
+// protocol, whose route travels with the packet (PROTOCOL.sourceRouted).
+const traced = () => trails() && !PROTOCOL.sourceRouted;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_NODES = 80;
 const MAX_FLOWS = 8;
@@ -394,19 +399,7 @@ function pheromoneEdges(w, wallNow) {
   if (phCache.world === w && phCache.watch === d && wallNow - phCache.at < 200) return phCache.edges;
   const dsts = new Set(playground.flows.map((f) => f.dst));
   if (d >= 0) dsts.add(d);
-  // One edge per (holder, destination, next hop): the value of the route
-  // data may follow there and of the hint beside it, as the protocol reports them.
-  const edges = new Map();
-  for (let n = 0; n < w.nodeCount(); n++) {
-    for (const e of entries(w.inspect(n))) {
-      if (!dsts.has(e.dest) || n === e.dest) continue;
-      const key = `${e.dest}:${n}:${e.to}`;
-      let edge = edges.get(key);
-      if (!edge) edges.set(key, edge = { from: n, to: e.to, value: 0, hint: 0, watched: e.dest === d });
-      if (e.weight < 0) edge.hint = e.value; else edge.value = e.value;
-    }
-  }
-  const out = [...edges.values()];
+  const out = trailEdges((n) => entries(w.inspect(n)), w.nodeCount(), dsts, d);
   phCache = { at: wallNow, world: w, watch: d, edges: out };
   return out;
 }
@@ -436,7 +429,7 @@ function strongestRoutes(w) {
 }
 
 function updateRoutes(w, wallNow) {
-  const fresh = trails() ? strongestRoutes(w) : [];
+  const fresh = traced() ? strongestRoutes(w) : [];
   for (const r of fresh) {
     const key = r.complete ? r.path.join('-') : null;
     const prev = routeKeys.get(r.flow);
@@ -528,7 +521,7 @@ function renderInspector(w) {
     for (const r of rows) {
       const pr = r.chance;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], 2) : '—'}</td>`).join('')}
+      tr.innerHTML = `<td>n${r.to}</td>${PROTOCOL.labels.map((l) => `<td>${r.values[l.key] ? num(r.values[l.key], l.digits ?? 2) : '—'}</td>`).join('')}
         <td><span class="bar" style="width:${Math.round(pr * 56)}px"></span> ${num(pr * 100, pr > 0 && pr < 0.01 ? 2 : 0)}%</td>`;
       tb.append(tr);
     }
@@ -979,6 +972,8 @@ async function boot() {
   const h = parseHash();
   await load(h.world, h.seed);
   buildLegend();  // again, now that the module can say whether it reports routes
+  // No route to trace: its overlay switch and its counter leave the page.
+  if (!traced()) for (const el of [$('ovRoute')?.closest('label'), $('stRoutes')]) if (el) el.hidden = true;
   if (wantCampaign) history.replaceState(null, '', asked);  // load() wrote the world's address over it
   playground.campaign = F.campaign ? initCampaign(playground) : null;
   if (F.missions) initMissions(playground);

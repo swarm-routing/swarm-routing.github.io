@@ -17,6 +17,11 @@
     "st": {
       "budget": "Control budget: scout and swarm transmissions per delivered packet (the routing overhead, NRL)"
     },
+    "ov": {
+      "pheromone": "foragers"
+    },
+    "watch": "Foragers to",
+    "watchLabel": "Show foragers toward",
     "mast": "The Daily Waggle",
     "log": "Bee log",
     "logf": {
@@ -31,7 +36,15 @@
       "reactive": "forward scout",
       "backward": "backward scout",
       "proactive": "swarm (foragers flying home)",
-      "data": "data packet (a forager carries it)"
+      "data": "data packet (a forager carries it)",
+      "pheromone": "foragers held (brighter: more)"
+    },
+    "insp": {
+      "own": "own foragers",
+      "foreign": "foreign foragers",
+      "caption": "Toward node {d}, as BeeAdHoc's core holds its foragers now",
+      "noteDist": "The core draws one of its own foragers at random for the next data packet, a foreign one only when it has none of its own. The last column is the share of those that start with each hop.",
+      "noteNone": "No forager toward this destination: a packet here waits while a scout searches."
     },
     "st": {
       "ants": "bees {n}"

@@ -4,4 +4,4 @@
 # full gate (build, parity, crawl, smoke + axe). Read by tools/lock.py.
 AntHocNet swarm-routing/AntHocNet fa613439629132895cb14b9b6476cea3e1741d73 v2.9.0
 ARA swarm-routing/ARA 3ed92ecf902f0eb15b009f09c04c19dc3ce111c7 v0.4.0
-BeeAdHoc swarm-routing/BeeAdHoc df1baf014a62e46e7116f100b3cbaaeece230f89 -
+BeeAdHoc swarm-routing/BeeAdHoc d740f5f7b901ff3e9408b006f404c0018328c192 -

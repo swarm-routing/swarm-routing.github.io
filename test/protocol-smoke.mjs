@@ -131,8 +131,12 @@ for (const scheme of ['light', 'dark']) {
     const rows = await p.locator('#inspBody table.ph tbody tr').allInnerTexts();
     if (/does not let the page read/.test(insp)) bad.push('the inspector says no routes are shown');
     if (legend.length !== PAGE.legendSizeWithTrails) bad.push(`the legend is ${legend.join(' / ')}`);
+    // A hop-by-hop protocol: a flow's strongest route is traced end to end. A source-routed one
+    // (PAGE.sourceRouted) has no such route, and its overlay switch and counter are off the page.
     const routes = await p.evaluate(() => window.smokeGame.strongestRoutes(window.smokeGame.world));
-    if (!routes.some((r) => r.complete)) bad.push(`no flow has a complete strongest route: ${JSON.stringify(routes)}`);
+    const shown = await p.evaluate(() => ['ovRoute', 'stRoutes'].filter((id) => document.getElementById(id)?.checkVisibility()).length);
+    if (PAGE.sourceRouted) { if (shown) bad.push('a source-routed protocol shows the strongest-route controls'); }
+    else if (!routes.some((r) => r.complete) || shown !== 2) bad.push(`no flow has a complete strongest route, or its controls are hidden (${shown} of 2 shown): ${JSON.stringify(routes)}`);
     bad.push(...PAGE.routes(rows));
   }
   await p.locator('#inspBody button.chip-btn').first().click();

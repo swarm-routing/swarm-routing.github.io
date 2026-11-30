@@ -60,7 +60,20 @@ for (const world of ['manet', 'mesh', 'satellite']) {
     let miss = '', routes = 0;
     for (let n = 0; n < w.nodeCount(); n++) {
       const info = w.inspect(n), counted = sent.get(n) || {};
-      routes += info.routes.length;
+      const r = info.routes;
+      routes += r.length / 5;
+      // Each route: whole foragers, own or foreign; per destination the hops' shares add up to one
+      // (an own and a foreign entry of one hop carry that hop's share once each).
+      const share = new Map();  // destination -> hop -> share
+      for (let k = 0; k < r.length; k += 5) {
+        const label = info.labels[r[k + 4]];
+        if (!(r[k + 3] >= 1 && Number.isInteger(r[k + 3])) || !(r[k + 2] >= 0 && r[k + 2] <= 1) || (label !== 'own' && label !== 'foreign')) miss ||= `node ${n}: route ${Array.from(r.slice(k, k + 5))} (${label})`;
+        (share.get(r[k]) || share.set(r[k], new Map()).get(r[k])).set(r[k + 1], r[k + 2]);
+      }
+      for (const [dest, hops] of share) {
+        const sum = [...hops.values()].reduce((a, b) => a + b, 0);
+        if (Math.abs(sum - 1) > 1e-9) miss ||= `node ${n}: the shares toward ${dest} add up to ${sum}`;
+      }
       for (const name of new Set([...Object.keys(info.counters), ...Object.keys(counted)])) {
         if ((info.counters[name] || 0) !== (counted[name] || 0)) miss ||= `node ${n}: ${name} ${info.counters[name]}, the log has ${counted[name]}`;
       }
@@ -80,8 +93,8 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   check(`${world}: BeeAdHoc delivers (${a.delivered} packets, ${a.ants} scouts and swarms in 40 s)`, a.delivered > 0 && a.ants > 0);
   check(`${world}: per-frame and 250 ms slices agree`, a.out === b.out, `${a.out.slice(0, 80)} vs ${b.out.slice(0, 80)}`);
   check(`${world}: a world inspected every slice is the same world`, b.out === c.out, `${b.out.slice(0, 80)} vs ${c.out.slice(0, 80)}`);
-  check(`${world}: inspect() counts the scouts and swarms the log shows, on every node`, !a.miss, a.miss);
-  if (M.trails) check(`${world}: the module reports routes`, a.routes > 0);
+  check(`${world}: inspect() counts the scouts and swarms the log shows, and its routes are whole foragers whose shares add up, on every node`, !a.miss, a.miss);
+  if (M.trails) check(`${world}: the module reports routes (${a.routes} first hops with foragers)`, a.routes > 0);
   else check(`${world}: the module reports no routes (the pinned core cannot list its foragers)`, a.routes === 0);
 }
 
