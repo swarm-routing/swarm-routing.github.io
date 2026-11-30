@@ -48,6 +48,13 @@ target_link_libraries(ara_web PUBLIC ara::core)
 add_executable(ara-web-trace src/trace_main.cpp)
 target_link_libraries(ara-web-trace ara_web)
 
+# The glue against the recording host (arena_sim/test_host.h, #443): each node
+# goes off at each of its sends. Native only, run by tools/protocol_parity.sh.
+if(NOT EMSCRIPTEN)
+  add_executable(ara-web-glue-test test/glue_test.cpp)
+  target_link_libraries(ara-web-glue-test ara_web)
+endif()
+
 if(EMSCRIPTEN)
   target_link_options(ara-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)

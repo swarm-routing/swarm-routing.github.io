@@ -12,6 +12,7 @@ of BeeAdHoc's is copied here, and nothing here chooses a route (golden rule 10).
 |------|------|
 | `include/bee_web/node.h`, `src/node.cpp` | `BeeNode`: the core's ports (clock, random stream, cancellable timers, energy, observer) over `arena_sim::IHost`, the packets held while a scout is out, and the data plane the core's decisions ask for; `bee_web::World`, the world with BeeAdHoc at every node, and its tunables |
 | `src/trace_main.cpp` | `beeadhoc-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner; `--decode` prints the X-ray's JSON for hex bytes |
+| `test/glue_test.cpp` | `beeadhoc-web-glue-test` (native): the glue against the recording host (`arena_sim/test_host.h`): on a line of four and on a diamond whose link breaks, each node goes off at each of its sends, and must then deliver nothing, send no data and hold no packet. `tools/protocol_parity.sh` runs it |
 | `include/bee_web/xray.h` | `beeJson`: a scout's or a swarm's bytes read by the core's own `decodeScout` / `decodeSwarm`, the module's `decode` |
 | `src/bindings.cpp` | the module a page loads (`beeadhoc.js` + `beeadhoc.wasm`, `createBeeAdHoc`): BeeAdHoc's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
 | `test/module.test.mjs` | what is BeeAdHoc's own for `test/protocol-module.mjs`, the module in Node: BeeAdHoc delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codecs |

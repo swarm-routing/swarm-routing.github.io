@@ -12,7 +12,7 @@ of Termite's is copied here, and nothing here chooses a route (golden rule 10).
 |------|------|
 | `include/termite_web/node.h`, `src/node.cpp` | `TermiteNode`: the core's ports (random stream, cancellable timers, the route-discovery output, observer) over `arena_sim::IHost`, the packets the core holds while a route request runs, and the data plane its decisions ask for; `termite_web::World`, the world with Termite at every node, and its tunables |
 | `src/trace_main.cpp` | `termite-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner |
-| `test/glue_test.cpp` | `termite-web-glue-test` (native): the glue against a host made in the test, for what no world reaches: a battery that ends inside one call of the core. `tools/protocol_parity.sh` runs it |
+| `test/glue_test.cpp` | `termite-web-glue-test` (native): the glue against the recording host (`arena_sim/test_host.h`): first what no world reaches, a battery that ends inside one call of the core (#442), then the sweep every glue gets (a line of four, a diamond whose link breaks; each node off at each of its sends). `tools/protocol_parity.sh` runs it |
 | `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## What the glue does with a packet

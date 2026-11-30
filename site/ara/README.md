@@ -12,6 +12,7 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 |------|------|
 | `include/ara_web/node.h`, `src/node.cpp` | `AraNode`: the core's ports (clock, random stream, cancellable timers, observer) over `arena_sim::IHost`, and the data plane the core's decisions ask for; `ara_web::World`, the world with ARA at every node, and its tunables |
 | `src/trace_main.cpp` | `ara-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner; `--decode` prints the X-ray's JSON for ant bytes |
+| `test/glue_test.cpp` | `ara-web-glue-test` (native): the glue against the recording host (`arena_sim/test_host.h`): on a line of four and on a diamond whose link breaks, each node goes off at each of its sends, and must then deliver nothing, send no data and hold no packet. `tools/protocol_parity.sh` runs it |
 | `src/bindings.cpp`, `include/ara_web/xray.h` | the module a page loads (`ara.js`, `ara.wasm`, `createARA`): ARA's `World` on the world's shared embind surface (`arena_sim/bindings.h`), its tunables, and `decode(bytes)` by ARA's own codec |
 | `tools/protocol_parity.sh ara` (in `tools/`, shared with every protocol) | builds the runner natively and to WebAssembly and requires byte-identical traces |
 | `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
