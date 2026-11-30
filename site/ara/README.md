@@ -13,7 +13,7 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 | `include/ara_web/node.h`, `src/node.cpp` | `AraNode`: the core's ports (clock, random stream, cancellable timers, observer) over `arena_sim::IHost`, and the data plane the core's decisions ask for; `ara_web::World`, the world with ARA at every node, and its tunables |
 | `src/trace_main.cpp` | `ara-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner; `--decode` prints the X-ray's JSON for ant bytes |
 | `src/bindings.cpp`, `include/ara_web/xray.h` | the module a page loads (`ara.js`, `ara.wasm`, `createARA`): ARA's `World` on the world's shared embind surface (`arena_sim/bindings.h`), its tunables, and `decode(bytes)` by ARA's own codec |
-| `test/parity.sh` | builds the runner natively and to WebAssembly and requires byte-identical traces |
+| `tools/protocol_parity.sh ara` (in `tools/`, shared with every protocol) | builds the runner natively and to WebAssembly and requires byte-identical traces |
 | `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
 | `test/smoke.mjs` | `/ARA/` in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese |
 | `test/module.test.mjs` | the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
@@ -75,7 +75,7 @@ build a page with no trail controls, and both tests pass in that form too.
 
 ## What is not here yet
 
-- **The byte gate.** `parity.sh` compares each frame's length and hash too,
+- **The byte gate.** `tools/protocol_parity.sh` compares each frame's length and hash too,
   and reports it; it gates (`FRAMES_GATE=1`) once ARA is pinned at a release
   on a swarm-core whose `evaporationFactor` no longer calls libm's `pow`
   (swarm-routing/swarm-core#113, #400).
@@ -85,7 +85,7 @@ build a page with no trail controls, and both tests pass in that form too.
 ```bash
 tools/build-site.sh build/site        # fetches ARA at the pin into build/src/ARA
 source /path/to/emsdk/emsdk_env.sh
-site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42"
+tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
 # the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
 node "$repo/site/ara/test/smoke.mjs" "$repo/build/site"

@@ -179,11 +179,13 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           web/test/parity.sh 120 "1 2 7 42"
           node web/test/xray.test.mjs
-      - name: "ARA: native vs WASM decision-trace parity (ADR-0002)"
+      - name: "ARA and BeeAdHoc: native vs WASM decision-trace parity (ADR-0002)"
         if: steps.changes.outputs.docs-only != 'true'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          site/ara/test/parity.sh build/src/ARA 120 "1 2 7 42"
+          tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
+          # BeeAdHoc's core calls no libm function: its frames must match byte for byte from the start (#400).
+          FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
           node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
       - name: AntHocNet's web tests (quest parser, i18n, bench, experiment, levels, labs)
         if: steps.changes.outputs.docs-only != 'true'
