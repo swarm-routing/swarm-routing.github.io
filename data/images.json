@@ -1,5 +1,5 @@
 {
- "asOf": "2026-11-29",
+ "asOf": "2026-11-30",
  "notListed": [
   {
    "name": "ns3-dev-ci",
@@ -1191,7 +1191,7 @@
   {
    "about": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
    "aboutFrom": "label",
-   "current": "v2.2.1",
+   "current": "v2.2.2",
    "guide": [
     "How release images are built",
     "https://github.com/swarm-routing/.github/blob/main/.github/workflows/reusable-ns3-image.yml"
@@ -1202,15 +1202,54 @@
      "base": "ubuntu",
      "created": "2026-11-29",
      "description": "ns-3 3.49 (debug) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "digest": "sha256:60297423d4fbc97c257ac3bc188e58f9af64cb74f36b40644a4372a1dfc5c5a6",
+     "from": "sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "36d9d75eddbd2c8489bfaba822f7abd89163463a",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 749843239,
+     "tags": [
+      "v2.2.2-debug"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.2"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "digest": "sha256:8af5d38e4017ec5dafccedd1eb36d28aac4cf148f7fc21b397178da5e777f84f",
+     "from": "sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "optimized",
+     "revision": "36d9d75eddbd2c8489bfaba822f7abd89163463a",
+     "rolling": [
+      "latest",
+      "latest-optimized"
+     ],
+     "size": 291562800,
+     "tags": [
+      "v2.2.2-optimized"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.2"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns-3 3.49 (debug) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
      "digest": "sha256:9128029b5958f0ae6fef91104f716b026b857b2c8d6c022747772e3835b38630",
      "from": "sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
      "olderPins": 0,
      "pin": null,
      "profile": "debug",
      "revision": "327bb7f14e753201e57b127072ee82da7b71641b",
-     "rolling": [
-      "latest-debug"
-     ],
+     "rolling": [],
      "size": 749779650,
      "tags": [
       "v2.2.1-debug"
@@ -1228,10 +1267,7 @@
      "pin": null,
      "profile": "optimized",
      "revision": "327bb7f14e753201e57b127072ee82da7b71641b",
-     "rolling": [
-      "latest",
-      "latest-optimized"
-     ],
+     "rolling": [],
      "size": 291518460,
      "tags": [
       "v2.2.1-optimized"
@@ -1390,15 +1426,56 @@
    "versions": "release"
   },
   {
-   "about": "ns-3 3.49 (optimized) with swarm-core routing-bench oracle aomdv gpsr adaptive anthocnet built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:41aac8edff1b42447b06f118b52f1f7283276fe70224ec333004c09ec2675337",
+   "about": "ns-3 3.49 (optimized) with swarm-core routing-bench oracle aomdv gpsr adaptive anthocnet built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
    "aboutFrom": "label",
-   "current": "v2.9.0",
+   "current": "v2.10.0",
    "guide": [
     "Container images",
     "https://github.com/swarm-routing/AntHocNet/blob/main/docker/README.md"
    ],
    "image": "ghcr.io/swarm-routing/anthocnet",
    "images": [
+    {
+     "base": "ubuntu",
+     "created": "2026-11-30",
+     "description": "ns-3 3.49 (debug) with swarm-core routing-bench oracle aomdv gpsr adaptive anthocnet built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "digest": "sha256:9d84bace1401e286b7d88d960508a34ed06118c86d944b41763fff12cc1baf26",
+     "from": "sha256:79512a69f07b22ff9142c4fad3ac68fb8dc2a757cd059d138d9d3bb86b19f4a8",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "af52d52e76411cbfef413676b238a17967453848",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 792801554,
+     "tags": [
+      "v2.10.0-debug"
+     ],
+     "title": "anthocnet",
+     "version": "v2.10.0"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-30",
+     "description": "ns-3 3.49 (optimized) with swarm-core routing-bench oracle aomdv gpsr adaptive anthocnet built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "digest": "sha256:61313894254648821431f7034677235dbe8dbcdb72e55dd958a7e1620379caaa",
+     "from": "sha256:f28ca1b3842a06d3a8457c86008a2f602d5bf34b251037769dcd82957c024a70",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "optimized",
+     "revision": "af52d52e76411cbfef413676b238a17967453848",
+     "rolling": [
+      "latest",
+      "latest-optimized"
+     ],
+     "size": 296774541,
+     "tags": [
+      "v2.10.0-optimized"
+     ],
+     "title": "anthocnet",
+     "version": "v2.10.0"
+    },
     {
      "base": "ubuntu",
      "created": "2026-11-24",
@@ -1409,9 +1486,7 @@
      "pin": null,
      "profile": "debug",
      "revision": "fa613439629132895cb14b9b6476cea3e1741d73",
-     "rolling": [
-      "latest-debug"
-     ],
+     "rolling": [],
      "size": 790953226,
      "tags": [
       "v2.9.0-debug"
@@ -1429,10 +1504,7 @@
      "pin": null,
      "profile": "optimized",
      "revision": "fa613439629132895cb14b9b6476cea3e1741d73",
-     "rolling": [
-      "latest",
-      "latest-optimized"
-     ],
+     "rolling": [],
      "size": 296408671,
      "tags": [
       "v2.9.0-optimized"
