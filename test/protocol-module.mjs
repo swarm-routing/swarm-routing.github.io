@@ -50,7 +50,7 @@ export async function moduleTest(spec) {
   check('every built-in scenario builds a world', scenarios.length > 0 && scenarios.every((s) => { const w = new M.World(1, s); const ok = w.nodeCount() > 1; w.delete(); return ok; }), scenarios.join(' '));
   // (The constructor returns null for it, so `new` hands back an object with no world behind it.)
   check('an unknown scenario builds no world', (() => { try { new M.World(1, 'no-such-world').nodeCount(); return false; } catch { return true; } })());
-  const samples = [];  // real control messages, at least one of each kind the run sent
+  const samples = [];  // real control messages, at least one of each kind the run sent: { bytes, type }
   for (const world of ['manet', 'mesh', 'satellite']) {
     const run = (slice, inspect) => {
       const w = new M.World(3, world);
@@ -91,19 +91,22 @@ export async function moduleTest(spec) {
         for (let id = ants.length - 1; id >= 0 && w.antBytes(id).length; id--) newest.push(id);
         const take = newest.filter((id) => !seen.has(ants[id]) && seen.add(ants[id]));
         for (const id of newest) if (take.length < 8 && !take.includes(id)) take.push(id);
-        for (const id of take) samples.push(w.antBytes(id));
+        for (const id of take) samples.push({ bytes: w.antBytes(id), type: ants[id] });
       }
       const out = `${stats.join(',')} ants=${w.antTransmissions()} types=${ants.join('')}`;
       w.delete();
       return { out, delivered, ants: ants.length, miss, routes };
     };
-    const a = run(1 / 60, false), b = run(0.25, false), c = run(0.25, true);
+    // Per frame, in 250 ms slices, in 250 ms slices inspected each time, and in one step to 40 s.
+    const runs = { 'per frame': run(1 / 60, false), '250 ms': run(0.25, false), '250 ms, inspected': run(0.25, true), 'one step': run(40, false) };
+    const a = runs['per frame'];
     check(`${world}: ${spec.name} delivers (${a.delivered} packets, ${a.ants} ${control} in 40 s)`, a.delivered > 0 && a.ants > 0);
-    check(`${world}: per-frame and 250 ms slices agree`, a.out === b.out, `${a.out.slice(0, 80)} vs ${b.out.slice(0, 80)}`);
-    check(`${world}: a world inspected every slice is the same world`, b.out === c.out, `${b.out.slice(0, 80)} vs ${c.out.slice(0, 80)}`);
-    check(`${world}: inspect() counts the ${control} the log shows, by type, and ${spec.routesAre}, on every node`, !a.miss, a.miss);
-    if (M.trails) check(`${world}: the module reports routes (${a.routes})`, a.routes > 0);
-    else check(`${world}: the module reports no routes (${spec.noRoutes || 'which this protocol must'})`, !!spec.noRoutes && a.routes === 0);
+    for (const [name, r] of Object.entries(runs)) {
+      if (r !== a) check(`${world}: ${name} is the same world as per frame`, r.out === a.out, `${a.out.slice(0, 80)} vs ${r.out.slice(0, 80)}`);
+      check(`${world}, ${name}: inspect() counts the ${control} the log shows, by type, and ${spec.routesAre}, on every node`, !r.miss, r.miss);
+      if (M.trails) check(`${world}, ${name}: the module reports routes (${r.routes})`, r.routes > 0);
+      else check(`${world}, ${name}: the module reports no routes (${spec.noRoutes || 'which this protocol must'})`, !!spec.noRoutes && r.routes === 0);
+    }
   }
 
   // 3. The tunables contract.
@@ -112,9 +115,12 @@ export async function moduleTest(spec) {
     const w = new M.World(1, 'manet');
     const list = w.tunables();
     check('tunables() lists keys with their default inside their bounds', list.length > 0 && list.every((x) => x.min <= x.default && x.default <= x.max && x.value === x.default), JSON.stringify(list));
-    const same = () => JSON.stringify(w.tunables()) === JSON.stringify(list);
-    const taken = refused.filter(([k, v]) => w.setTunable(k, v));
-    check(`${refusedAre}: refused, nothing changes`, !taken.length && same(), JSON.stringify(taken));
+    // Each refused write on its own: it returns false and changes nothing, so a later write cannot hide it.
+    const taken = refused.filter(([k, v]) => {
+      const before = JSON.stringify(w.tunables());
+      return w.setTunable(k, v) || JSON.stringify(w.tunables()) !== before;
+    });
+    check(`${refusedAre}: refused, nothing changes`, !taken.length && JSON.stringify(w.tunables()) === JSON.stringify(list), JSON.stringify(taken));
     const now = () => Object.fromEntries(w.tunables().map((x) => [x.key, x.value]));
     check('a value inside its bounds is written and read back', written.every(([k, v]) => w.setTunable(k, v)) && written.every(([k, v]) => now()[k] === v), JSON.stringify(now()));
     w.start();
@@ -126,22 +132,29 @@ export async function moduleTest(spec) {
 
   // 4. decode(): the module and the native codec agree on real control messages.
   {
-    const lines = samples.map(hex);
+    const lines = samples.map((s) => hex(s.bytes));
     const fromNative = execFileSync(native, ['--decode'], { input: lines.join('\n') + '\n', encoding: 'utf8' }).trim().split('\n');
-    const fromModule = samples.map((b) => M.decode(b));
-    const found = [...new Set(fromModule.map((s) => kinds[JSON.parse(s)[spec.kindField]]))].sort();
+    const fromModule = samples.map((s) => M.decode(s.bytes));
+    // A kind counts only where decode() names the type the event log sent it as.
+    const found = [...new Set(fromModule.filter((s, i) => JSON.parse(s)[spec.kindField] === samples[i].type).map((s) => kinds[JSON.parse(s)[spec.kindField]]))]
+      .sort((x, y) => x.localeCompare(y));
+    check(`decode(): every message is read as the type it was sent as`, fromModule.every((s, i) => JSON.parse(s)[spec.kindField] === samples[i].type),
+      fromModule.map((s, i) => `${JSON.parse(s)[spec.kindField]}/${samples[i].type}`).join(' '));
     check(`decode(): ${samples.length} messages (${found.join(', ')}) read the same natively and in the module`, samples.length > 0 && fromModule.every((s, i) => s === fromNative[i] && JSON.parse(s).ok), `${fromModule[0]} vs ${fromNative[0]}`);
     // Every kind the description names must be among them: a change in the traffic must not
     // quietly drop a decoder's case.
     const need = spec.decoded || Object.values(kinds);
     check(`decode(): the messages cover ${need.join(', ')}`, need.every((k) => found.includes(k)), `only ${found.join(', ')}`);
     check(`decode(): bytes that are ${spec.notControlAre} are refused`, spec.notControl.every((bytes) => JSON.parse(M.decode(bytes)).ok === false));
-    // The native reader takes whole bytes in hex only.
-    const odd = execFileSync(native, ['--decode'], { input: `${lines[0]}f\nzz\n`, encoding: 'utf8' }).trim().split('\n');
-    check('--decode refuses a line that is not whole bytes in hex', odd.length === 2 && odd.every((s) => JSON.parse(s).ok === false), odd.join(' '));
+    // The native reader takes whole bytes in hex only. The control is a real message; the bad lines are that
+    // message with one more digit, and with one 00 byte written 0z (an unchecked reader would read it as 00).
+    const at = [...lines[0].matchAll(/00/g)].map((m) => m.index).find((i) => i % 2 === 0);
+    const bad = [`${lines[0]}f`, at === undefined ? '' : lines[0].slice(0, at) + '0z' + lines[0].slice(at + 2)];
+    const read = execFileSync(native, ['--decode'], { input: [lines[0], ...bad].join('\n') + '\n', encoding: 'utf8' }).trim().split('\n').map((s) => JSON.parse(s).ok);
+    check('--decode reads a real message and refuses it with one digit more, or with a byte that is not hex', at !== undefined && read.join() === 'true,false,false', `${read.join()} (00 at ${at})`);
     // A real message with one value at an edge of what the page can show: read or refused, by both the same way.
     for (const [what, ok, edit] of spec.edges || []) {
-      const bytes = Uint8Array.from(samples[0]);
+      const bytes = Uint8Array.from(samples[0].bytes);
       edit(new DataView(bytes.buffer));
       const fromTrace = execFileSync(native, ['--decode'], { input: hex(bytes) + '\n', encoding: 'utf8' }).trim();
       check(`decode(): ${what}, by both`, M.decode(bytes) === fromTrace && JSON.parse(fromTrace).ok === ok, `${M.decode(bytes)} vs ${fromTrace}`);
