@@ -49,7 +49,7 @@ Call for call what HOPNET's ns-3 adapter does
 |------|------|
 | `include/hopnet_web/xray.h` | `antJson`: an ant's bytes read by the core's own `decode`, the module's `decode` |
 | `src/bindings.cpp` | the module a page loads (`hopnet.js` + `hopnet.wasm`, `createHOPNET`): HOPNET's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
-| `test/module.test.mjs` | the module in Node: HOPNET delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
+| `test/module.test.mjs` | what is HOPNET's own for `test/protocol-module.mjs`, the module in Node: HOPNET delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
 | `site/js/protocol.js`, `site/i18n/<lang>.json` | how the map draws the five ants, the X-ray's fields, and the page's own words |
 | `test/page.mjs` | what `/HOPNET/` must say, for `test/protocol-smoke.mjs` |
 

@@ -48,7 +48,7 @@ Call for call what Termite's ns-3 adapter does
 |------|------|
 | `include/termite_web/xray.h` | `termiteJson`: a header's bytes read by the core's own `decodePacket`, the module's `decode` |
 | `src/bindings.cpp` | the module a page loads (`termite.js` + `termite.wasm`, `createTermite`): Termite's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
-| `test/module.test.mjs` | the module in Node: Termite delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
+| `test/module.test.mjs` | what is Termite's own for `test/protocol-module.mjs`, the module in Node: Termite delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
 | `site/js/protocol.js`, `site/i18n/<lang>.json` | how the map draws a hello, a route request, a route reply and a seed, the X-ray's fields, and the page's own words |
 | `test/page.mjs` | what `/Termite/` must say, for `test/protocol-smoke.mjs` |
 

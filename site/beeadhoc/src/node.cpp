@@ -13,6 +13,7 @@
 #include <span>
 #include <utility>
 
+#include "arena_sim/knobs.h"
 #include "beeadhoc-scout.h"
 #include "beeadhoc-swarm.h"
 #include "beeadhoc-trailer.h"
@@ -53,52 +54,24 @@ World::World(std::uint64_t seed)
 namespace {
 
 // The Config fields a scenario may change: the timings and counts of the
-// algorithm that are plain numbers. The bounds guard against a value with no
-// meaning; they are not a recommended range. The sizes of the bounded
-// structures are not here (golden rule 7), nor piggybackOnTcpAcksOnly: the
-// world's data is not TCP.
-struct Knob {
-    const char* key;
-    swarm::core::Time core::Config::* time;
-    int core::Config::* count;
-    double min;
-    double max;
+// algorithm that are plain numbers. The sizes of the bounded structures are
+// not here (golden rule 7), nor piggybackOnTcpAcksOnly: the world's data is
+// not TCP. The table's rules are arena_sim/knobs.h's.
+const arena_sim::Knob<core::Config> kKnobs[] = {
+    arena_sim::real("foragerLifetime", &core::Config::foragerLifetime, 0.001, 3600),
+    arena_sim::real("scoutResendInterval", &core::Config::scoutResendInterval, 0.001, 3600),
+    arena_sim::count("maxDances", &core::Config::maxDances, 1, 1000),
+    arena_sim::count("maxHops", &core::Config::maxHops, 1, 64),
 };
-const Knob kKnobs[] = {
-    {"foragerLifetime", &core::Config::foragerLifetime, nullptr, 0.001, 3600},
-    {"scoutResendInterval", &core::Config::scoutResendInterval, nullptr, 0.001, 3600},
-    {"maxDances", nullptr, &core::Config::maxDances, 1, 1000},
-    {"maxHops", nullptr, &core::Config::maxHops, 1, 64},
-};
-
-double read(const core::Config& c, const Knob& k) {
-    return k.time ? c.*k.time : static_cast<double>(c.*k.count);
-}
 
 }  // namespace
 
 std::vector<arena_sim::Tunable> World::tunables() const {
-    const core::Config defaults;
-    std::vector<arena_sim::Tunable> out;
-    for (const Knob& k : kKnobs)
-        out.push_back({k.key, read(config_, k), read(defaults, k), k.min, k.max, {}});
-    return out;
+    return arena_sim::tunablesOf(config_, kKnobs);
 }
 
 bool World::setTunable(const std::string& key, double value) {
-    if (started()) return false;
-    for (const Knob& k : kKnobs) {
-        if (key != k.key) continue;
-        if (!(value >= k.min && value <= k.max)) return false;  // also refuses NaN
-        if (k.time) {
-            config_.*k.time = value;
-        } else {
-            if (value != std::floor(value)) return false;  // a count is a whole number
-            config_.*k.count = static_cast<int>(value);
-        }
-        return true;
-    }
-    return false;
+    return !started() && arena_sim::setKnob(config_, kKnobs, key, value);
 }
 
 // --- BeeNode: the core's ports -------------------------------------------------------------

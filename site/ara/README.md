@@ -16,7 +16,7 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 | `tools/protocol_parity.sh ara` (in `tools/`, shared with every protocol) | builds the runner natively and to WebAssembly and requires byte-identical traces |
 | `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
 | `test/page.mjs` | what `/ARA/` must say, for `test/protocol-smoke.mjs` (the page in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese) |
-| `test/module.test.mjs` | the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
+| `test/module.test.mjs` | what is ARA's own for `test/protocol-module.mjs`, the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
 | `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## What the glue does with a data packet
@@ -84,8 +84,8 @@ build a page with no trail controls, and both tests pass in that form too.
 ## Run it
 
 ```bash
+source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches ARA at the pin into build/src/ARA
-source /path/to/emsdk/emsdk_env.sh
 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
 # the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI

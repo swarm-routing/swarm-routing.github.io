@@ -23,6 +23,7 @@ site/cmake/           swarm-core-from-lock.cmake: the one reader of a protocol's
 tools/build-site.sh   the one build: fetch the pin, overlay, AntHocNet's web/build-pages.sh, render the hub, crawl
 tools/protocol_page.py  a protocol's play page (/ARA/, /BeeAdHoc/, /Termite/, /HOPNET/; smoke: test/protocol-smoke.mjs <site> <Name>, with site/<name>/test/page.mjs): the game's shell (site/anthocnet/site/, minus its <!--AHN-ONLY--> blocks) with the protocol's own js/protocol.js, module and words
 tools/protocol_parity.sh  native-vs-WASM parity for a protocol under site/<name>/ (ara, beeadhoc, termite, hopnet): byte-identical traces, and each frame's bytes (FRAMES_GATE=1 gates them; KNOWN_ISSUE names where a reported difference is tracked)
+test/protocol-module.mjs  a protocol's module in Node, one test for all four: site/<name>/test/module.test.mjs hands it what is the protocol's own (its control kinds, its routes, its tunables cases, its small-battery worlds)
 tools/llms_txt.py     /llms.txt and /llms-full.txt (llmstxt.org, #234) from the data render_hub.py reads; check_hub.py checks their site links
 tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph)
 tools/bib.py          the docs/references.bib reader, vendored from swarm-routing/.github tools/fidelity/bib.py (commit in its header)
