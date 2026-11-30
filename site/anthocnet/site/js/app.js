@@ -12,6 +12,7 @@ import { initBench } from './bench.js';
 import { renderAnt } from './xray.js';
 import { setTunable } from './tunables.js';
 import { PROTOCOL, entries } from './protocol.js';
+import { trailEdges } from './trails.js';
 import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
@@ -398,21 +399,7 @@ function pheromoneEdges(w, wallNow) {
   if (phCache.world === w && phCache.watch === d && wallNow - phCache.at < 200) return phCache.edges;
   const dsts = new Set(playground.flows.map((f) => f.dst));
   if (d >= 0) dsts.add(d);
-  // One edge per (holder, destination, next hop): the value of the route
-  // data may follow there and of the hint beside it, as the protocol reports them.
-  // A protocol may report that hop more than once (BeeAdHoc: its own foragers
-  // and the foreign ones): the trail shows them together.
-  const edges = new Map();
-  for (let n = 0; n < w.nodeCount(); n++) {
-    for (const e of entries(w.inspect(n))) {
-      if (!dsts.has(e.dest) || n === e.dest) continue;
-      const key = `${e.dest}:${n}:${e.to}`;
-      let edge = edges.get(key);
-      if (!edge) edges.set(key, edge = { from: n, to: e.to, value: 0, hint: 0, watched: e.dest === d });
-      if (e.weight < 0) edge.hint = e.value; else edge.value += e.value;
-    }
-  }
-  const out = [...edges.values()];
+  const out = trailEdges((n) => entries(w.inspect(n)), w.nodeCount(), dsts, d);
   phCache = { at: wallNow, world: w, watch: d, edges: out };
   return out;
 }
