@@ -151,13 +151,13 @@ jobs:
           REPO: ${{ steps.rel.outputs.repo }}
           TAG: ${{ steps.rel.outputs.tag }}
         run: |
+          # bot/lock is rebuilt from main and force-pushed on every run, so each
+          # run brings every entry to its latest release, not only this
+          # release's: a bump an open bot/lock PR carries is never dropped (#459).
           if [ "$MODE" = weekly ]; then
             python3 tools/lock.py bump --all | tee "$RUNNER_TEMP/lock.txt"
           else
-            names=$(awk -v r="$REPO" '!/^#/ && NF==4 && $2==r {print $1}' protocols.lock)
-            if [ -z "$names" ]; then echo "- $REPO is not in protocols.lock" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
-            : > "$RUNNER_TEMP/lock.txt"
-            for n in $names; do python3 tools/lock.py bump "$n" --to "$TAG" | tee -a "$RUNNER_TEMP/lock.txt"; done
+            python3 tools/lock.py release "$REPO" "$TAG" | tee "$RUNNER_TEMP/lock.txt"
           fi
           moved=$(sed -n 's/^changed: //p' "$RUNNER_TEMP/lock.txt" | paste -sd, - | sed 's/,/, /g')
           {

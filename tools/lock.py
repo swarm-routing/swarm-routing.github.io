@@ -8,6 +8,8 @@ Usage:  python3 tools/lock.py <name> repo|commit|tag   one field
         python3 tools/lock.py --check                  validate the file
         python3 tools/lock.py bump <name> [--to <tag>]  move <name> to a release (#121)
         python3 tools/lock.py bump --all               move every entry to its latest release
+        python3 tools/lock.py release <owner/repo> <tag>   a release: its entries to <tag>, every
+                                                       other entry to its latest release (#459)
         python3 tools/lock.py --self-test
 
 bump resolves the tag to its commit with `git ls-remote` (the peeled commit of
@@ -158,6 +160,22 @@ def bump(names: list[str], to: str | None, path: str = LOCK,
     return sorted(moves)
 
 
+def release(repo: str, tag: str, path: str = LOCK, resolve=ls_remote, latest=latest_release,
+            ahead=forward) -> list[str]:
+    """A release of `repo` at `tag` (release-sync.yml's release mode); return the names moved.
+
+    Its entries go to `tag`, strictly, and every other entry to its latest
+    release, as --all does (one behind its pin is skipped). The bot/lock branch
+    each run pushes is made from main and replaces the one before, so it must
+    carry every pending bump, not only this release's (#459).
+    """
+    entries = read(path)
+    mine = [n for n, e in entries.items() if e["repo"] == repo]
+    moved = bump(mine, tag, path, resolve, latest, ahead) if mine else []
+    others = sorted(n for n in entries if n not in mine)
+    return sorted(moved + bump(others, None, path, resolve, latest, ahead, strict=False))
+
+
 def self_test() -> None:
     good = "# c\nA o/r " + "a" * 40 + " v1\n\nB o/s " + "b" * 40 + " -  # trailing\n"
     bad = ["A o/r abc v1\n", "A o/r " + "a" * 40 + "\n", "A bad " + "a" * 40 + " -\n",
@@ -197,6 +215,21 @@ def self_test() -> None:
         tags[("o/s", "v9")] = "e" * 40  # B's latest release now behind its pin: --all skips it
         assert bump(sorted(read(p)), None, p, resolve, latest, ahead, strict=False) == []
         tags[("o/s", "v9")] = "d" * 40
+        # release: two releases in a row, each job starting from the same main (#459). The second
+        # job's branch replaces the first's, so it must carry the first release's bump too.
+        base = "A o/r " + "a" * 40 + " v1\nB o/s " + "b" * 40 + " v8\n"  # both at their latest release
+        tags[("o/s", "v8")] = "b" * 40
+        first = lambda repo: {"o/r": "v2", "o/s": "v8"}[repo]  # noqa: E731  (o/r has just released v2)
+        with open(p, "w") as f:
+            f.write(base)
+        assert release("o/r", "v2", p, resolve, first, ahead) == ["A"]
+        with open(p, "w") as f:
+            f.write(base)  # the second job checks out main again: A not yet moved there
+        assert release("o/s", "v9", p, resolve, latest, ahead) == ["A", "B"], "a pending bump was dropped"
+        assert read(p)["A"]["tag"] == "v2" and read(p)["B"]["tag"] == "v9"
+        assert release("o/x", "v1", p, resolve, latest, ahead) == [], "a repo not in the lock moved something"
+        with open(p, "w") as f:
+            f.write(good)
         before = open(p).read()
         for names, to in ((["Z"], "v2"), (["A"], "v3"), (["A"], "bad tag"), (["A"], "v0")):
             try:
@@ -242,6 +275,15 @@ def main(argv: list[str]) -> int:
         for name in moved:
             e = read()[name]
             print(f"changed: {name} {e['tag']}")
+        return 0
+    if argv[:1] == ["release"] and len(argv) == 3:
+        try:
+            moved = release(argv[1], argv[2])
+        except ValueError as e:
+            print(f"lock.py release: {e}; nothing written", file=sys.stderr)
+            return 1
+        for name in moved:
+            print(f"changed: {name} {read()[name]['tag']}")
         return 0
     if argv == ["names"]:
         print("\n".join(read()))
