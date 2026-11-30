@@ -49,6 +49,11 @@ emcmake cmake -S "$HERE" -B "$BUILD/wasm" -DCMAKE_BUILD_TYPE=Release "-D$VAR=$SR
 cmake --build "$BUILD/wasm" -j"$(nproc)" >/dev/null
 
 fail=0
+# A glue's own test against a host made in the test, where it has one
+# (site/<name>/test/glue_test.cpp): what no world reaches.
+if [ -x "$BUILD/native/$NAME-web-glue-test" ]; then
+    "$BUILD/native/$NAME-web-glue-test" || fail=1
+fi
 for s in $SEEDS; do
     "$BUILD/native/$TRACE" "$SECONDS_RUN" "$s" > "$OUT/native-$s.txt"
     node "$BUILD/wasm/$TRACE.js" "$SECONDS_RUN" "$s" > "$OUT/wasm-$s.txt"

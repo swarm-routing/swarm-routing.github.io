@@ -49,6 +49,13 @@ target_link_libraries(termite_web PUBLIC termite::core)
 add_executable(termite-web-trace src/trace_main.cpp)
 target_link_libraries(termite-web-trace termite_web)
 
+# The glue against a host made in the test (a battery that ends inside one
+# call of the core): native only, run by tools/protocol_parity.sh.
+if(NOT EMSCRIPTEN)
+  add_executable(termite-web-glue-test test/glue_test.cpp)
+  target_link_libraries(termite-web-glue-test termite_web)
+endif()
+
 if(EMSCRIPTEN)
   target_link_options(termite-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)
