@@ -415,8 +415,8 @@
       "tagline": "Routing by stigmergy: the pheromone rides inside the data packets themselves.",
       "summary": [
         "Termite (Roth & Wicker; GLOBECOM 2003, SIDM 2005, Roth's 2005 dissertation) has **no control ants**. Every data packet carries routing state: as a packet arrives, the receiving node strengthens its pheromone towards the packet's **source** through the neighbour it came from. Traffic in one direction builds the routes for traffic in the other.",
-        "Forwarding is **randomised multipath**: the next hop is drawn in proportion to pheromone, never back over the link a packet arrived on, and pheromone **decays** periodically, so the table tracks a moving topology. A packet for a destination a node holds no pheromone for is buffered while **route requests** random-walk until they reach a node with pheromone for it; a packet at a dead end is bounced back to the previous hop, which lowers its pheromone towards the dead end. Each of these choices is in the fidelity sheet, read from the dissertation's chapter 4, with every deviation and repo choice marked.",
-        "The simulator-free `core/` (on swarm-core's dual-licensed primitives) holds chapter 4's data path so far: the deposit on every packet, promiscuous reception, the duplicate list of forwarded IDs, the forwarding rule, the dead-end bounce, decay and the versioned packet header. Route requests and replies, hello, seed and next-hop failure come next; the ns-3 module `termite` is still planned. It was written only after AntHocNet's Termite arm, which missed its anchor in v2.5.0 (trend right, confidence intervals spanning zero), had its miss analysis pre-registered (Termite#5)."
+        "Forwarding is **randomised multipath**: the next hop is drawn in proportion to pheromone, never back over the link a packet arrived on, and pheromone **decays** periodically, so the table tracks a moving topology. A packet for a destination a node holds no pheromone for is buffered while **route requests** random-walk until they reach a node with pheromone for it, and the reply lays the trail back; a packet whose only neighbour is the one it came from is dropped (the bounce back to the previous hop is a default-off option). Hellos find a first neighbour and seeds advertise their origin, so a fresh network delivers. Each of these choices is in the fidelity sheet, read from the dissertation's chapter 4, with every deviation and repo choice marked.",
+        "The simulator-free `core/` (on swarm-core's dual-licensed primitives) holds chapter 4: the deposit on every packet, promiscuous reception, the duplicate list of forwarded IDs, the forwarding rule, decay, route requests and replies, hello, seed, the resend of a packet the MAC could not deliver, and the versioned packet header. The ns-3 module `termite` carries it out on swarm-core's `SwarmRoutingBase`, and the browser game plays the same `core/` at the commit the site pins. It was written only after AntHocNet's Termite arm, which missed its anchor in v2.5.0 (trend right, confidence intervals spanning zero), had its miss analysis pre-registered (Termite#5)."
       ],
       "links": [
         [
@@ -429,7 +429,7 @@
         ],
         [
           "Fidelity sheet",
-          "https://github.com/swarm-routing/Termite/blob/v0.1.0/docs/fidelity.md"
+          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/docs/fidelity.md"
         ],
         [
           "Anchor-miss pre-registration Termite#5",
@@ -459,7 +459,7 @@
         ],
         [
           "Core",
-          "C++20, on swarm-core's primitives at a pinned commit; ns-3 module termite planned"
+          "C++23, on swarm-core's primitives (its vcpkg port, at the release swarm-core.lock names); ns-3 module termite"
         ]
       ],
       "tree": [
@@ -473,7 +473,7 @@
           "ns3/",
           "contrib module termite: header codec, adapter, helper, examples, test suite",
           "GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
           "docs/fidelity.md",
@@ -500,12 +500,12 @@
           ""
         ],
         [
-          "Termite AGENTS.md at v0.1.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/Termite/blob/v0.1.0/AGENTS.md"
+          "Termite AGENTS.md at eb5d620 (the commit protocols.lock pins, after v0.1.0): what the repository is, its layout",
+          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/AGENTS.md"
         ],
         [
-          "Termite docs/fidelity.md at v0.1.0: chapter 4, row by row",
-          "https://github.com/swarm-routing/Termite/blob/v0.1.0/docs/fidelity.md"
+          "Termite docs/fidelity.md at eb5d620: chapter 4, row by row",
+          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/docs/fidelity.md"
         ]
       ]
     },
@@ -1859,7 +1859,7 @@
       "role": "stigmergy routing (Roth & Wicker 2003/2005)",
       "packages": [
         "core/ (on swarm-core's primitives)",
-        "ns3/ module termite (planned)",
+        "ns3/ module termite",
         "docs/fidelity.md, docs/adr/, Makefile"
       ],
       "licence": "core/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
