@@ -28,10 +28,12 @@ python3 tools/release_sync.py body swarm-routing/<repo> <tag>   # --prev <tag> t
 The script reads; it never edits. Read its summary, not raw diffs (AntHocNet
 ADR-0014). Open a file at the tag only where the summary says it changed:
 `gh api repos/swarm-routing/<repo>/contents/<path>?ref=<tag> --jq .content | base64 -d`.
-Where the GitHub API is out of reach (a cloud session whose `gh` serves search
-only), the issue body is the same summary, and a tree-only clone serves the
-files: `git clone --depth 1 --branch <tag> --filter=blob:none --no-checkout
-https://github.com/swarm-routing/<repo>`, then `git ls-tree` and `git show HEAD:<path>`.
+Only `gh api` (REST) is sure to work in a cloud session: `gh issue`, `gh pr`
+and GraphQL may be refused, and the API may not reach the released repository
+at all (HTTP 403). Then the issue body is the same summary, and a tree-only
+clone serves the files: `git clone --depth 1 --branch <tag> --filter=blob:none
+--no-checkout https://github.com/swarm-routing/<repo>`, then `git ls-tree` and
+`git show HEAD:<path>`.
 
 Several tickets open for one repository: work the newest, which covers every
 release since the page's sources were last read, and close the older ones as
@@ -90,7 +92,14 @@ Branch `claude/<topic>`, a lowercase Conventional Commit title such as
 start lowercase, and many repository names do not: ARA, BeeAdHoc, HOPNET,
 `title / title` fails on `docs(hub): ARA v0.2.0 ...`), a body that lists each changed
 field with its source (file and line at the tag), and `Closes #<issue>`. Enable
-auto-merge; the merge queue squashes after the required checks.
+auto-merge; the merge queue squashes after the required checks. With `gh api`
+alone: open the PR with `gh api repos/swarm-routing/swarm-routing.github.io/pulls
+-f title=… -f head=<branch> -f base=main -F body=@<file>`, re-read its body
+(`--jq .body`) and PATCH back anything the posting dropped, then
+`gh api -X PUT repos/swarm-routing/swarm-routing.github.io/pulls/<n>/ccr/auto_merge
+-f merge_method=squash` where the session serves the `ccr/` routes (they also
+list review threads, `ccr/review_threads`, and resolve one,
+`ccr/comments/<id>/resolve`).
 
 Open several such PRs about an hour apart. CodeRabbit reviews one PR per hour
 on this repository's plan; a PR opened inside that hour gets "Review limit
