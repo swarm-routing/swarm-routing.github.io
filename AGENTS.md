@@ -16,6 +16,7 @@ site/ara/             ARA's glue (src/node.cpp over ARA's own core/ at the pin),
 site/beeadhoc/        BeeAdHoc's glue (src/node.cpp over its own core/ at the pin), its trace runner, module and tests, and site/js/protocol.js: what /BeeAdHoc/ puts in the game's shell; parity by tools/protocol_parity.sh
 site/hub/             projects.json (the hand-kept facts per project and the public repos: no status, no quests), arena.css, arena.js
 site/anthocnet/shell/ the site shell, for every page of the site (#97): tokens.css (the one token file: every colour, radius, font and shadow, day and night), topbar.html (the one top bar; inject.py fills it for the game, docs and API, render_hub.py for the hub), shell.css, theme.js (the one day/night choice, `arena-theme`), shell.js
+site/cmake/           swarm-core-from-lock.cmake: the one reader of a protocol's own swarm-core.lock (fetch by URL and SHA256, or SWARM_CORE_DIR for a local copy), included by every site/<name>/CMakeLists.txt (#434)
 tools/build-site.sh   the one build: fetch the pin, overlay, AntHocNet's web/build-pages.sh, render the hub, crawl
 tools/protocol_page.py  a protocol's play page (/ARA/, /BeeAdHoc/; smoke: test/protocol-smoke.mjs <site> <Name>, with site/<name>/test/page.mjs): the game's shell (site/anthocnet/site/, minus its <!--AHN-ONLY--> blocks) with the protocol's own js/protocol.js, module and words
 tools/protocol_parity.sh  native-vs-WASM parity for a protocol under site/<name>/ (ara, beeadhoc): byte-identical traces, and each frame's bytes (FRAMES_GATE=1 gates them)

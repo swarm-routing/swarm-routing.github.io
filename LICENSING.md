@@ -8,6 +8,7 @@
 |------|------|---------|
 | `tools/` | standalone scripts: site build, hub renderer and diagrams, a protocol's play page (it reads the shell's files, never imports them), the hub and image data generators, lock reader, crawler, vendored bib reader | `MIT OR GPL-2.0-only` |
 | `site/`, `data/` | the site and its adapter code (as AntHocNet's `web/`) | `GPL-2.0-only` |
+| `site/cmake/` | CMake shared by the protocols' glue: `swarm-core-from-lock.cmake` reads a protocol's own `swarm-core.lock` and fetches that swarm-core release (ADR-0002 item 5) | `GPL-2.0-only` |
 | `site/anthocnet/` | AntHocNet's `web/`, moved as-is from `swarm-routing/AntHocNet` at `0dc6782` (its files keep their `Daniel Henrique Joppi` notices) | `GPL-2.0-only` |
 | `site/ara/` | ARA's glue to the browser simulator and its parity runner, written here (ADR-0002); ARA's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |

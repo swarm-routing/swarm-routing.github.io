@@ -28,40 +28,11 @@ endif()
 # fetches that directory).
 set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
 
-# swarm-core, at the release BeeAdHoc's own swarm-core.lock names: the tarball by
-# URL, checked against the lock's SHA256. No version is typed here (ADR-0002
-# item 5). SWARM_CORE_DIR=<swarm-core checkout>/core builds against a local
-# copy (offline).
-set(SWARM_CORE_DIR "" CACHE PATH "swarm-core's core/ directory; empty: BeeAdHoc's swarm-core.lock")
-if(NOT SWARM_CORE_DIR)
-  set(_lock ${BEEADHOC_SRC}/swarm-core.lock)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_lock})
-  file(STRINGS ${_lock} _lock_lines REGEX "^SWARM_CORE_[A-Z0-9_]+=")
-  foreach(_kv IN LISTS _lock_lines)
-    string(REGEX MATCH "^([A-Z0-9_]+)=(.*)$" _m "${_kv}")
-    set(_LOCK_${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
-  endforeach()
-  foreach(_key REPO TAG ASSET SHA256)
-    if(NOT _LOCK_SWARM_CORE_${_key})
-      message(FATAL_ERROR "${_lock}: no SWARM_CORE_${_key}")
-    endif()
-  endforeach()
-  set(_timestamp)
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
-    set(_timestamp DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
-  endif()
-  include(FetchContent)
-  # Fetched, not built here: BeeAdHoc's core/CMakeLists.txt adds it (SWARM_CORE_DIR).
-  FetchContent_Declare(swarm_core_src
-    URL https://github.com/${_LOCK_SWARM_CORE_REPO}/releases/download/${_LOCK_SWARM_CORE_TAG}/${_LOCK_SWARM_CORE_ASSET}
-    URL_HASH SHA256=${_LOCK_SWARM_CORE_SHA256}
-    ${_timestamp}
-    SOURCE_SUBDIR does-not-exist)
-  FetchContent_MakeAvailable(swarm_core_src)
-  # A plain variable, never the cache: a build tree reused after the pin moved
-  # reads the lock again and fetches what it names now.
-  set(SWARM_CORE_DIR ${swarm_core_src_SOURCE_DIR}/core)
-endif()
+# swarm-core, at the release BeeAdHoc's own swarm-core.lock names; or
+# SWARM_CORE_DIR=<swarm-core checkout>/core for a local copy (offline). One
+# module for every protocol: site/cmake/swarm-core-from-lock.cmake.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/swarm-core-from-lock.cmake)
+swarm_core_from_lock(BeeAdHoc ${BEEADHOC_SRC})
 
 # BeeAdHoc's core, built by its own CMakeLists.txt (the target beeadhoc::core),
 # without its tests: they run in BeeAdHoc's CI.
