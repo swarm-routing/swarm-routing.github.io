@@ -292,6 +292,10 @@
         [
           "Epic BeeAdHoc#3",
           "https://github.com/swarm-routing/BeeAdHoc/issues/3"
+        ],
+        [
+          "Install guide",
+          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.4.0/docs/install.md"
         ]
       ],
       "facts": [
@@ -305,7 +309,7 @@
         ],
         [
           "ns-3 module",
-          "beeadhoc, on swarm-core"
+          "beeadhoc, on the ns-3 module swarm-core (swarm-adapter-ns3)"
         ],
         [
           "Metric",
@@ -335,7 +339,7 @@
         ],
         [
           "docs/",
-          "fidelity.md (every row against PG 460's Linux module), benchmarks/ (the anchor's verdict)",
+          "fidelity.md (every row against PG 460's Linux module), benchmarks/ (the anchor's verdict), install.md (the vcpkg port beeadhoc-core and the ns-3 module)",
           "GPL-2.0-only",
           "present"
         ],
@@ -360,8 +364,8 @@
       ],
       "sources": [
         [
-          "BeeAdHoc AGENTS.md at v0.2.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.2.0/AGENTS.md"
+          "BeeAdHoc AGENTS.md at v0.4.0: what the repository is, its layout",
+          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.4.0/AGENTS.md"
         ],
         [
           "H. F. Wedde, M. Farooq et al., BeeAdHoc: an energy efficient routing algorithm for mobile ad hoc networks inspired by bee behavior, GECCO 2005.",
@@ -1789,7 +1793,7 @@
       "packages": [
         "core/",
         "ns3/ module beeadhoc",
-        "docs/ (fidelity.md, benchmarks/)",
+        "docs/ (fidelity.md, benchmarks/, install.md)",
         "results/cells/",
         "tools/bench/"
       ],
