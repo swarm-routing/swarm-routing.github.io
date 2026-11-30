@@ -72,8 +72,11 @@ source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: d
 tools/build-site.sh build/site        # fetches Termite at the pin into build/src/Termite
 KNOWN_ISSUE=swarm-routing/Termite#259 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
 node site/termite/test/module.test.mjs build/termite/wasm build/termite/native/termite-web-trace
-# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
-node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite
+# the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
+repo=$PWD; pw=$(mktemp -d)
+cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
+(cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
+  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite)
 ```
 
 The decision trace is the gate. Termite's core calls libm itself (`std::exp`

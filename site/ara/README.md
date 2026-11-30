@@ -88,6 +88,9 @@ tools/build-site.sh build/site        # fetches ARA at the pin into build/src/AR
 source /path/to/emsdk/emsdk_env.sh
 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
-# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
-node "$repo/test/protocol-smoke.mjs" "$repo/build/site" ARA
+# the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
+repo=$PWD; pw=$(mktemp -d)
+cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
+(cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
+  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" ARA)
 ```
