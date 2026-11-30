@@ -32,6 +32,7 @@ self.addEventListener('activate', (e) => {
 
 // js/i18n.js: "keep this language": only a file of LAZY, fetched once per build.
 self.addEventListener('message', (e) => {
+  if (e.origin !== scope.origin) return;  // only this site's own pages ask
   const url = e.data && typeof e.data.keep === 'string' ? new URL(e.data.keep, scope) : null;
   if (!url || url.origin !== scope.origin || !lazyPaths.has(url.pathname)) return;
   e.waitUntil(caches.open(CACHE).then((c) => c.match(url.href).then((hit) => hit || c.add(url.href))).catch(() => {}));
