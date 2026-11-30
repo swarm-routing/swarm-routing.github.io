@@ -232,6 +232,16 @@ void TermiteNode::inspect(arena_sim::Inspector& out) const {
     out.counter("seed", sent_[1]);
     out.counter("rreq", sent_[2]);
     out.counter("rrep", sent_[3]);
+    if (!router_) return;
+    // Every cell of the core's table, read through its const readers: the
+    // pheromone toward a destination over a neighbour. No chance is stated:
+    // eq. 4.3 leaves out the link a packet arrived on, so it differs by packet.
+    const swarm::core::PheromoneTable& table = router_->table();
+    for (const NodeAddress dest : table.destinations()) {
+        table.forEach(dest, [&](const swarm::core::PheromoneTable::Entry& e) {
+            out.route(dest, e.neighbor, 0.0, e.value, "trail");
+        });
+    }
 }
 
 // --- carrying out --------------------------------------------------------------------------

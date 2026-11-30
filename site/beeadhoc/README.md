@@ -74,8 +74,11 @@ source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: d
 tools/build-site.sh build/site        # fetches BeeAdHoc at the pin into build/src/BeeAdHoc
 FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
 node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
-# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
-node "$repo/test/protocol-smoke.mjs" "$repo/build/site" BeeAdHoc
+# the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
+repo=$PWD; pw=$(mktemp -d)
+cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
+(cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
+  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" BeeAdHoc)
 ```
 
 BeeAdHoc's core calls no libm function and uses none of swarm-core's, so its

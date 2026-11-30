@@ -495,3 +495,19 @@ shell, built as the other two:
   neighbour, read through `Router::table()`), not a figure computed here.
 - **The page shows the core as it is:** on a quiet field Termite delivers
   little at first (step 12's README note), and the world's blurb says so.
+
+**Step 14 (Termite's pheromone in the inspector, item 7).**
+`TermiteNode::inspect` reports every cell of the core's table
+(`Router::table()`: `destinations()`, `forEach`) as a route, and the page
+shows them without a chance:
+
+- **`noChance` in the page's descriptor.** `Inspector::route`'s weight is
+  the chance the protocol gives a hop; Termite's depends on the link the
+  packet arrived on, so its glue passes 0 and its descriptor says
+  `noChance`: the table has no "next data packet" column, a destination is
+  routed when a cell is held, and the note under the table says why. No
+  figure is computed in the site.
+- **The page smoke takes a protocol's own pace** (`lateTrails` in
+  `site/termite/test/page.mjs`): 30 s into a quiet field Termite has no
+  end-to-end strongest trail yet, so the smoke requires the overlay's
+  controls and the table, not a complete trail.

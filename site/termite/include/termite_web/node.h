@@ -50,7 +50,8 @@ public:
     /// ([R05] §4.2.2): the world carries unicasts to this node too.
     bool overhears() const override { return true; }
     void overheard(int from, const arena_sim::Frame& frame) override;
-    /// The packets held and the control packets sent, by type.
+    /// The packets held, the control packets sent by type, and every cell of
+    /// the core's pheromone table as a route (with no chance: see node.cpp).
     void inspect(arena_sim::Inspector& out) const override;
 
 private:
@@ -105,8 +106,8 @@ public:
     explicit World(std::uint64_t seed);
     /// The protocol Config every node is built with: the core's defaults.
     const termite::core::Config& config() const { return config_; }
-    /// Whether inspect() reports routes: not yet.
-    static bool trails() { return false; }
+    /// Whether inspect() reports routes: the cells of the core's table.
+    static bool trails() { return true; }
     /// What a scenario may change (ADR-0002 item 7).
     std::vector<arena_sim::Tunable> tunables() const;
     bool setTunable(const std::string& key, double value);

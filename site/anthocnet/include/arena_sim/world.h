@@ -259,7 +259,9 @@ protected:
 /// is the protocol's own number, shown as it is.
 struct Inspector {
     /// A next hop data may take to `destination`: `weight`, in [0, 1], is
-    /// the chance the protocol gives it for the next data packet.
+    /// the chance the protocol gives it for the next data packet; 0 from a
+    /// protocol that states no single chance per hop (its page's descriptor
+    /// says `noChance`, and the column is not shown).
     virtual void route(int destination, int nextHop, double weight, double value,
                        const char* label) = 0;
     /// An entry the protocol holds toward `destination` that data does not

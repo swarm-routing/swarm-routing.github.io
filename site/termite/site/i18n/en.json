@@ -31,7 +31,15 @@
       "reactive": "route request (RREQ)",
       "backward": "route reply (RREP)",
       "proactive": "seed (it wanders to spread a trail)",
-      "data": "data packet (it lays pheromone too)"
+      "data": "data packet (it lays pheromone too)",
+      "pheromone": "pheromone (brighter: more)",
+      "route": "strongest trail"
+    },
+    "insp": {
+      "trail": "pheromone",
+      "caption": "Toward node {d}, as Termite's core holds its pheromone now",
+      "noteDist": "A packet takes one of these neighbours at random, the stronger the pheromone the more often, never the one it just came from. No single chance per neighbour is shown: it depends on where the packet came from.",
+      "noteNone": "No pheromone toward this destination: a packet here waits while route requests search."
     },
     "st": {
       "ants": "control {n}"
