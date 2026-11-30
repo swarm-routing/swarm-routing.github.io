@@ -30,6 +30,12 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--decode") == 0) {
         std::string line;
         while (std::getline(std::cin, line)) {
+            // Whole bytes in hex, or the line is no message.
+            if (line.size() % 2 != 0 ||
+                line.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+                std::printf("{\"ok\":false}\n");
+                continue;
+            }
             std::vector<std::uint8_t> bytes;
             for (std::size_t i = 0; i + 1 < line.size(); i += 2) {
                 bytes.push_back(static_cast<std::uint8_t>(

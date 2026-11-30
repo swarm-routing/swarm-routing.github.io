@@ -54,8 +54,8 @@ export const PROTOCOL = {
     },
     words: (f) => [`engine.kind.${KIND[f.type] || 'reactive'}`],
     // An internal forward ant has no destination and no target (-1).
-    rows: (f) => [['source', 'n' + f.source, 'src'], ['destination', f.destination < 0 ? '—' : 'n' + f.destination, 'dst'], ['seq', f.seq, 'seqNum'],
-      ['hops', f.hops, 'broadcastBudget'], ['time', (f.timeUs / 1000).toFixed(3) + ' ms', 'timeStart'],
+    rows: (f, num) => [['source', 'n' + f.source, 'src'], ['destination', f.destination < 0 ? '—' : 'n' + f.destination, 'dst'], ['seq', f.seq, 'seqNum'],
+      ['hops', f.hops, 'broadcastBudget'], ['time', `${num(f.timeUs / 1000, 3)} ms`, 'timeStart'],
       ['target', f.target < 0 ? '—' : 'n' + f.target, 'dst'], ['travelled', f.travelled, 'lifeAnt'], ['path', f.path, 'visited']],
   },
 };

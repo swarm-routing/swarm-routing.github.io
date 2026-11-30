@@ -112,6 +112,14 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   const kinds = [...new Set(fromModule.map((s) => KIND[JSON.parse(s).type]))].sort();
   check(`decode(): ${samples.length} messages (${kinds.join(', ')}) read the same natively and in the module`, samples.length > 0 && fromModule.every((s, i) => s === fromNative[i] && JSON.parse(s).ok), `${fromModule[0]} vs ${fromNative[0]}`);
   check('decode(): bytes that are no ant are refused', JSON.parse(M.decode(new Uint8Array([1, 2, 3]))).ok === false && JSON.parse(M.decode(new Uint8Array(32).fill(9))).ok === false);
+  // An ant whose time (the f64 at byte 16) does not fit whole microseconds: refused by both, not converted.
+  const far = Uint8Array.from(samples[0]);
+  new DataView(far.buffer).setFloat64(16, 1e20, true);
+  const farNative = execFileSync(native, ['--decode'], { input: hex(far) + '\n', encoding: 'utf8' }).trim();
+  check('decode(): an ant with a time past what microseconds can hold is refused by both', M.decode(far) === farNative && JSON.parse(farNative).ok === false, `${M.decode(far)} vs ${farNative}`);
+  // The native reader takes whole bytes in hex only.
+  const odd = execFileSync(native, ['--decode'], { input: `${lines[0]}f\nzz\n`, encoding: 'utf8' }).trim().split('\n');
+  check('--decode refuses a line that is not whole bytes in hex', odd.length === 2 && odd.every((s) => JSON.parse(s).ok === false), odd.join(' '));
 }
 
 // 5. A battery that ends inside a call of the glue. Every node gets a small one, so nodes go off
@@ -119,7 +127,7 @@ for (const world of ['manet', 'mesh', 'satellite']) {
 //    had taken out of the queue went on being sent after the node was off. The built-in worlds
 //    have no such battery.)
 {
-  const TX_DATA = 3, NODE_DOWN = 10, NODE_UP = 11;
+  const TX_DATA = 3, NODE_DOWN = 10, NODE_UP = 11;  // TX_ANT is above
   for (const [world, seed, joules] of [['fanet', 1, 8], ['satellite', 6, 12]]) {
     const w = new M.World(seed, world);
     for (let n = 0; n < w.nodeCount(); n++) w.setBattery(n, joules + 0.37 * n);
@@ -134,10 +142,11 @@ for (const world of ['manet', 'mesh', 'satellite']) {
         const kind = ev[i + 1], node = ev[i + 2];
         if (kind === NODE_DOWN) { off.set(node, ev[i]); emptied.delete(node); wentOff++; }
         else if (kind === NODE_UP) off.delete(node);
-        else if (kind === TX_DATA && off.has(node)) {
-          // The frame whose transmission emptied the battery is logged after the NodeDown it caused.
+        else if ((kind === TX_DATA || kind === TX_ANT) && off.has(node)) {
+          // The frame whose transmission emptied the battery, an ant or data, is logged after the
+          // NodeDown it caused: that one frame, and no data frame after it.
           if (ev[i] === off.get(node) && !emptied.has(node)) emptied.add(node);
-          else sentOff++;
+          else if (kind === TX_DATA) sentOff++;
         }
       }
     }

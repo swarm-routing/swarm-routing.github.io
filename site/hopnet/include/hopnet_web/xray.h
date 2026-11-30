@@ -31,6 +31,11 @@ inline std::string antJson(const std::vector<std::uint8_t>& bytes) {
     const auto ant = hopnet::core::decode(std::span<const std::uint8_t>(bytes),
                                           hopnet::core::Config{}.maxPathLength);
     if (!ant) return "{\"ok\":false}";
+    // The core's reader takes any double for the time. One that does not fit
+    // whole microseconds in a long long (or is no number) is not shown: the
+    // conversion below would be undefined for it.
+    const double us = ant->time * 1e6;
+    if (!(us > -9.2e18 && us < 9.2e18)) return "{\"ok\":false}";
     char buf[280];
     std::snprintf(buf, sizeof buf,
                   "{\"ok\":true,\"version\":%d,\"type\":%d,\"source\":%d,\"destination\":%d,"
@@ -38,7 +43,7 @@ inline std::string antJson(const std::vector<std::uint8_t>& bytes) {
                   "\"path\":%zu,\"length\":%zu}",
                   static_cast<int>(bytes[0]), static_cast<int>(ant->type), ant->source,
                   ant->destination, static_cast<unsigned>(ant->seq),
-                  static_cast<unsigned>(ant->hops), static_cast<long long>(ant->time * 1e6),
+                  static_cast<unsigned>(ant->hops), static_cast<long long>(us),
                   ant->target, static_cast<unsigned>(ant->travelled), ant->path.size(),
                   bytes.size());
     return buf;
