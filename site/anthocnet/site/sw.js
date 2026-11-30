@@ -26,7 +26,18 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ahn-game-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(async (keys) => {
+      const old = keys.filter((k) => k.startsWith('ahn-game-') && k !== CACHE);
+      // A language the viewer had kept stays kept: fetched anew for this build
+      // before the old build's cache goes (a failure only loses the offline copy).
+      const fresh = await caches.open(CACHE);
+      for (const k of old) {
+        for (const r of await (await caches.open(k)).keys()) {
+          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(r.url).catch(() => {});
+        }
+      }
+      await Promise.all(old.map((k) => caches.delete(k)));
+    })
     .then(() => self.clients.claim()));
 });
 
