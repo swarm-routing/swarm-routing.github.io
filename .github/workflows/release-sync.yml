@@ -133,6 +133,7 @@ jobs:
         if: ${{ !cancelled() && steps.rel.outcome == 'success' }}  # one failing part does not stop the others
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
+        shell: bash  # -eo pipefail: a failing bot_pr.sh fails the step, not hidden behind tee
         run: |
           python3 tools/hub_data.py   # a failed request writes nothing and fails the step
           cat > "$RUNNER_TEMP/hub.md" <<EOF
@@ -150,16 +151,26 @@ jobs:
           MODE: ${{ steps.rel.outputs.mode }}
           REPO: ${{ steps.rel.outputs.repo }}
           TAG: ${{ steps.rel.outputs.tag }}
+        shell: bash  # -eo pipefail: a failing lock.py fails the step, not hidden behind tee
         run: |
           # bot/lock is rebuilt from main and force-pushed on every run, so each
-          # run brings every entry to its latest release, not only this
-          # release's: a bump an open bot/lock PR carries is never dropped (#459).
-          if [ "$MODE" = weekly ]; then
-            python3 tools/lock.py bump --all | tee "$RUNNER_TEMP/lock.txt"
-          else
-            python3 tools/lock.py release "$REPO" "$TAG" | tee "$RUNNER_TEMP/lock.txt"
+          # run first takes the pins the open bot/lock PR carries (any tag, a
+          # pre-release too), then brings every entry to its latest release, not
+          # only this release's: a bump that PR carries is never dropped (#459).
+          : > "$RUNNER_TEMP/lock.txt"
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:bot/lock&state=open" --jq length)
+          if [ "$open" != 0 ]; then
+            git fetch -q --depth=1 origin bot/lock
+            git show FETCH_HEAD:protocols.lock > "$RUNNER_TEMP/pending.lock"
+            python3 tools/lock.py carry "$RUNNER_TEMP/pending.lock" | tee -a "$RUNNER_TEMP/lock.txt"
           fi
-          moved=$(sed -n 's/^changed: //p' "$RUNNER_TEMP/lock.txt" | paste -sd, - | sed 's/,/, /g')
+          if [ "$MODE" = weekly ]; then
+            python3 tools/lock.py bump --all | tee -a "$RUNNER_TEMP/lock.txt"
+          else
+            python3 tools/lock.py release "$REPO" "$TAG" | tee -a "$RUNNER_TEMP/lock.txt"
+          fi
+          # one name per entry, at the tag it ends on
+          moved=$(sed -n 's/^changed: //p' "$RUNNER_TEMP/lock.txt" | tac | awk '!seen[$1]++' | tac | paste -sd, - | sed 's/,/, /g')
           {
             echo "\`tools/lock.py bump\` moved \`protocols.lock\` to a release, by [release sync](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) (#121, ADR-0001). The full gate (build, parity, crawls, smokes with axe) decides it."
             echo; echo '```'; cat "$RUNNER_TEMP/lock.txt"; echo '```'; echo; echo "Part of #120."

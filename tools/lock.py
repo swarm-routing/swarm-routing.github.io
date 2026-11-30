@@ -10,6 +10,8 @@ Usage:  python3 tools/lock.py <name> repo|commit|tag   one field
         python3 tools/lock.py bump --all               move every entry to its latest release
         python3 tools/lock.py release <owner/repo> <tag>   a release: its entries to <tag>, every
                                                        other entry to its latest release (#459)
+        python3 tools/lock.py carry <file>             take the pins of <file> (the open bot/lock
+                                                       PR's lock) that are ahead of this one (#459)
         python3 tools/lock.py --self-test
 
 bump resolves the tag to its commit with `git ls-remote` (the peeled commit of
@@ -142,6 +144,12 @@ def bump(names: list[str], to: str | None, path: str = LOCK,
                              f"{e['commit'][:12]}; a bump never moves backwards")
         print(f"{name}: {e['tag']} {e['commit'][:12]} -> {tag} {commit[:12]}")
         moves[name] = (commit, tag)
+    write(path, moves)
+    return sorted(moves)
+
+
+def write(path: str, moves: dict[str, tuple[str, str]]) -> None:
+    """Rewrite each moved entry's line (commit, tag) in place, validated, through a temporary file."""
     if moves:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines(keepends=True)
@@ -157,6 +165,32 @@ def bump(names: list[str], to: str | None, path: str = LOCK,
             f.write("".join(lines))
         read(tmp)  # still valid before it replaces the file
         os.replace(tmp, path)
+
+
+def carry(pending: str, path: str = LOCK, resolve=ls_remote, ahead=forward) -> list[str]:
+    """Take the pins of `pending` (the open bot/lock PR's protocols.lock) that are ahead of `path`'s.
+
+    The bot/lock branch is rebuilt from main on every run, so a pin the open
+    PR carries, at a tag that need not be any repository's latest release,
+    would be lost (#459). Each is checked before it is taken: same repository,
+    its tag still resolves to its commit, and the commit contains the pinned
+    one; one that fails is reported and left out. Returns the names moved.
+    """
+    entries, theirs = read(path), read(pending)
+    moves: dict[str, tuple[str, str]] = {}
+    for name, p in theirs.items():
+        e = entries.get(name)
+        if e is None or e["repo"] != p["repo"] or (p["commit"], p["tag"]) == (e["commit"], e["tag"]):
+            continue
+        if not TAG.match(p["tag"]) or resolve(p["repo"], p["tag"]) != p["commit"]:
+            print(f"{name}: pending {p['tag']} ({p['commit'][:12]}) is not that tag's commit; left out")
+            continue
+        if not ahead(e["repo"], e["commit"], p["commit"]):
+            print(f"{name}: pending {p['tag']} ({p['commit'][:12]}) is behind the pinned {e['commit'][:12]}; left out")
+            continue
+        print(f"{name}: {e['tag']} {e['commit'][:12]} -> {p['tag']} {p['commit'][:12]} (pending)")
+        moves[name] = (p["commit"], p["tag"])
+    write(path, moves)
     return sorted(moves)
 
 
@@ -167,13 +201,22 @@ def release(repo: str, tag: str, path: str = LOCK, resolve=ls_remote, latest=lat
     Its entries go to `tag`, strictly, and every other entry to its latest
     release, as --all does (one behind its pin is skipped). The bot/lock branch
     each run pushes is made from main and replaces the one before, so it must
-    carry every pending bump, not only this release's (#459).
+    carry every pending bump, not only this release's (#459; `carry` takes the
+    open PR's own pins first). Both groups are worked on a copy that replaces
+    `path` only when both succeeded: a failure writes nothing.
     """
     entries = read(path)
     mine = [n for n, e in entries.items() if e["repo"] == repo]
-    moved = bump(mine, tag, path, resolve, latest, ahead) if mine else []
     others = sorted(n for n in entries if n not in mine)
-    return sorted(moved + bump(others, None, path, resolve, latest, ahead, strict=False))
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(path))) as d:
+        work = os.path.join(d, "protocols.lock")
+        with open(path, encoding="utf-8") as src, open(work, "w", encoding="utf-8") as dst:
+            dst.write(src.read())
+        moved = bump(mine, tag, work, resolve, latest, ahead) if mine else []
+        moved += bump(others, None, work, resolve, latest, ahead, strict=False)
+        if moved:
+            os.replace(work, path)
+    return sorted(moved)
 
 
 def self_test() -> None:
@@ -228,6 +271,38 @@ def self_test() -> None:
         assert release("o/s", "v9", p, resolve, latest, ahead) == ["A", "B"], "a pending bump was dropped"
         assert read(p)["A"]["tag"] == "v2" and read(p)["B"]["tag"] == "v9"
         assert release("o/x", "v1", p, resolve, latest, ahead) == [], "a repo not in the lock moved something"
+        # release is one write: the released entry's bump succeeds, then another's lookup fails
+        with open(p, "w") as f:
+            f.write(base)
+        def down(repo):
+            if repo == "o/s":
+                raise ValueError("GET repos/o/s/releases/latest: HTTP 502")
+            return "v2"
+        try:
+            release("o/r", "v2", p, resolve, down, ahead)
+            raise AssertionError("release accepted a failed lookup")
+        except ValueError:
+            assert open(p).read() == base, "a failed release wrote the file"
+        # carry: the open bot/lock PR pins A at a pre-release, ahead of A's latest release (v2);
+        # a later release of B rebuilds from main and must keep it
+        tags[("o/r", "v3-rc1")] = "f" * 40
+        behind.add("c" * 40)  # from here A's latest release (v2) is behind the pre-release
+        pending = os.path.join(d, "pending")
+        with open(pending, "w") as f:
+            f.write("A o/r " + "f" * 40 + " v3-rc1\nB o/s " + "b" * 40 + " v8\nC o/z " + "1" * 40 + " v1\n")
+        with open(p, "w") as f:
+            f.write(base)
+        assert carry(pending, p, resolve, ahead) == ["A"], "the pending pin was not carried (C: not in main)"
+        assert release("o/s", "v9", p, resolve, latest, ahead) == ["B"]  # A: v2 is behind v3-rc1, skipped
+        assert read(p)["A"]["tag"] == "v3-rc1" and read(p)["B"]["tag"] == "v9", read(p)
+        for wrong in ("A o/r " + "9" * 40 + " v3-rc1\n",   # not that tag's commit
+                      "A o/r " + "e" * 40 + " v0\n",       # behind main's pin
+                      "A o/q " + "f" * 40 + " v3-rc1\n"):  # another repository
+            with open(pending, "w") as f:
+                f.write(wrong)
+            with open(p, "w") as f:
+                f.write(base)
+            assert carry(pending, p, resolve, ahead) == [] and open(p).read() == base, wrong
         with open(p, "w") as f:
             f.write(good)
         before = open(p).read()
@@ -281,6 +356,15 @@ def main(argv: list[str]) -> int:
             moved = release(argv[1], argv[2])
         except ValueError as e:
             print(f"lock.py release: {e}; nothing written", file=sys.stderr)
+            return 1
+        for name in moved:
+            print(f"changed: {name} {read()[name]['tag']}")
+        return 0
+    if argv[:1] == ["carry"] and len(argv) == 2:
+        try:
+            moved = carry(argv[1])
+        except ValueError as e:
+            print(f"lock.py carry: {e}; nothing written", file=sys.stderr)
             return 1
         for name in moved:
             print(f"changed: {name} {read()[name]['tag']}")

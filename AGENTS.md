@@ -113,7 +113,8 @@ swarm-routing/.github's `reusable-release.yml` and AntHocNet's
 `release.yml`), and `.github/workflows/release-sync.yml` redeploys Pages
 (citation, references, DOIs), opens the `bot/hub-data` PR when the hub data
 changed, opens or updates the `bot/lock` PR when a pin moves
-(`tools/lock.py release <repo> <tag>`: the released repository's entries to the
+(`tools/lock.py carry` takes the open `bot/lock` PR's pins first, then
+`tools/lock.py release <repo> <tag>`: the released repository's entries to the
 tag's commit, every other entry to its latest release, so the branch, rebuilt
 from `main` each run, keeps every pending bump, #459; never backwards; the full
 gate decides it), and opens one `[release-sync] <repo> <tag>` issue (never rewritten once it exists),
