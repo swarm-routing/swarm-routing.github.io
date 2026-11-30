@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# HOPNET in the browser simulator (ADR-0002): HOPNET's own core/, at the commit
+# protocols.lock pins, behind the glue in src/node.cpp. One source set, two builds:
+#   native:      cmake -S site/hopnet -B <dir> -DHOPNET_SRC=<HOPNET checkout> && cmake --build <dir>
+#   WebAssembly: emcmake cmake -S site/hopnet -B <dir> -DHOPNET_SRC=<HOPNET checkout> && cmake --build <dir>
+# Both produce hopnet-web-trace (the parity runner).
+cmake_minimum_required(VERSION 3.20)
+project(hopnet_web LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+# Parity: no floating-point contraction, no fast-math anywhere. A directory
+# option, so it reaches HOPNET's and swarm-core's sources too.
+add_compile_options(-ffp-contract=off)
+
+set(HOPNET_SRC "" CACHE PATH "A checkout of swarm-routing/HOPNET at the protocols.lock pin")
+if(NOT EXISTS "${HOPNET_SRC}/core/hopnet-interzone.h")
+  message(FATAL_ERROR "HOPNET_SRC=${HOPNET_SRC} is not a checkout of swarm-routing/HOPNET")
+endif()
+# The world every protocol plays in. It lives beside AntHocNet's adapter
+# until it moves to site/sim/ (ADR-0002, the step after AntHocNet's CI
+# fetches that directory).
+set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
+
+# swarm-core, at the release HOPNET's own swarm-core.lock names; or
+# SWARM_CORE_DIR=<swarm-core checkout>/core for a local copy (offline). One
+# module for every protocol: site/cmake/swarm-core-from-lock.cmake.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/swarm-core-from-lock.cmake)
+swarm_core_from_lock(HOPNET ${HOPNET_SRC})
+
+# HOPNET's core, built by its own CMakeLists.txt (the target hopnet::core),
+# without its tests: they run in HOPNET's CI.
+set(HOPNET_CORE_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${HOPNET_SRC}/core ${CMAKE_CURRENT_BINARY_DIR}/hopnet-core)
+
+add_library(hopnet_web STATIC
+  ${SIM}/src/world.cpp
+  ${SIM}/src/scenarios.cpp
+  src/node.cpp)
+target_compile_options(hopnet_web PRIVATE -Wall -Wextra)
+target_include_directories(hopnet_web PUBLIC ${SIM}/include include)
+target_link_libraries(hopnet_web PUBLIC hopnet::core)
+
+add_executable(hopnet-web-trace src/trace_main.cpp)
+target_link_libraries(hopnet-web-trace hopnet_web)
+
+if(EMSCRIPTEN)
+  target_link_options(hopnet-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
+                      -sNODERAWFS=1)
+endif()

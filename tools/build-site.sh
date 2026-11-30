@@ -15,7 +15,7 @@
 # Usage: tools/build-site.sh [out-dir]            (default build/site)
 # Env:   AHN_SRC=<dir>  use this AntHocNet checkout instead of fetching the pin
 #                       (it must be at the pinned commit; its web/ is replaced)
-#        ARA_SRC=<dir>, BEEADHOC_SRC=<dir>, TERMITE_SRC=<dir>  use this checkout of the protocol
+#        ARA_SRC=<dir>, BEEADHOC_SRC=<dir>, TERMITE_SRC=<dir>, HOPNET_SRC=<dir>  use this checkout of the protocol
 #                       instead of fetching the pin (it must be at the pinned
 #                       commit; read only)
 #        SKIP_ANTHOCNET=1  hub and project spaces only (no emsdk/mkdocs/doxygen)
@@ -63,6 +63,9 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # Termite: its core/ at the pin, likewise.
   termite=${TERMITE_SRC:-$ROOT/build/src/Termite}
   pin Termite "$termite" "${TERMITE_SRC:-}"
+  # HOPNET: its core/ at the pin, for tools/protocol_parity.sh. It has no
+  # page yet, so nothing of it is assembled here.
+  pin HOPNET "${HOPNET_SRC:-$ROOT/build/src/HOPNET}" "${HOPNET_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
