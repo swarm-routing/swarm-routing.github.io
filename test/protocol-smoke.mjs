@@ -93,7 +93,9 @@ for (const scheme of ['light', 'dark']) {
     canonical: document.querySelector('link[rel="canonical"]')?.href,
   }));
   if (page.title !== `Play — ${NAME} — Colony Arena`) bad.push(`title is ${page.title}`);
-  if (!new RegExp(`Colony Arena.*${NAME}.*Play`).test(page.crumb || '')) bad.push(`breadcrumb is ${page.crumb}`);
+  // The breadcrumb names the three in this order (plain searches: no pattern is built from an argument).
+  const crumb = page.crumb || '', at = crumb.indexOf('Colony Arena'), then = at < 0 ? -1 : crumb.indexOf(NAME, at + 12);
+  if (then < 0 || crumb.indexOf('Play', then + NAME.length) < 0) bad.push(`breadcrumb is ${page.crumb}`);
   if (!page.bar) bad.push('not the hub\'s top bar');
   if (page.left.length) bad.push(`AntHocNet's own controls are on the page: ${page.left.join(', ')}`);
   // Whether this module reports routes: the pinned core decides, and the page was built to match.
