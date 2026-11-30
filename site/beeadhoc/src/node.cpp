@@ -153,10 +153,20 @@ void BeeNode::receive(int from, const Frame& frame) {
     }
     if (p.dst == host_.id()) {
         router_->deliverData(*trailer, kType);
+        if (!host_.up()) {
+            // The core sent from inside the call (a swarm) and that drained
+            // the battery: an off node delivers nothing (#443).
+            host_.dropped(p, DropReason::NodeOff);
+            return;
+        }
         host_.deliver(p, from);
         return;
     }
     const NodeAddress next = router_->forwardData(*trailer);
+    if (!host_.up()) {
+        host_.dropped(p, DropReason::NodeOff);  // the same, on the way through (#443)
+        return;
+    }
     if (next == kInvalidAddress) {
         host_.dropped(p, DropReason::NoRoute);
         return;
