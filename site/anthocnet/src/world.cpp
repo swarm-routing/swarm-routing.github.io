@@ -697,10 +697,28 @@ void World::transmit(Node& n, int to, Frame frame) {
         }
         return;
     }
+    // Promiscuous reception: the sender's other neighbours that overhear()
+    // hear the frame's first transmission, whether or not the addressee does.
+    // Scheduled after the addressee's own draw and arrival, in node order;
+    // nothing happens here for a protocol whose nodes do not overhear.
+    const auto overhear = [&] {
+        for (int j = 0; j < nodeCount(); ++j) {
+            if (j == to || j == from || !nodes_[j]->proto_ || !nodes_[j]->proto_->overhears())
+                continue;
+            if (!linkUpAt(from, j, start)) continue;
+            if (loss_ > 0 && lossRng_.uniform() < loss_) continue;
+            const double at = start + dur + propagation(from, j, start);
+            schedule(at, [this, j, from, frame] {
+                Node& n = *nodes_[j];
+                if (n.up_ && n.proto_) n.proto_->overheard(from, frame);
+            });
+        }
+    };
     if (linkUpAt(from, to, start) && !(loss_ > 0 && lossRng_.uniform() < loss_)) {
         const double at = start + dur + propagation(from, to, start);
         emit(now_, tx, from, to, a, b, at, &frame);
         schedule(at, [this, to, from, frame] { arrive(to, from, frame); });
+        overhear();
         return;
     }
     // Unicast to a receiver out of reach: the MAC retries, then reports
@@ -708,6 +726,7 @@ void World::transmit(Node& n, int to, Frame frame) {
     const double failAt = start + kMacRetries * dur;
     n.busyUntil_ = failAt;
     emit(now_, tx, from, to, a, b, failAt, &frame);
+    overhear();
     schedule(failAt, [this, from, to, frame] {
         Node& me = *nodes_[from];
         const bool data = frame.kind == FrameKind::Data;
