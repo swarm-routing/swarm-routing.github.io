@@ -1286,7 +1286,7 @@
       "tagline": "Immutable, reproducible benchmark datasets: every number traceable to its image, commits and seeds.",
       "summary": [
         "benchmarks holds the org's evidence: the raw marker lines of every 20-seed run (`##CONFIG##`, `##RUN##`, `##PROV##`, …), the paired statistical verdicts recomputed from them, and a **manifest** for every run pinning the base `ns3-dev` image by tag and digest, the campaign image by digest, every module commit, the harness, the scenarios, the seeds and the exact commands. A validator (`tools/validate_run.py`) checks every run against the manifest schema on every PR. No manifest, no merge.",
-        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository. Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. The paired verdicts, release-triggered runs and suites are planned, and the Colony Arena's leaderboard (site#12) will be regenerated from the verdicts by a script, never typed by hand."
+        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository; pre-org AntHocNet cells are kept apart as a frozen `legacy/` archive, imported from AntHocNet's release tags (ADR-0003). Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. The paired verdicts, release-triggered runs and suites are planned, and the Colony Arena's leaderboard (site#12) will be regenerated from the verdicts by a script, never typed by hand."
       ],
       "links": [
         [
@@ -1353,8 +1353,14 @@
         ],
         [
           "tools/",
-          "validate_run.py (the validator CI runs) and its tests; release/ (dist.sh, runs_notes.py: each release's runs into CHANGELOG.md)",
+          "validate_run.py (the validator CI runs) and its tests; import_anthocnet.py (one family of AntHocNet's cells into legacy/); release/ (dist.sh, runs_notes.py: each release's runs into CHANGELOG.md)",
           "MIT OR GPL-2.0-only",
+          "present"
+        ],
+        [
+          "legacy/<source>/<cell>/",
+          "pre-org cells, each the file an AntHocNet release tag published + its manifest (ADR-0003); verdicts never read it",
+          "GPL-2.0-only",
           "present"
         ],
         [
@@ -1372,6 +1378,10 @@
         [
           "benchmarks AGENTS.md at v0.1.0: what the repository is, its layout and rules",
           "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/AGENTS.md"
+        ],
+        [
+          "benchmarks AGENTS.md on main after v0.1.0 (d16e205): legacy/, ADR-0003",
+          "https://github.com/swarm-routing/benchmarks/blob/d16e205a66cdbed7f594089379a2d9ed9c53f0dd/AGENTS.md"
         ],
         [
           "benchmarks CHANGELOG.md at v0.1.0: the first dataset release and how to cite a number",
@@ -2012,7 +2022,7 @@
       "packages": [
         "runs/<date>-<campaign>/",
         "verdicts/ (planned)",
-        "schemas/, tools/validate_run.py, tools/release/"
+        "schemas/, legacy/, tools/validate_run.py, tools/release/"
       ],
       "licence": "tools/: MIT OR GPL-2.0-only; data and docs: GPL-2.0-only"
     },
