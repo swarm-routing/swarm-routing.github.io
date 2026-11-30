@@ -18,6 +18,7 @@
 //   name       the protocol, as its module is named: BeeAdHoc -> beeadhoc.js, createBeeAdHoc
 //   kinds      { wire type: inspect()'s counter name }: the `a` of a TxAnt row of the event log
 //   kindField  the field of decode()'s JSON that holds the wire type
+//   decoded    the kinds decode() must be shown on real messages of (left out: every kind)
 //   control    what its control messages are called, in the plural ("ants")
 //   routes     (node, info) => '' or what is wrong with inspect()'s routes on that node
 //   routesAre  what a valid route is, for the check's name; noRoutes: why a module may report
@@ -84,14 +85,13 @@ export async function moduleTest(spec) {
         }
       }
       if (world === 'manet' && !samples.length) {
-        const kept = new Set();
-        for (let id = ants.length - 1; id >= 0 && samples.length < 8; id--) {
-          if (kept.has(ants[id]) && samples.length >= 3) continue;
-          const bytes = w.antBytes(id);
-          if (!bytes.length) break;  // older than the X-ray keeps (its last 512 transmissions)
-          kept.add(ants[id]);
-          samples.push(bytes);
-        }
+        // One of each kind first (the newest the X-ray still keeps: its last 512
+        // transmissions), then the newest of any kind, up to eight.
+        const newest = [], seen = new Set();
+        for (let id = ants.length - 1; id >= 0 && w.antBytes(id).length; id--) newest.push(id);
+        const take = newest.filter((id) => !seen.has(ants[id]) && seen.add(ants[id]));
+        for (const id of newest) if (take.length < 8 && !take.includes(id)) take.push(id);
+        for (const id of take) samples.push(w.antBytes(id));
       }
       const out = `${stats.join(',')} ants=${w.antTransmissions()} types=${ants.join('')}`;
       w.delete();
@@ -131,6 +131,10 @@ export async function moduleTest(spec) {
     const fromModule = samples.map((b) => M.decode(b));
     const found = [...new Set(fromModule.map((s) => kinds[JSON.parse(s)[spec.kindField]]))].sort();
     check(`decode(): ${samples.length} messages (${found.join(', ')}) read the same natively and in the module`, samples.length > 0 && fromModule.every((s, i) => s === fromNative[i] && JSON.parse(s).ok), `${fromModule[0]} vs ${fromNative[0]}`);
+    // Every kind the description names must be among them: a change in the traffic must not
+    // quietly drop a decoder's case.
+    const need = spec.decoded || Object.values(kinds);
+    check(`decode(): the messages cover ${need.join(', ')}`, need.every((k) => found.includes(k)), `only ${found.join(', ')}`);
     check(`decode(): bytes that are ${spec.notControlAre} are refused`, spec.notControl.every((bytes) => JSON.parse(M.decode(bytes)).ok === false));
     // The native reader takes whole bytes in hex only.
     const odd = execFileSync(native, ['--decode'], { input: `${lines[0]}f\nzz\n`, encoding: 'utf8' }).trim().split('\n');

@@ -10,6 +10,9 @@ await moduleTest({
   name: 'HOPNET',
   kinds: { 0: 'internal', 1: 'external', 2: 'backward', 3: 'notification', 4: 'error' },  // the ant's wire type
   kindField: 'type',
+  // What the manet's last 512 transmissions hold at 40 s: internal and backward ants. External,
+  // notification and error ants are not among them, so decode() is not shown on a real one here.
+  decoded: ['internal', 'backward'],
   control: 'ants',
   routes: () => '',  // the glue reports none yet
   routesAre: 'reports no route it cannot stand for',
