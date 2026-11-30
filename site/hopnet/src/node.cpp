@@ -295,7 +295,7 @@ void HopnetNode::resume(NodeAddress dest) {
 void HopnetNode::discard(NodeAddress dest) {
     for (auto it = waiting_.begin(); it != waiting_.end();) {
         if (it->header.destination == dest) {
-            host_.dropped(it->packet, DropReason::NoRoute);
+            host_.dropped(it->packet, DropReason::RepairDiscard);
             it = waiting_.erase(it);
         } else {
             ++it;
