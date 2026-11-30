@@ -16,7 +16,7 @@ of ARA's is copied here, and nothing here chooses a next hop (golden rule 10).
 | `tools/protocol_parity.sh ara` (in `tools/`, shared with every protocol) | builds the runner natively and to WebAssembly and requires byte-identical traces |
 | `site/js/protocol.js` | the play page's descriptor for ARA (see "The page") |
 | `test/page.mjs` | what `/ARA/` must say, for `test/protocol-smoke.mjs` (the page in Chromium: ARA's ants go out and packets arrive in three worlds, the inspector and the X-ray read them, axe, a phone, Portuguese) |
-| `test/module.test.mjs` | the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
+| `test/module.test.mjs` | what is ARA's own for `test/protocol-module.mjs`, the module in Node: ARA delivers, a world is the same however it is sliced and whether or not it is inspected, the tunables contract, `decode` against the native codec |
 | `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## What the glue does with a data packet
