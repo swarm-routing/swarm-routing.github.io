@@ -5,7 +5,7 @@
 #   /                  the Colony Arena hub          (site/hub, tools/render_hub.py)
 #   /<Project>/        a space per org project       (site/hub/projects.json)
 #   /AntHocNet/        AntHocNet's game, /docs/, /api/ (site/anthocnet on the pinned commit)
-#   /ARA/              ARA in the game's shell         (site/ara on the pinned commit, tools/protocol_page.py)
+#   /ARA/, /BeeAdHoc/  each in the game's shell        (site/ara, site/beeadhoc on the pinned commits, tools/protocol_page.py)
 #   /llms{,-full}.txt  the site for language models (tools/llms_txt.py, llmstxt.org)
 # AntHocNet's core/, docs/ and API headers come from swarm-routing/AntHocNet at
 # the commit in protocols.lock; this repo's site/anthocnet/ is laid over that
@@ -57,9 +57,9 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # tools/protocol_parity.sh.
   ara=${ARA_SRC:-$ROOT/build/src/ARA}
   pin ARA "$ara" "${ARA_SRC:-}"
-  # BeeAdHoc: its core/ at the pin, for tools/protocol_parity.sh. It has no
-  # page yet, so nothing of it is assembled here.
-  pin BeeAdHoc "${BEEADHOC_SRC:-$ROOT/build/src/BeeAdHoc}" "${BEEADHOC_SRC:-}"
+  # BeeAdHoc: its core/ at the pin, likewise.
+  bee=${BEEADHOC_SRC:-$ROOT/build/src/BeeAdHoc}
+  pin BeeAdHoc "$bee" "${BEEADHOC_SRC:-}"
   rm -rf "$src/web"
   cp -r site/anthocnet "$src/web"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
@@ -69,6 +69,10 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   emcmake cmake -S site/ara -B build/ara/wasm -DCMAKE_BUILD_TYPE=Release -DARA_SRC="$ara" >/dev/null
   cmake --build build/ara/wasm -j"$(nproc)" --target ara >/dev/null
   python3 tools/protocol_page.py ARA build/ara/wasm "$OUT/ARA"
+  # /BeeAdHoc/: the same shell with BeeAdHoc's own module.
+  emcmake cmake -S site/beeadhoc -B build/beeadhoc/wasm -DCMAKE_BUILD_TYPE=Release -DBEEADHOC_SRC="$bee" >/dev/null
+  cmake --build build/beeadhoc/wasm -j"$(nproc)" --target beeadhoc >/dev/null
+  python3 tools/protocol_page.py BeeAdHoc build/beeadhoc/wasm "$OUT/BeeAdHoc"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.

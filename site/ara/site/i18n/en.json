@@ -1,0 +1,58 @@
+{
+  "crumb": {
+    "project": "ARA"
+  },
+  "ui": {
+    "title": "Play — ARA — Colony Arena",
+    "description": "A field of phones, drones, cars and satellites running ARA's own routing core, compiled to WebAssembly: move them, switch them off, launch flows, and watch the forward and backward ants find the routes.",
+    "hub": {
+      "kicker": "ARA · free play",
+      "title": "Watch the ants find the way",
+      "intro": "Every device on this field runs ARA's own routing code. You break the network. The ants find another way."
+    },
+    "inspHint": "Pick <b>Inspect</b> and click a node to read what it has sent.",
+    "mapHelp": "Keyboard: 1 to 5 pick a tool; [ and ] select the previous or next node; arrow keys move the selected node (or pan); o switches it off or on; Q and E rotate; plus and minus zoom; space pauses. Every event is also written to the log below the map.",
+    "foot": {
+      "note": "Nothing measured in this game is a benchmark number."
+    }
+  },
+  "app": {
+    "legend": {
+      "reactive": "forward ant (FANT)",
+      "backward": "backward ant (BANT)",
+      "pheromone": "pheromone (brighter: more)",
+      "route": "strongest trail"
+    },
+    "news": {
+      "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. The packet looks for another way.",
+      "down": "Node {n} goes dark. Its neighbours find out when a packet to it gets no answer.",
+      "up": "Node {n} is back on the air, with nothing remembered.",
+      "built": "Node {n} built and on the air. It learns a route when an ant passes."
+    },
+    "insp": {
+      "trail": "pheromone ϕ",
+      "caption": "Toward node {d}, as ARA's core reads its trails now",
+      "noteDist": "The last column is the hop the core takes for the next data packet: the strongest trail. With statistical path selection on, it is each trail's share of the pheromone.",
+      "noteNone": "No trail toward this destination: a packet here is dropped while the ants search."
+    }
+  },
+  "engine": {
+    "kind": {
+      "reactive": "forward ant (FANT)",
+      "backward": "backward ant (BANT)"
+    }
+  },
+  "xray": {
+    "type": {
+      "fant": "forward ants (FANT)",
+      "bant": "backward ants (BANT)"
+    },
+    "fieldsCaption": "The fields, as ARA's own codec (decodeAnt) reads these bytes",
+    "note": "Every ant the adapter sends is written by ARA's encodeAnt; the game keeps a copy of the last 512 for this view. Nothing reads the copy to decide anything."
+  },
+  "world": {
+    "manet": {
+      "blurb": "30 phones on an open field. Twenty are carried around (random waypoint, 3–15 m/s: walking to cycling) and leave footprints; ten stay put. Links appear and break as people move, and the ants go out again when a route is lost."
+    }
+  }
+}

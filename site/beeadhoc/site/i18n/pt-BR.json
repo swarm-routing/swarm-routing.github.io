@@ -1,0 +1,77 @@
+{
+  "crumb": {
+    "project": "BeeAdHoc"
+  },
+  "ui": {
+    "title": "Jogar — BeeAdHoc — Colony Arena",
+    "description": "Um campo de celulares, drones, carros e satélites rodando o próprio núcleo de roteamento do BeeAdHoc, compilado para WebAssembly: mova-os, desligue-os, crie fluxos e veja as batedoras encontrarem as rotas que as forrageiras depois voam.",
+    "hub": {
+      "kicker": "BeeAdHoc · jogo livre",
+      "title": "Veja as abelhas acharem o caminho",
+      "intro": "Cada aparelho neste campo roda o próprio código de roteamento do BeeAdHoc. Você quebra a rede. As batedoras acham outro caminho."
+    },
+    "inspHint": "Escolha <b>Inspecionar</b> e clique num nó para ler o que ele enviou.",
+    "mapHelp": "Teclado: 1 a 5 escolhem uma ferramenta; [ e ] selecionam o nó anterior ou o próximo; as setas movem o nó selecionado (ou deslocam a vista); o liga ou desliga o nó; Q e E giram; mais e menos aproximam e afastam; espaço pausa. Cada evento também é escrito no diário, abaixo do mapa.",
+    "speed1": "Ritmo de abelha: 0,05×",
+    "stepTitle": "Avançar até a próxima abelha ou pacote (.)",
+    "st": {
+      "budget": "Custo de controle: transmissões de batedoras e enxames por pacote entregue (a sobrecarga de roteamento, NRL)"
+    },
+    "mast": "O Diário da Colmeia",
+    "log": "Diário das abelhas",
+    "logf": {
+      "ants": "abelhas"
+    },
+    "foot": {
+      "note": "Nada medido neste jogo é um número de benchmark."
+    }
+  },
+  "app": {
+    "legend": {
+      "reactive": "batedora de ida",
+      "backward": "batedora de volta",
+      "proactive": "enxame (forrageiras voltando para casa)",
+      "data": "pacote de dados (uma forrageira o leva)"
+    },
+    "st": {
+      "ants": "abelhas {n}"
+    },
+    "log": {
+      "routeAdd": "n{n}: nova forrageira em direção a n{a}, primeiro salto n{p}",
+      "routeDel": "n{n}: uma forrageira em direção a n{a} via n{p} se foi"
+    },
+    "news": {
+      "newFlow": "Novo serviço: o fluxo {id} vai levar dois pacotes por segundo do nó {src} ao nó {dst}. Uma batedora sai para achar o caminho.",
+      "firstDelivery": "O fluxo {id} está aberto: o primeiro pacote chegou ao nó {n} em {ms} ms, por uma rota que uma batedora encontrou.",
+      "islCut": "Enlace entre satélites {a}–{b} cortado. As batedoras vão achar o caminho mais longo.",
+      "txfail": "O enlace {n}–{p} caiu: o rádio do nó {n} não teve resposta. As forrageiras que começavam por esse salto se foram.",
+      "down": "O nó {n} sai do ar. Os vizinhos descobrem quando um pacote para ele fica sem resposta.",
+      "up": "O nó {n} voltou ao ar.",
+      "built": "Nó {n} construído e no ar. Ele aprende uma rota quando uma de suas batedoras volta."
+    }
+  },
+  "engine": {
+    "kind": {
+      "reactive": "batedora de ida",
+      "backward": "batedora de volta",
+      "proactive": "enxame"
+    }
+  },
+  "xray": {
+    "type": {
+      "scout": "batedoras de ida",
+      "backscout": "batedoras de volta",
+      "swarm": "enxames"
+    },
+    "title": "Abelha #{id}",
+    "recent": "Raio X das últimas batedoras e enxames deste nó:",
+    "gone": "Esta saiu do buffer do raio X (ele guarda as últimas 512 transmissões). Pause antes, ou escolha uma recente a partir de um nó.",
+    "fieldsCaption": "Os campos, como os próprios codecs do BeeAdHoc (decodeScout, decodeSwarm) leem estes bytes",
+    "note": "Toda batedora e todo enxame que o adaptador envia é escrito pelo encodeScout ou pelo encodeSwarm do BeeAdHoc; o jogo guarda uma cópia dos últimos 512 para esta vista. Nada lê a cópia para decidir coisa alguma."
+  },
+  "world": {
+    "manet": {
+      "blurb": "30 celulares num campo aberto. Vinte são carregados por pessoas (random waypoint, 3–15 m/s: de caminhada a bicicleta) e deixam pegadas; dez ficam parados. Enlaces surgem e caem conforme as pessoas se movem, e uma batedora sai de novo quando um nó fica sem forrageira para um destino."
+    }
+  }
+}

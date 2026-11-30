@@ -282,6 +282,10 @@
       ],
       "links": [
         [
+          "Play in the browser",
+          "/BeeAdHoc/"
+        ],
+        [
           "Repository",
           "https://github.com/swarm-routing/BeeAdHoc"
         ],

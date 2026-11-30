@@ -17,6 +17,17 @@ of BeeAdHoc's is copied here, and nothing here chooses a route (golden rule 10).
 | `test/module.test.mjs` | the module in Node: BeeAdHoc delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codecs |
 | `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
 
+## The page
+
+`/BeeAdHoc/` is the game's shell (`site/anthocnet/site/`) with BeeAdHoc's own
+module, `site/js/protocol.js` (how the map draws a scout and a swarm, the
+X-ray's fields) and words (`site/i18n/<lang>.json`, put under `"beeadhoc"` in
+the page's language files), put together by `tools/protocol_page.py`. A forward scout
+is drawn as the ant that searches, a backward scout as the one that walks
+home, a swarm as the winged one; foragers ride inside data packets, so they
+are not drawn apart. `test/page.mjs` is what the page must say, for
+`test/protocol-smoke.mjs` (Chromium, day and night, axe, a phone, Portuguese).
+
 ## What the glue does with a data packet
 
 Call for call what BeeAdHoc's ns-3 adapter does
@@ -41,8 +52,6 @@ defaults; every packet rides the energy foragers, as there:
 
 ## What is not here yet
 
-- **A page.** The module is here (`beeadhoc.js`); the page in the game's
-  shell follows, as ARA's did.
 - **Routes in the inspector.** `inspect()` reports the packets held and the
   scouts and swarms sent. The forager store has no const way to list its
   foragers (`size()` and `count()` need the destination and say nothing of
@@ -55,6 +64,8 @@ source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: d
 tools/build-site.sh build/site        # fetches BeeAdHoc at the pin into build/src/BeeAdHoc
 FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
 node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
+# the page, with the pinned browser tools resolvable from the working directory (docs/development.md)
+node "$repo/test/protocol-smoke.mjs" "$repo/build/site" BeeAdHoc
 ```
 
 BeeAdHoc's core calls no libm function and uses none of swarm-core's, so its
