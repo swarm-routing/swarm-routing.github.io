@@ -178,7 +178,7 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   const cases = [
     ['no-such-page', []],
     ['deep/er/no-such-page/', []],
-    ['Termite/', ['/projects/Termite/']],  // a protocol with no page of its own yet (ARA has one: /ARA/)
+    ['HOPNET/', ['/projects/HOPNET/']],  // a protocol with no page of its own yet (ARA has one: /ARA/)
     ['beeadhoc', ['/projects/BeeAdHoc/']],
     ['projects/ARAA/', ['/projects/ARA/']],
     ['.github/', ['/projects/org-commons/']],
@@ -209,7 +209,7 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   }
   for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390 px', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
-      const { page, errors } = await visit('Termite/', scheme, viewport);
+      const { page, errors } = await visit('HOPNET/', scheme, viewport);
       const found = await axe(page);
       for (const v of found) fail(`404 (${scheme}, ${name}): axe ${v.impact} ${v.id}: ${v.help} [${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}]`);
       for (const e of errors) fail(`404 (${scheme}, ${name}): ${e}`);
@@ -220,7 +220,11 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   if (FILES.has('/AntHocNet/learn/index.html')) {
     const { page, errors } = await open('AntHocNet/learn/', 'light');
     const at = new URL(page.url()).pathname;
-    if (at !== '/AntHocNet/' || errors.length) { bad++; fail(`/AntHocNet/learn/ (an old address): ended at ${at} ${errors.join(' | ')}`); }
+    // The page replaces its location from a script in its head, sometimes before its own load
+    // has ended; Chromium then reports that one request as failed (aborted). Leaving the old
+    // address is what is asked for, so that request is no error; any other is.
+    const others = errors.filter((e) => e !== `request failed: ${base}AntHocNet/learn/`);
+    if (at !== '/AntHocNet/' || others.length) { bad++; fail(`/AntHocNet/learn/ (an old address): ended at ${at} ${others.join(' | ')}`); }
     await page.close();
   }
   if (!bad) console.log(`ok: 404 page — ${cases.length} missing addresses: top bar, hub navigation, the project or place a near miss meant, AntHocNet's places under /AntHocNet/; axe clean day and night at two widths`);

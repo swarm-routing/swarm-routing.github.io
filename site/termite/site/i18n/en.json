@@ -1,0 +1,79 @@
+{
+  "crumb": {
+    "project": "Termite"
+  },
+  "ui": {
+    "title": "Play — Termite — Colony Arena",
+    "description": "A field of phones, drones, cars and satellites running Termite's own routing core, compiled to WebAssembly: move them, switch them off, launch flows, and watch every packet lay the pheromone the next one follows.",
+    "hub": {
+      "kicker": "Termite · free play",
+      "title": "Watch the trails build themselves",
+      "intro": "Every device on this field runs Termite's own routing code. Every packet a node hears leaves pheromone. You break the network. The trails move."
+    },
+    "inspHint": "Pick <b>Inspect</b> and click a node to read what it has sent.",
+    "mapHelp": "Keyboard: 1 to 5 pick a tool; [ and ] select the previous or next node; arrow keys move the selected node (or pan); o switches it off or on; Q and E rotate; plus and minus zoom; space pauses. Every event is also written to the log below the map.",
+    "speed1": "Termite pace: 0.05×",
+    "stepTitle": "Step to the next control packet or data packet (.)",
+    "st": {
+      "budget": "Control budget: control packets sent per delivered packet (the routing overhead, NRL)"
+    },
+    "log": "Termite log",
+    "logf": {
+      "ants": "control"
+    },
+    "foot": {
+      "note": "Nothing measured in this game is a benchmark number."
+    }
+  },
+  "app": {
+    "legend": {
+      "hello": "hello (a beacon)",
+      "reactive": "route request (RREQ)",
+      "backward": "route reply (RREP)",
+      "proactive": "seed (it wanders to spread a trail)",
+      "data": "data packet (it lays pheromone too)"
+    },
+    "st": {
+      "ants": "control {n}"
+    },
+    "log": {
+      "routeAdd": "n{n}: a new trail toward n{a}, over n{p}",
+      "routeDel": "n{n}: the trail toward n{a} over n{p} is gone"
+    },
+    "news": {
+      "newFlow": "New service: flow {id} will carry two packets a second from node {src} to node {dst}. Route requests go out to find the way.",
+      "firstDelivery": "Flow {id} is open: the first packet reached node {n} in {ms} ms, along a trail earlier packets laid.",
+      "islCut": "Inter-satellite link {a}–{b} cut. The trails will move to the long way round.",
+      "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. Its trails over that neighbour are gone.",
+      "down": "Node {n} goes dark. Its neighbours find out when a packet to it gets no answer.",
+      "up": "Node {n} is back on the air.",
+      "built": "Node {n} built and on the air. It learns its neighbours from what it hears."
+    }
+  },
+  "engine": {
+    "kind": {
+      "hello": "hello",
+      "reactive": "route request (RREQ)",
+      "backward": "route reply (RREP)",
+      "proactive": "seed"
+    }
+  },
+  "xray": {
+    "type": {
+      "hello": "hellos",
+      "seed": "seeds",
+      "rreq": "route requests (RREQ)",
+      "rrep": "route replies (RREP)"
+    },
+    "title": "Packet #{id}",
+    "recent": "X-ray this node's last control packets:",
+    "gone": "This one left the X-ray buffer (it keeps the last 512 transmissions). Pause sooner, or pick a recent one from a node.",
+    "fieldsCaption": "The fields, as Termite's own codec (decodePacket) reads these bytes",
+    "note": "Every control packet the adapter sends is written by Termite's encodePacket; the game keeps a copy of the last 512 for this view. Nothing reads the copy to decide anything."
+  },
+  "world": {
+    "manet": {
+      "blurb": "30 phones on an open field. Twenty are carried around (random waypoint, 3–15 m/s: walking to cycling) and leave footprints; ten stay put. Links appear and break as people move. Termite learns from traffic: on a quiet field the first packets wait, and the trails grow as packets are heard."
+    }
+  }
+}

@@ -384,6 +384,10 @@
       ],
       "links": [
         [
+          "Play in the browser",
+          "/Termite/"
+        ],
+        [
           "Repository",
           "https://github.com/swarm-routing/Termite"
         ],
