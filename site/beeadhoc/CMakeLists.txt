@@ -23,10 +23,8 @@ set(BEEADHOC_SRC "" CACHE PATH "A checkout of swarm-routing/BeeAdHoc at the prot
 if(NOT EXISTS "${BEEADHOC_SRC}/core/beeadhoc-router.h")
   message(FATAL_ERROR "BEEADHOC_SRC=${BEEADHOC_SRC} is not a checkout of swarm-routing/BeeAdHoc")
 endif()
-# The world every protocol plays in. It lives beside AntHocNet's adapter
-# until it moves to site/sim/ (ADR-0002, the step after AntHocNet's CI
-# fetches that directory).
-set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
+# The world every protocol plays in: site/sim/ (ADR-0002).
+set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../sim)
 
 # swarm-core, at the release BeeAdHoc's own swarm-core.lock names; or
 # SWARM_CORE_DIR=<swarm-core checkout>/core for a local copy (offline). One

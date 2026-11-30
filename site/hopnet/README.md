@@ -13,7 +13,7 @@ of HOPNET's is copied here, and nothing here chooses a route (golden rule 10).
 |------|------|
 | `include/hopnet_web/node.h`, `src/node.cpp` | `HopnetNode`: the core's ports (clock, random stream, link state, observer) over `arena_sim::IHost`, the packets waiting for a route or a local repair, and the data plane the core's outcomes ask for; `hopnet_web::World`, the world with HOPNET at every node, and its tunables |
 | `src/trace_main.cpp` | `hopnet-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner |
-| `CMakeLists.txt` | the two builds; the world's sources come from `../anthocnet/` until they move to `site/sim/` |
+| `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## What the glue does
 

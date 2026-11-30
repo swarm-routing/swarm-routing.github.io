@@ -216,7 +216,8 @@ against every `core/` PR there. Whatever moves must keep that working.
 ## As built
 
 What the code settled, where it differs from the sketch in item 2. The header
-is `site/anthocnet/include/arena_sim/world.h` until the move to `site/sim/`.
+is `site/sim/include/arena_sim/world.h` (it was under `site/anthocnet/` until
+step 17).
 
 **Step 1 (the seam, inside `site/anthocnet/`).** `world.cpp` is the world and
 includes no protocol header; `node.cpp` is AntHocNet's glue (`AntNode`), and
@@ -549,3 +550,21 @@ shell, built as the others:
   next step for this page.
 - **With this, the four protocols of #13's order play in the browser**
   (ARA, BeeAdHoc, Termite, HOPNET), each from its own `core/` at a pin.
+
+**Step 17 (the split: the world is `site/sim/`, items 1 and 9).** The world's
+sources moved out of AntHocNet's adapter: `site/sim/include/arena_sim/`
+(`world.h`, `scenarios.h`, `trace.h`, `bindings.h`) and `site/sim/src/`
+(`world.cpp`, `scenarios.cpp`), with their history (`git mv`, no line
+changed). Every protocol's build reads `../sim` from its own directory:
+
+- **In this repository** `site/<name>/CMakeLists.txt` sets `SIM` to
+  `../sim`, AntHocNet's included (`site/anthocnet/CMakeLists.txt`).
+- **In the AntHocNet checkout** the adapter is `web/` and the world `sim/`
+  beside it: `tools/build-site.sh` copies both, and AntHocNet's own CI
+  fetches both from one site commit (`tools/checks/fetch-site-web.sh`,
+  swarm-routing/AntHocNet#1295, which this step waited for). The adapter's
+  CMake fails with a message naming the missing directory when `../sim` is
+  not there.
+- **Nothing a run prints changed:** AntHocNet's traces equal the baseline on
+  seeds 1, 2, 7 and 42, and the other protocols' parity passes in its CI
+  form.

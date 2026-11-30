@@ -18,7 +18,7 @@ A second protocol follows the same steps under `site/<protocol>/` (#13).
 | Part | Where it comes from | What it does |
 |------|---------------------|--------------|
 | The routing core | AntHocNet `core/src/{pheromone_table,pheromone_engine,ant_history,ant_message_codec,ant_router_logic,link_metric_registry}.cpp` and `core/include/`, at the pinned commit, unmodified | every routing decision: ants, pheromone, next-hop choice, the wire codec |
-| The browser adapter | this repository, `site/anthocnet/src/` (`world.cpp`, `node.cpp`, `scenarios.cpp`, `bindings.cpp`) | the world, mobility and radio, which name no protocol (ADR-0002); AntHocNet's glue class, which carries out the core's decisions; the built-in scenarios; the Embind binding |
+| The browser adapter | this repository, `site/sim/` (the world every protocol plays in: `world.cpp`, `scenarios.cpp`) and `site/anthocnet/src/` (`node.cpp`, `bindings.cpp`) | the world, mobility and radio, which name no protocol (ADR-0002); AntHocNet's glue class, which carries out the core's decisions; the built-in scenarios; the Embind binding |
 | The game | this repository, `site/anthocnet/site/` | draws what the WebAssembly module reports; no routing logic (AntHocNet ADR-0021, golden rule 10 here) |
 
 The build is `site/anthocnet/CMakeLists.txt`. It compiles the core sources
@@ -78,8 +78,9 @@ Parity runs:
 - on every pull request here, against the pinned core (`pages.yml`);
 - on every pull request to AntHocNet, against that pull request's `core/`.
   AntHocNet's CI fetches this repository's `site/anthocnet/` at `main` into a
-  git-ignored `web/` (`tools/checks/fetch-site-web.sh`) and runs the same
-  script.
+  git-ignored `web/`, and `site/sim/` (the world) from the same commit into
+  `sim/` beside it (`tools/checks/fetch-site-web.sh`,
+  swarm-routing/AntHocNet#1295), and runs the same script.
 
 A `core/` change that breaks parity therefore fails in AntHocNet before it can
 be pinned here.

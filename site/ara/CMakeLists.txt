@@ -23,10 +23,8 @@ set(ARA_SRC "" CACHE PATH "A checkout of swarm-routing/ARA at the protocols.lock
 if(NOT EXISTS "${ARA_SRC}/core/ara-router.h")
   message(FATAL_ERROR "ARA_SRC=${ARA_SRC} is not a checkout of swarm-routing/ARA")
 endif()
-# The world every protocol plays in. It lives beside AntHocNet's adapter
-# until it moves to site/sim/ (ADR-0002, the step after AntHocNet's CI
-# fetches that directory).
-set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../anthocnet)
+# The world every protocol plays in: site/sim/ (ADR-0002).
+set(SIM ${CMAKE_CURRENT_SOURCE_DIR}/../sim)
 
 # swarm-core, at the release ARA's own swarm-core.lock names; or
 # SWARM_CORE_DIR=<swarm-core checkout>/core for a local copy (offline). One
