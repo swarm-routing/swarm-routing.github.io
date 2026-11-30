@@ -389,3 +389,19 @@ commit of its `main`, Q3 on #372) and its trace runner. One script,
   every frame's bytes on seeds 1, 2, 7 and 42.
 - **`inspect()` reports no routes yet:** the forager store has no const way
   to list its foragers.
+
+**Step 9 (BeeAdHoc's module, item 4).** `site/beeadhoc/src/bindings.cpp` builds
+`beeadhoc.js` + `beeadhoc.wasm` (`createBeeAdHoc`) on the shared world surface
+(`arena_sim/bindings.h`, item 4), with nothing added to that surface:
+
+- **`decode(bytes)`** reads a scout or a swarm with the core's own
+  `decodeScout` / `decodeSwarm` (`bee_web/xray.h`); the byte after the version
+  tells them apart, as in BeeAdHoc's ns-3 adapter. The native runner prints
+  the same JSON for the same bytes (`beeadhoc-web-trace --decode`), and
+  `site/beeadhoc/test/module.test.mjs` compares the two on real messages of
+  all three kinds.
+- **`trails` is false**, so a page built on this module shows no routes
+  table, as ARA's does at v0.3.0; it becomes true by the pin alone once
+  BeeAdHoc's core can list its foragers.
+- **`inspect()` is checked against the event log**: the scouts, backward
+  scouts and swarms each node sent, by name, on three worlds.

@@ -27,6 +27,10 @@ NAME=${1:?usage: protocol_parity.sh <name> <checkout> [seconds] [seeds]}
 SRC=$(cd "${2:?usage: protocol_parity.sh <name> <checkout> [seconds] [seeds]}" && pwd)
 SECONDS_RUN=${3:-120}
 SEEDS=${4:-"1 2 7 42"}
+# No seed, no comparison: a run that compared nothing must not say PASS.
+# shellcheck disable=SC2086  # the seeds are a list on purpose
+set -- $SEEDS
+[ "$#" -gt 0 ] || { echo "protocol_parity.sh: no seed in '$SEEDS'" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 HERE=$ROOT/site/$NAME
 [ -f "$HERE/CMakeLists.txt" ] || { echo "protocol_parity.sh: no site/$NAME/CMakeLists.txt" >&2; exit 2; }
@@ -49,9 +53,11 @@ for s in $SEEDS; do
     if cmp -s "$OUT/native-$s.txt" "$OUT/wasm-$s.txt"; then
         echo "ok: seed $s — $lines trace lines byte-identical"
     else
-        echo "FAIL: seed $s — native and WASM traces differ:"
-        diff "$OUT/native-$s.txt" "$OUT/wasm-$s.txt" | head -20
         fail=1
+        echo "FAIL: seed $s — native and WASM traces differ:"
+        # diff exits 1 on a difference: it must not end the run before the
+        # frames and the other seeds are compared.
+        diff "$OUT/native-$s.txt" "$OUT/wasm-$s.txt" | head -20 || true
     fi
     "$BUILD/native/$TRACE" --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
     node "$BUILD/wasm/$TRACE.js" --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
@@ -77,12 +83,14 @@ done
 # on some seed of the run. (Not on every seed, as AntHocNet's floor asks: a
 # protocol that holds no packet while it looks for a route, as ARA, can pass
 # a seed with nothing delivered in a world that is partitioned most of the time.)
+sort -u "$OUT/scenarios.txt" > "$OUT/names.txt"  # a command of its own: its failure stops the run
+[ -s "$OUT/names.txt" ] || { echo "FAIL: the traces name no scenario"; fail=1; }
 while read -r name; do
     grep -qx "$name" "$OUT/delivered.txt" || {
         echo "FAIL: scenario $name delivered nothing on any of the seeds ($SEEDS)"
         fail=1
     }
-done < <(sort -u "$OUT/scenarios.txt")
+done < "$OUT/names.txt"
 if [ "$fail" -ne 0 ]; then
     echo "$NAME parity: FAIL"
     exit 1
