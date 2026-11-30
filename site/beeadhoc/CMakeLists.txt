@@ -48,6 +48,13 @@ target_link_libraries(bee_web PUBLIC beeadhoc::core)
 add_executable(beeadhoc-web-trace src/trace_main.cpp)
 target_link_libraries(beeadhoc-web-trace bee_web)
 
+# The glue against the recording host (arena_sim/test_host.h, #443): each node
+# goes off at each of its sends. Native only, run by tools/protocol_parity.sh.
+if(NOT EMSCRIPTEN)
+  add_executable(beeadhoc-web-glue-test test/glue_test.cpp)
+  target_link_libraries(beeadhoc-web-glue-test bee_web)
+endif()
+
 if(EMSCRIPTEN)
   target_link_options(beeadhoc-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)

@@ -13,6 +13,7 @@ of HOPNET's is copied here, and nothing here chooses a route (golden rule 10).
 |------|------|
 | `include/hopnet_web/node.h`, `src/node.cpp` | `HopnetNode`: the core's ports (clock, random stream, link state, observer) over `arena_sim::IHost`, the packets waiting for a route or a local repair, and the data plane the core's outcomes ask for; `hopnet_web::World`, the world with HOPNET at every node, and its tunables |
 | `src/trace_main.cpp` | `hopnet-web-trace`: every built-in scenario, the same seeds and interactions as AntHocNet's runner |
+| `test/glue_test.cpp` | `hopnet-web-glue-test` (native): the glue against the recording host (`arena_sim/test_host.h`): on a line of four and on a diamond whose link breaks, each node goes off at each of its sends, and must then deliver nothing, send no data and hold no packet. `tools/protocol_parity.sh` runs it |
 | `CMakeLists.txt` | the two builds; the world's sources are `../sim/` (`site/sim/`) |
 
 ## What the glue does

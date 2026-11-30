@@ -2,21 +2,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 /**
- * Termite's glue against a host made here, for what no world reaches: a
- * battery that ends inside one call of the core.
+ * Termite's glue against the recording host (arena_sim/test_host.h, #443).
  *
- * Termite's core releases the packets it holds inside onReceive(), before it
- * returns the decision for the frame just heard. When a released frame is the
- * node's last (the host turns off while sending it), the decision that comes
- * back must not be carried out: an off node delivers nothing and sends no
- * more data; the packet is reported as lost with the node (NodeOff).
+ * First the case no world reaches (#442): Termite's core releases the packets
+ * it holds inside onReceive(), before it returns the decision for the frame
+ * just heard. When a released frame is the node's last (the host turns off
+ * while sending it), the decision that comes back must not be carried out: an
+ * off node delivers nothing and sends no more data; the packet is reported as
+ * lost with the node (NodeOff).
  *
- * Usage: termite-web-glue-test   (exit 0: every check passed)
+ * Then the sweep every glue gets: on a line of four nodes, and on a diamond
+ * whose link breaks so that sends fail, Termite's own core runs, and each node
+ * in turn goes off while it sends each of its frames.
+ *
+ * Usage: termite-web-glue-test   (exit 0: every check passed; tools/protocol_parity.sh runs it)
  */
 #include <cstdio>
-#include <functional>
-#include <vector>
+#include <memory>
 
+#include "arena_sim/test_host.h"
 #include "termite_web/node.h"
 
 namespace {
@@ -25,43 +29,10 @@ using arena_sim::DataPacket;
 using arena_sim::DropReason;
 using arena_sim::Frame;
 using arena_sim::FrameKind;
+using arena_sim::test::RecordingHost;
 namespace core = termite::core;
 
-/// A host that records what the glue asks of it, and can lose its battery
-/// while it sends its next data frame, as arena_sim::World does.
-struct Host final : arena_sim::IHost {
-    arena_sim::IProtocolNode* node = nullptr;
-    bool on = true;
-    bool dieOnDataSend = false;
-    int dataSent = 0, controlSent = 0, delivered = 0, queuedCount = 0;
-    std::vector<DropReason> drops;
-
-    int id() const override { return 1; }
-    double now() const override { return 0.0; }
-    bool up() const override { return on; }
-    double uniform() override { return 0.5; }
-    int uniformInt(int) override { return 0; }
-    double jitter() override { return 0.0; }
-    void schedule(double, std::function<void()>) override {}  // no timer runs here
-    void scheduleAt(double, std::function<void()>) override {}
-    void send(int, Frame frame) override {
-        if (frame.kind == FrameKind::Control) {
-            ++controlSent;
-            return;
-        }
-        ++dataSent;
-        if (dieOnDataSend && on) {
-            on = false;  // this frame emptied the battery
-            node->poweredOff();
-        }
-    }
-    void deliver(const DataPacket&, int) override { ++delivered; }
-    void dropped(const DataPacket&, DropReason reason) override { drops.push_back(reason); }
-    void queued(const DataPacket&) override { ++queuedCount; }
-    void routeChanged(int, int, bool) override {}
-    double energyFraction() const override { return 1.0; }
-    bool kinematics(arena_sim::Kinematics&) const override { return false; }
-};
+const core::Config kConfig;  // the core's defaults; the nodes keep a reference
 
 int failed = 0;
 void check(const char* name, bool ok) {
@@ -73,10 +44,9 @@ void check(const char* name, bool ok) {
 /// addressed to itself: the core learns the way to 5, releases the held
 /// packet, and returns Deliver for the frame. `dies`: the released frame is
 /// the node's last.
-Host run(bool dies) {
-    Host host;
-    const core::Config config;
-    termite_web::TermiteNode node(host, config);
+RecordingHost run(bool dies) {
+    RecordingHost host(1);
+    termite_web::TermiteNode node(host, kConfig);
     host.node = &node;
     node.start();
 
@@ -103,24 +73,32 @@ Host run(bool dies) {
     in.data.dst = 1;
     in.data.ttl = 16;
 
-    host.dieOnDataSend = dies;
+    if (dies) {  // the next data frame empties the battery
+        host.dataOnly = true;
+        host.offAtSend = host.sends + 1;
+    }
     node.receive(5, in);
+    host.node = nullptr;  // the node goes out of scope here
     return host;
 }
 
 }  // namespace
 
 int main() {
-    const Host stays = run(false);
+    const RecordingHost stays = run(false);
     check("held, then released: the packet for 5 was held and went out when 5 was heard",
-          stays.queuedCount == 1 && stays.dataSent == 1);
-    check("a node that stays on delivers the frame it was sent", stays.delivered == 1 && stays.drops.empty());
+          stays.before.queued == 1 && stays.before.dataSent == 1);
+    check("a node that stays on delivers the frame it was sent", stays.before.delivered == 1 && stays.before.drops.empty());
 
-    const Host dies = run(true);
-    check("the released frame was the node's last", dies.dataSent == 1 && !dies.on);
-    check("an off node delivers nothing", dies.delivered == 0);
+    const RecordingHost dies = run(true);
+    check("the released frame was the node's last", dies.before.dataSent == 1 && !dies.on);
+    check("an off node delivers nothing", dies.before.delivered + dies.after.delivered == 0);
     check("the frame it was sent is lost with the node (NodeOff)",
-          dies.drops.size() == 1 && dies.drops[0] == DropReason::NodeOff);
+          dies.after.drops.size() == 1 && dies.after.drops[0] == DropReason::NodeOff);
+
+    failed += arena_sim::test::sweepAll("Termite", [](arena_sim::IHost& host, int) {
+        return std::unique_ptr<arena_sim::IProtocolNode>(new termite_web::TermiteNode(host, kConfig));
+    });
 
     std::printf(failed ? "termite glue: FAIL (%d)\n" : "termite glue: PASS\n", failed);
     return failed ? 1 : 0;

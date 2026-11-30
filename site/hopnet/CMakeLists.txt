@@ -48,6 +48,13 @@ target_link_libraries(hopnet_web PUBLIC hopnet::core)
 add_executable(hopnet-web-trace src/trace_main.cpp)
 target_link_libraries(hopnet-web-trace hopnet_web)
 
+# The glue against the recording host (arena_sim/test_host.h, #443): each node
+# goes off at each of its sends. Native only, run by tools/protocol_parity.sh.
+if(NOT EMSCRIPTEN)
+  add_executable(hopnet-web-glue-test test/glue_test.cpp)
+  target_link_libraries(hopnet-web-glue-test hopnet_web)
+endif()
+
 if(EMSCRIPTEN)
   target_link_options(hopnet-web-trace PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1
                       -sNODERAWFS=1)

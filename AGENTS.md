@@ -12,7 +12,7 @@ before changing anything. Org-wide conventions:
 ```
 protocols.lock        protocol -> repo, 40-char commit, tag (ADR-0001); bump by PR only (release-sync.yml's bot/lock PR, or tools/lock.py bump)
 site/anthocnet/       AntHocNet's web/ (adapter src, game, shell, tests), moved as-is; overlaid onto the pinned checkout as its web/
-site/sim/             the world every protocol plays in (ADR-0002): include/arena_sim/ (world.h: IHost, IProtocolNode, Frame, Inspector; scenarios, trace, bindings), src/world.cpp, src/scenarios.cpp; laid beside web/ as sim/ in the AntHocNet checkout
+site/sim/             the world every protocol plays in (ADR-0002): include/arena_sim/ (world.h: IHost, IProtocolNode, Frame, Inspector; scenarios, trace, bindings; test_host.h, for the glue tests only: a recording IHost and a small bench that turns a node off at any of its sends, #443), src/world.cpp, src/scenarios.cpp; laid beside web/ as sim/ in the AntHocNet checkout
 site/ara/             ARA's glue (src/node.cpp over ARA's own core/ at the pin), its trace runner, module and tests, and site/js/protocol.js: what /ARA/ puts in the game's shell (ADR-0002)
 site/beeadhoc/        BeeAdHoc's glue (src/node.cpp over its own core/ at the pin), its trace runner, module and tests, and site/js/protocol.js: what /BeeAdHoc/ puts in the game's shell; parity by tools/protocol_parity.sh
 site/termite/         Termite's glue (src/node.cpp over its own core/ at the pin; it overhears, IProtocolNode::overhears), its trace runner, module and tests, and site/js/protocol.js: what /Termite/ puts in the game's shell; parity by tools/protocol_parity.sh
