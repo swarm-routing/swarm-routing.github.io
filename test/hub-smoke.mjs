@@ -220,7 +220,11 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   if (FILES.has('/AntHocNet/learn/index.html')) {
     const { page, errors } = await open('AntHocNet/learn/', 'light');
     const at = new URL(page.url()).pathname;
-    if (at !== '/AntHocNet/' || errors.length) { bad++; fail(`/AntHocNet/learn/ (an old address): ended at ${at} ${errors.join(' | ')}`); }
+    // The page replaces its location from a script in its head, sometimes before its own load
+    // has ended; Chromium then reports that one request as failed (aborted). Leaving the old
+    // address is what is asked for, so that request is no error; any other is.
+    const others = errors.filter((e) => e !== `request failed: ${base}AntHocNet/learn/`);
+    if (at !== '/AntHocNet/' || others.length) { bad++; fail(`/AntHocNet/learn/ (an old address): ended at ${at} ${others.join(' | ')}`); }
     await page.close();
   }
   if (!bad) console.log(`ok: 404 page — ${cases.length} missing addresses: top bar, hub navigation, the project or place a near miss meant, AntHocNet's places under /AntHocNet/; axe clean day and night at two widths`);
