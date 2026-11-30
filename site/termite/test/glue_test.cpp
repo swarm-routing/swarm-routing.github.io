@@ -91,7 +91,8 @@ int main() {
     check("a node that stays on delivers the frame it was sent", stays.before.delivered == 1 && stays.before.drops.empty());
 
     const RecordingHost dies = run(true);
-    check("the released frame was the node's last", dies.before.dataSent == 1 && !dies.on);
+    check("the released frame was the node's last, and no data frame followed it",
+          dies.before.dataSent == 1 && dies.after.dataSent == 0 && !dies.on);
     check("an off node delivers nothing", dies.before.delivered + dies.after.delivered == 0);
     check("the frame it was sent is lost with the node (NodeOff)",
           dies.after.drops.size() == 1 && dies.after.drops[0] == DropReason::NodeOff);

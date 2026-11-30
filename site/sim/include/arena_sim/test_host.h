@@ -49,7 +49,8 @@ struct Record {
 
 class RecordingHost final : public IHost {
 public:
-    RecordingHost(int id, Bench* bench = nullptr) : id_(id), bench_(bench), state_(0x9e3779b97f4a7c15ULL * (id + 1)) {}
+    RecordingHost(int id, Bench* bench = nullptr)
+        : id_(id), bench_(bench), core_(0x9e3779b97f4a7c15ULL * (id + 1)), timer_(0xc2b2ae3d27d4eb4fULL * (id + 1)) {}
 
     /// The node this host serves: its poweredOff() runs when the host goes off.
     IProtocolNode* node = nullptr;
@@ -61,14 +62,16 @@ public:
     bool dataOnly = false;
     int sends = 0;      ///< frames counted toward offAtSend
     double offTime = -1;  ///< when it went off
+    int heldOff = 0;      ///< the most packets inspect() showed held while off, after any event
     double clock = 0;   ///< time, when there is no bench
 
     int id() const override { return id_; }
     double now() const override;
     bool up() const override { return on; }
-    double uniform() override { return next(); }
-    int uniformInt(int n) override { return n > 0 ? static_cast<int>(next() * n) % n : 0; }
-    double jitter() override { return next(); }
+    // Two streams, as World's: a timer's jitter never moves a core draw.
+    double uniform() override { return next(core_); }
+    int uniformInt(int n) override { return n > 0 ? static_cast<int>(next(core_) * n) % n : 0; }
+    double jitter() override { return next(timer_); }
     void schedule(double delay, std::function<void()> fn) override;
     void scheduleAt(double when, std::function<void()> fn) override;
     void send(int to, Frame frame) override;
@@ -93,8 +96,8 @@ public:
 
 private:
     Record& rec() { return on ? before : after; }
-    double next() {  // splitmix64: one stream per host, fixed by its id
-        std::uint64_t z = (state_ += 0x9e3779b97f4a7c15ULL);
+    static double next(std::uint64_t& state) {  // splitmix64, seeded per host and stream
+        std::uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
         z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
         z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
         z ^= z >> 31;
@@ -103,7 +106,7 @@ private:
 
     int id_;
     Bench* bench_;
-    std::uint64_t state_;
+    std::uint64_t core_, timer_;
 };
 
 /// Nodes 0..n-1 on a graph; by default a line, where node i hears i-1 and i+1.
@@ -158,6 +161,9 @@ public:
             std::function<void()> fn = std::move(it->second);
             queue_.erase(it);
             fn();
+            // After each event, what a node that is off still holds, by its own inspect()
+            for (std::size_t i = 0; i < nodes_.size(); ++i)
+                if (!hosts_[i]->on) hosts_[i]->heldOff = std::max(hosts_[i]->heldOff, heldBy(*nodes_[i]));
         }
         now_ = until;
     }
@@ -170,11 +176,12 @@ public:
                 if (reach(n)) at(now_ + kHop, [this, n, from, f] { arrive(n, from, f); });
             return;
         }
+        // A unicast is heard by the sender's other neighbours, whether it reaches its addressee or not (as World).
+        for (int n = 0; n < size(); ++n)
+            if (reach(n) && n != to) at(now_ + kHop, [this, n, from, f] { overhear(n, from, f); });
         if (reach(to)) {
             if (f.kind == FrameKind::Data) ++carried_[{std::min(from, to), std::max(from, to)}];
             at(now_ + kHop, [this, to, from, f] { arrive(to, from, f); });
-            for (int n = 0; n < size(); ++n)  // a unicast is heard by the sender's other neighbours
-                if (reach(n) && n != to) at(now_ + kHop, [this, n, from, f] { overhear(n, from, f); });
         } else {
             at(now_ + kMacGiveUp, [this, from, to, f] {
                 RecordingHost& me = host(from);
@@ -189,6 +196,17 @@ public:
     }
 
 private:
+    static int heldBy(const IProtocolNode& node) {
+        struct Held final : Inspector {
+            int n = 0;
+            void route(int, int, double, double, const char*) override {}
+            void hint(int, int, double, const char*) override {}
+            void held(int packets) override { n += packets; }
+            void counter(const char*, std::uint64_t) override {}
+        } in;
+        node.inspect(in);
+        return in.n;
+    }
     void arrive(int n, int from, const Frame& f) {
         RecordingHost& h = host(n);
         if (!h.on) {
@@ -251,11 +269,13 @@ inline std::vector<Shape> shapes() {
 /// The off-node question, asked of one glue at every send of every node.
 ///
 /// `make(host, i)` builds node i's glue on `host`. On `shape`, the two ends
-/// send `packets` data packets each way, `gap` seconds apart, for `seconds`. First a run where no node goes off, which must
-/// deliver; then, for every node and every k up to the number of frames that
-/// node sent in that run, a run where it goes off while sending its k-th.
-/// After it is off, its glue must deliver nothing, send no data and hold no
-/// packet; every packet it drops then is dropped as NodeOff, but one: the
+/// send `packets` data packets each way, `gap` seconds apart, for `seconds`.
+/// First a run where no node goes off, which must deliver; then, for every
+/// node and every k up to the number of frames that node sent in that run, a
+/// run where it goes off while sending its k-th. After it is off, its glue must
+/// deliver nothing, send no data, queue nothing, and hold no packet (its own
+/// inspect(), read after every event of the run); every packet it drops then
+/// is dropped as NodeOff, but one: the
 /// packet in hand when the call began may keep the NoRoute the core had
 /// already decided for it (a source that holds nothing while its discovery
 /// starts, as ARA's), dropped at the instant the node went off.
@@ -270,7 +290,7 @@ SweepResult sweep(const char* name, Make make, const Shape& shape, int packets =
     using NodePtr = std::unique_ptr<IProtocolNode>;
     int failedOn = 0;
     auto runOnce = [&](int victim, int k, std::vector<Record>& befores, std::vector<Record>& afters, bool& wentOff,
-                       int& lateNoRoute) {
+                       int& lateNoRoute, int& heldOff) {
         Bench b(nodes, shape.edges);
         std::vector<NodePtr> owned;
         std::vector<IProtocolNode*> raw;
@@ -311,6 +331,7 @@ SweepResult sweep(const char* name, Make make, const Shape& shape, int packets =
             afters.push_back(b.host(i).after);
         }
         wentOff = victim >= 0 && !b.host(victim).on;
+        heldOff = victim >= 0 ? b.host(victim).heldOff : 0;
         if (victim < 0) failedOn = b.failedSends;
         lateNoRoute = 0;  // NoRoute drops after going off, other than at that instant
         if (victim >= 0) {
@@ -323,8 +344,8 @@ SweepResult sweep(const char* name, Make make, const Shape& shape, int packets =
     SweepResult res;
     std::vector<Record> befores, afters;
     bool wentOff = false;
-    int lateNoRoute = 0;
-    runOnce(-1, 0, befores, afters, wentOff, lateNoRoute);
+    int lateNoRoute = 0, heldOff = 0;
+    runOnce(-1, 0, befores, afters, wentOff, lateNoRoute, heldOff);
     res.failedSendsOn = failedOn;
     std::vector<int> sendsOf;
     for (int i = 0; i < nodes; ++i) {
@@ -334,10 +355,10 @@ SweepResult sweep(const char* name, Make make, const Shape& shape, int packets =
     int printed = 0;
     for (int victim = 0; victim < nodes; ++victim) {
         for (int k = 1; k <= sendsOf[static_cast<std::size_t>(victim)]; ++k) {
-            runOnce(victim, k, befores, afters, wentOff, lateNoRoute);
+            runOnce(victim, k, befores, afters, wentOff, lateNoRoute, heldOff);
             ++res.runs;
             const Record& a = afters[static_cast<std::size_t>(victim)];
-            bool ok = wentOff && a.delivered == 0 && a.dataSent == 0 && a.queued == 0;
+            bool ok = wentOff && a.delivered == 0 && a.dataSent == 0 && a.queued == 0 && heldOff == 0;
             int noRoute = 0;
             for (DropReason r : a.drops) {
                 if (r == DropReason::NoRoute) ++noRoute;
@@ -347,8 +368,8 @@ SweepResult sweep(const char* name, Make make, const Shape& shape, int packets =
             if (!ok) {
                 ++res.failures;
                 if (printed++ < printLimit) {
-                    std::printf("     %s, %s: node %d off at its send %d: after, %d delivered, %d data sent, %d held, dropped [",
-                                name, shape.name.c_str(), victim, k, a.delivered, a.dataSent, a.queued);
+                    std::printf("     %s, %s: node %d off at its send %d: after, %d delivered, %d data sent, %d queued, %d held, dropped [",
+                                name, shape.name.c_str(), victim, k, a.delivered, a.dataSent, a.queued, heldOff);
                     for (DropReason r : a.drops) std::printf(" %d", static_cast<int>(r));
                     std::printf(" ]%s\n", wentOff ? "" : " (never went off)");
                 }
