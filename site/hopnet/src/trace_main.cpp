@@ -11,18 +11,40 @@
  * Usage: hopnet-web-trace [--frames] [seconds=60] [seed=1]
  *        --frames: print each frame's length and a hash of its bytes in place
  *        of what the protocol decoded from it (ADR-0002 item 3)
+ *        hopnet-web-trace --decode   (hex ant bytes per stdin line -> the
+ *        X-ray's JSON, what the module's decode() returns)
  */
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <string>
 #include <vector>
 
 #include "arena_sim/scenarios.h"
 #include "arena_sim/trace.h"
 #include "hopnet_web/node.h"
+#include "hopnet_web/xray.h"
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--decode") == 0) {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            // Whole bytes in hex, or the line is no message.
+            if (line.size() % 2 != 0 ||
+                line.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+                std::printf("{\"ok\":false}\n");
+                continue;
+            }
+            std::vector<std::uint8_t> bytes;
+            for (std::size_t i = 0; i + 1 < line.size(); i += 2) {
+                bytes.push_back(static_cast<std::uint8_t>(
+                    std::strtoul(line.substr(i, 2).c_str(), nullptr, 16)));
+            }
+            std::printf("%s\n", hopnet_web::antJson(bytes).c_str());
+        }
+        return 0;
+    }
     const bool frames = argc > 1 && std::strcmp(argv[1], "--frames") == 0;
     if (frames) {
         --argc;

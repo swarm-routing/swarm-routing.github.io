@@ -43,9 +43,21 @@ Call for call what HOPNET's ns-3 adapter does
   so the core takes its `Config::defaultHopTime` for a hop, as its
   `IntraZone::edgeTime` says for an unknown service time.
 
+## The module and the page
+
+| File | What |
+|------|------|
+| `include/hopnet_web/xray.h` | `antJson`: an ant's bytes read by the core's own `decode`, the module's `decode` |
+| `src/bindings.cpp` | the module a page loads (`hopnet.js` + `hopnet.wasm`, `createHOPNET`): HOPNET's `World` on the shared world surface (`arena_sim/bindings.h`), `decode`, the `trails` constant |
+| `test/module.test.mjs` | the module in Node: HOPNET delivers, a world is the same however it is sliced and whether or not it is inspected, `inspect()` counts what the event log shows, the tunables contract, `decode` against the native codec |
+| `site/js/protocol.js`, `site/i18n/<lang>.json` | how the map draws the five ants, the X-ray's fields, and the page's own words |
+| `test/page.mjs` | what `/HOPNET/` must say, for `test/protocol-smoke.mjs` |
+
+`/HOPNET/` is the game's shell (`site/anthocnet/site/`) with those, put
+together by `tools/protocol_page.py`.
+
 ## What is not here yet
 
-- **A module and a page.** They follow, as the other protocols' did.
 - **Routes in the inspector.** `inspect()` reports the packets waiting and
   the ants sent by type. The tables have const readers
   (`IntraZone::table()`, `InterZone::table()`).
@@ -56,6 +68,12 @@ Call for call what HOPNET's ns-3 adapter does
 source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches HOPNET at the pin into build/src/HOPNET
 tools/protocol_parity.sh hopnet build/src/HOPNET 120 "1 2 7 42"
+node site/hopnet/test/module.test.mjs build/hopnet/wasm build/hopnet/native/hopnet-web-trace
+# the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
+repo=$PWD; pw=$(mktemp -d)
+cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
+(cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
+  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" HOPNET)
 ```
 
 The decision trace is the gate. HOPNET's core calls no libm function of its

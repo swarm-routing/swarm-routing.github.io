@@ -1,0 +1,70 @@
+{
+  "crumb": {
+    "project": "HOPNET"
+  },
+  "ui": {
+    "title": "Play — HOPNET — Colony Arena",
+    "description": "A field of phones, drones, cars and satellites running HOPNET's own routing core, compiled to WebAssembly: move them, switch them off, launch flows, and watch ants keep each node's zone known and hop from zone to zone to find the rest.",
+    "hub": {
+      "kicker": "HOPNET · free play",
+      "title": "Watch the ants hop between zones",
+      "intro": "Every device on this field runs HOPNET's own routing code. Each node keeps its zone known; beyond it, ants hop from border to border. You break the network. The ants repair the route."
+    },
+    "inspHint": "Pick <b>Inspect</b> and click a node to read what it has sent.",
+    "mapHelp": "Keyboard: 1 to 5 pick a tool; [ and ] select the previous or next node; arrow keys move the selected node (or pan); o switches it off or on; Q and E rotate; plus and minus zoom; space pauses. Every event is also written to the log below the map.",
+    "tool": {
+      "inspectTitle": "Inspect (1): click a node to read what it has sent"
+    },
+    "foot": {
+      "note": "Nothing measured in this game is a benchmark number."
+    }
+  },
+  "app": {
+    "toolHint": {
+      "inspect": "Inspect: click a node to read what it has sent."
+    },
+    "legend": {
+      "proactive": "internal forward ant (it keeps the zone known)",
+      "reactive": "external forward ant (it searches beyond the zone)",
+      "backward": "backward ant",
+      "repair": "notification ant (a repaired route)",
+      "linkfail": "error ant (a broken route)"
+    },
+    "log": {
+      "routeAdd": "n{n}: a new route toward n{a}, over n{p}",
+      "routeDel": "n{n}: the route toward n{a} over n{p} is gone"
+    },
+    "news": {
+      "newFlow": "New service: flow {id} will carry two packets a second from node {src} to node {dst}. Inside the zone the route is known; beyond it, ants go out to find it.",
+      "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. The packet takes another way, or waits for a local repair.",
+      "down": "Node {n} goes dark. Its neighbours find out when its ants stop or a packet to it gets no answer.",
+      "up": "Node {n} is back on the air.",
+      "built": "Node {n} built and on the air. It learns its zone from the internal ants it hears."
+    }
+  },
+  "engine": {
+    "kind": {
+      "proactive": "internal forward ant",
+      "reactive": "external forward ant",
+      "backward": "backward ant",
+      "repair": "notification ant",
+      "linkfail": "error ant"
+    }
+  },
+  "xray": {
+    "type": {
+      "internal": "internal forward ants",
+      "external": "external forward ants",
+      "backward": "backward ants",
+      "notification": "notification ants",
+      "error": "error ants"
+    },
+    "fieldsCaption": "The fields, as HOPNET's own codec (decode) reads these bytes",
+    "note": "Every ant the adapter sends is written by HOPNET's encode; the game keeps a copy of the last 512 for this view. Nothing reads the copy to decide anything."
+  },
+  "world": {
+    "manet": {
+      "blurb": "30 phones on an open field. Twenty are carried around (random waypoint, 3–15 m/s: walking to cycling) and leave footprints; ten stay put. Links appear and break as people move. Each node's internal ants keep its two-hop zone known; a destination beyond it is found by ants that hop from zone border to zone border."
+    }
+  }
+}

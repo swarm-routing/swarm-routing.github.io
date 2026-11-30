@@ -530,3 +530,22 @@ it as it stands:
 - **Frames are reported, not gating** (it selects through swarm-core:
   swarm-routing/swarm-core#113, #400). At the pin the two builds agree on
   every frame's bytes on seeds 1, 2, 7 and 42.
+
+**Step 16 (HOPNET's module and page, items 4, 7 and 8).** `hopnet.js` +
+`hopnet.wasm` on the shared world surface, and `/HOPNET/` in the game's
+shell, built as the others:
+
+- **`decode(bytes)`** reads an ant with the core's own `decode`
+  (`hopnet_web/xray.h`); the ant's time is printed in whole microseconds, so
+  the native runner (`hopnet-web-trace --decode`) and the module print the
+  same digits, compared on real ants by `site/hopnet/test/module.test.mjs`.
+- **How HOPNET is drawn** uses the kinds the map has: an internal forward
+  ant as the winged one that keeps routes sampled, an external forward ant
+  as the one that searches, a backward ant as the one that walks home, a
+  notification ant as the repair ant, an error ant as the link-failure
+  notice.
+- **No routes table yet** (`trails` is false): the zone's table and the
+  inter-zone routes have const readers; how the page shows two tables is the
+  next step for this page.
+- **With this, the four protocols of #13's order play in the browser**
+  (ARA, BeeAdHoc, Termite, HOPNET), each from its own `core/` at a pin.

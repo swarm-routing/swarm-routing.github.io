@@ -13,7 +13,7 @@
 | `site/ara/` | ARA's glue to the browser simulator and its parity runner, written here (ADR-0002); ARA's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/termite/` | Termite's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); Termite's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
-| `site/hopnet/` | HOPNET's glue to the browser simulator and its parity runner, written here (ADR-0002); HOPNET's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
+| `site/hopnet/` | HOPNET's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); HOPNET's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/hub/` | the Colony Arena hub: `projects.json`, styles, script | `GPL-2.0-only` |
 | `test/` | browser smokes: the hub and project spaces, and a protocol's play page | `GPL-2.0-only` |
 | `docs/` | ADRs, the pipeline record, prototypes (`docs/prototypes/`: storyboards, not shipped) | `GPL-2.0-only` |
