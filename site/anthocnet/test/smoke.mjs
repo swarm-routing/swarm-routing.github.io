@@ -1213,6 +1213,42 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
   else if (!shop) fail('offline: the Workshop did not open with the network off');
   else if (errors.length) fail(`offline: page errors: ${errors.join(' | ')}`);
   else console.log(`ok: offline — ${build} cached, the game reloads and delivers (${delivered}) and the Workshop opens with the network off`);
+  // The shell holds one language (#428): an English visit downloads no other language file.
+  await ctx.setOffline(false);
+  const others = await p.evaluate(async () => {
+    const keys = await caches.keys();
+    const cache = await caches.open(keys.find((k) => k.startsWith('ahn-game-')));
+    return (await cache.keys()).map((r) => new URL(r.url).pathname).filter((u) => /\/i18n\//.test(u) && !u.endsWith('/en.json'));
+  }).catch((e) => [e.message]);
+  if (others.length) fail(`offline: an English visit cached ${others.join(', ')}`);
+  else console.log('ok: offline — an English visit keeps English only');
+  await ctx.close();
+}
+
+// 5b. Offline in Portuguese (#428): the language a viewer uses is kept when it
+//     is first used, so the game also reloads in it with the network off.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { try { localStorage.setItem('ahn-lang', 'pt-BR'); } catch { /* none */ } });
+  await p.goto(base + '#manet?seed=1');
+  // Asked in a loop: the answer is a promise, which a waitForFunction predicate would take for a yes.
+  let kept = false;
+  for (let i = 0; i < 120 && !kept; i++) {
+    kept = await p.evaluate(async () => {
+      const key = (await caches.keys()).find((k) => k.startsWith('ahn-game-'));
+      // (The worker controls the page once it is active and has claimed it: only then does a reload reach it.)
+      return !!key && !!navigator.serviceWorker.controller && !!(await (await caches.open(key)).match(new URL('i18n/pt-BR.json', location.href).href));
+    }).catch(() => false);
+    if (!kept) await new Promise((r) => setTimeout(r, 250));
+  }
+  await ctx.setOffline(true);
+  await p.reload();
+  await p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 15000 }).catch(() => {});
+  const tools = await p.locator('.toolbox .titlebar').first().textContent().then((s) => s.trim()).catch(() => '');
+  if (!kept) fail('offline (pt-BR): the language in use was not cached');
+  else if (tools !== 'Ferramentas') fail(`offline (pt-BR): the page is not in Portuguese with the network off: tools title "${tools}"`);
+  else console.log('ok: offline — Portuguese, once used, reloads with the network off');
   await ctx.close();
 }
 

@@ -34,7 +34,15 @@ function pick() {
 async function fetchJson(name) {
   const r = await fetch(new URL(`../i18n/${name}.json`, import.meta.url));
   if (!r.ok) throw new Error(`i18n/${name}.json: HTTP ${r.status}`);
+  if (name !== 'en') keepOffline(name);
   return r.json();
+}
+
+// The offline shell precaches English only (sw.js): a first visit downloads one
+// language, not all of them. A language a viewer uses is kept from then on.
+function keepOffline(name) {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ keep: `i18n/${name}.json` })).catch(() => {});
 }
 
 /** Load the chosen language (and English under it), then translate the page. */

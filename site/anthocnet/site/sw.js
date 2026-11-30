@@ -8,11 +8,17 @@
 // hidden behind a stale copy; offline, the cached copy answers. The core
 // (anthocnet.js / .wasm) carries its content hash in the URL, so it is
 // cache-first. Everything else -- the docs, the API, search -- is not touched.
+//
+// English is precached; every other language file (LAZY) is cached when a
+// viewer first uses it (js/i18n.js asks, below), so a first visit downloads
+// one language. Once used, a language answers offline like the rest.
 const BUILD = '__AHN_BUILD__';
 const SHELL = __AHN_SHELL__;
+const LAZY = __AHN_LAZY__;
 const CACHE = `ahn-game-${BUILD}`;
 const scope = new URL(self.registration.scope);
-const shellPaths = new Set(SHELL.map((p) => new URL(p, scope).pathname));
+const lazyPaths = new Set(LAZY.map((p) => new URL(p, scope).pathname));
+const shellPaths = new Set([...SHELL.map((p) => new URL(p, scope).pathname), ...lazyPaths]);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -22,6 +28,13 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ahn-game-') && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+
+// js/i18n.js: "keep this language": only a file of LAZY, fetched once per build.
+self.addEventListener('message', (e) => {
+  const url = e.data && typeof e.data.keep === 'string' ? new URL(e.data.keep, scope) : null;
+  if (!url || url.origin !== scope.origin || !lazyPaths.has(url.pathname)) return;
+  e.waitUntil(caches.open(CACHE).then((c) => c.match(url.href).then((hit) => hit || c.add(url.href))).catch(() => {}));
 });
 
 self.addEventListener('fetch', (e) => {

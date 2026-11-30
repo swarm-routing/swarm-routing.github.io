@@ -8,6 +8,10 @@ Lists the game shell (the game pages, their scripts, styles and icon, the
 top bar's assets, the versioned WASM core), writes that list and a build id
 into <site-out>/sw.js, writes <site-out>/size-report.json, and exits non-zero
 when the shell exceeds web/size-budget.json. web/build-site.sh runs it last.
+
+The shell is what a first visit downloads: English is in it, every other
+language file (i18n/<lang>.json) is not. Those are listed apart (sw.js's
+LAZY), cached when a viewer first uses the language, and reported apart.
 """
 import gzip
 import hashlib
@@ -35,15 +39,20 @@ def main(out: str) -> int:
     if not m:
         sys.exit("site-manifest: js/engine.js has no versioned anthocnet.js import")
     v = m.group(1)
-    urls = [f"{f}?v={v}" if f in ("anthocnet.js", "anthocnet.wasm") else f for f in files]
+    # A first visit fetches one language: the others are cached on use (sw.js).
+    lazy = [f for f in files if f.startswith("i18n" + os.sep) and f != os.path.join("i18n", "en.json")]
+    urls = [f"{f}?v={v}" if f in ("anthocnet.js", "anthocnet.wasm") else f for f in files if f not in lazy]
 
     h = hashlib.sha256()
     raw = gz = 0
-    rows = []
+    rows, later = [], []
     for f in files:
         data = Path(out, f).read_bytes()
-        h.update(f.encode() + b"\0" + data)
+        h.update(f.encode() + b"\0" + data)  # every file, so a change to any language is a new build
         z = len(gzip.compress(data, 9, mtime=0))
+        if f in lazy:
+            later.append({"file": f, "bytes": len(data), "gzip": z})
+            continue
         raw += len(data)
         gz += z
         rows.append({"file": f, "bytes": len(data), "gzip": z})
@@ -51,18 +60,23 @@ def main(out: str) -> int:
 
     sw_path = os.path.join(out, "sw.js")
     sw = Path(sw_path).read_text(encoding="utf-8")
-    if "__AHN_BUILD__" not in sw or "__AHN_SHELL__" not in sw:
+    if "__AHN_BUILD__" not in sw or "__AHN_SHELL__" not in sw or "__AHN_LAZY__" not in sw:
         sys.exit("site-manifest: sw.js placeholders missing")
-    sw = sw.replace("'__AHN_BUILD__'", json.dumps(build)).replace("__AHN_SHELL__", json.dumps(urls))
+    sw = (sw.replace("'__AHN_BUILD__'", json.dumps(build)).replace("__AHN_SHELL__", json.dumps(urls))
+          .replace("__AHN_LAZY__", json.dumps([f.replace(os.sep, "/") for f in lazy])))
     Path(sw_path).write_text(sw, encoding="utf-8")
 
     budget = json.loads(Path(HERE, "size-budget.json").read_text())
-    report = {"build": build, "files": len(files), "raw_bytes": raw, "gzip_bytes": gz,
+    report = {"build": build, "files": len(rows), "raw_bytes": raw, "gzip_bytes": gz,
               "budget_raw_kb": budget["raw_kb"], "budget_gzip_kb": budget["gzip_kb"],
-              "largest": sorted(rows, key=lambda r: -r["bytes"])[:8]}
+              "largest": sorted(rows, key=lambda r: -r["bytes"])[:8],
+              "by_gzip": sorted(rows, key=lambda r: -r["gzip"]),
+              "on_use": later}
     Path(out, "size-report.json").write_text(json.dumps(report, indent=1))
-    print(f"game shell: {len(files)} files, {raw / 1024:.0f} KB raw / {gz / 1024:.0f} KB gzipped "
+    print(f"game shell: {len(rows)} files, {raw / 1024:.0f} KB raw / {gz / 1024:.0f} KB gzipped "
           f"(budget {budget['raw_kb']} / {budget['gzip_kb']} KB), offline build {build}")
+    for r in later:
+        print(f"  cached on use, not in the shell: {r['file']} ({r['bytes'] / 1024:.0f} KB raw / {r['gzip'] / 1024:.0f} KB gzipped)")
     over = [f"raw {raw / 1024:.0f} KB > {budget['raw_kb']} KB"] if raw > budget["raw_kb"] * 1024 else []
     over += [f"gzip {gz / 1024:.0f} KB > {budget['gzip_kb']} KB"] if gz > budget["gzip_kb"] * 1024 else []
     if over:
