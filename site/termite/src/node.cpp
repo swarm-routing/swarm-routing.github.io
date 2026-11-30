@@ -238,6 +238,14 @@ void TermiteNode::inspect(arena_sim::Inspector& out) const {
 
 void TermiteNode::carry(const Decision& d, const Header& in, const DataPacket& p, int arrival) {
     // The adapter's Carry.
+    if (!host_.up()) {
+        // The battery ended inside the core's call: the route request it sent
+        // for this packet, or the held packets a frame heard just released
+        // (release() runs before onReceive() returns), was the last thing
+        // this node sent. An off node delivers, forwards and holds nothing.
+        if (d.action != RouteAction::None) host_.dropped(p, DropReason::NodeOff);
+        return;
+    }
     switch (d.action) {
     case RouteAction::Unicast:
         if (d.message) sendData(p, *d.message, arrival);
@@ -250,12 +258,6 @@ void TermiteNode::carry(const Decision& d, const Header& in, const DataPacket& p
     case RouteAction::Queue:
         // Held with the header the core holds, until release() or discard().
         // The core bounds how many (Config::heldCapacity): it drops, not holds, past that.
-        if (!host_.up()) {
-            // The route request the core sent for it drained the battery: the
-            // node went off after poweredOff() emptied what it held.
-            host_.dropped(p, DropReason::NodeOff);
-            return;
-        }
         held_.push_back({d.message ? *d.message : in, p, arrival});
         host_.queued(p);
         return;
@@ -267,6 +269,12 @@ void TermiteNode::carry(const Decision& d, const Header& in, const DataPacket& p
 }
 
 void TermiteNode::sendData(DataPacket p, const Header& header, int arrival) {
+    if (!host_.up()) {
+        // Every path that sends data ends here (carry, release, txFailed):
+        // the world still transmits a data frame for a node that is off.
+        host_.dropped(p, DropReason::NodeOff);
+        return;
+    }
     if (--p.ttl <= 0) {
         host_.dropped(p, DropReason::Ttl);
         return;
