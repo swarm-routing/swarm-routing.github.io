@@ -292,6 +292,10 @@
         [
           "Epic BeeAdHoc#3",
           "https://github.com/swarm-routing/BeeAdHoc/issues/3"
+        ],
+        [
+          "Install guide",
+          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.4.0/docs/install.md"
         ]
       ],
       "facts": [
@@ -305,7 +309,7 @@
         ],
         [
           "ns-3 module",
-          "beeadhoc, on swarm-core"
+          "beeadhoc, on the ns-3 module swarm-core (swarm-adapter-ns3)"
         ],
         [
           "Metric",
@@ -335,7 +339,7 @@
         ],
         [
           "docs/",
-          "fidelity.md (every row against PG 460's Linux module), benchmarks/ (the anchor's verdict)",
+          "fidelity.md (every row against PG 460's Linux module, and read against GECCO 2005 and SIS 2005), benchmarks/ (the anchor's verdict), install.md (the vcpkg port beeadhoc-core and the ns-3 module)",
           "GPL-2.0-only",
           "present"
         ],
@@ -356,12 +360,24 @@
           "core/ alone, ns3/ on reusable-ns3-ci, the swarm-core pin, the benchmark cell",
           "GPL-2.0-only",
           "present"
+        ],
+        [
+          "swarm-core.lock",
+          "the swarm-core release core/ builds on",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "vcpkg.json, vcpkg-configuration.json",
+          "core/'s dependency on swarm-core's vcpkg port, from the org's registry",
+          "GPL-2.0-only",
+          "present"
         ]
       ],
       "sources": [
         [
-          "BeeAdHoc AGENTS.md at v0.2.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.2.0/AGENTS.md"
+          "BeeAdHoc AGENTS.md at v0.4.0: what the repository is, its layout",
+          "https://github.com/swarm-routing/BeeAdHoc/blob/v0.4.0/AGENTS.md"
         ],
         [
           "H. F. Wedde, M. Farooq et al., BeeAdHoc: an energy efficient routing algorithm for mobile ad hoc networks inspired by bee behavior, GECCO 2005.",
@@ -463,7 +479,8 @@
       "tagline": "Ants that hop between routing zones: proactive inside a zone, reactive between zones.",
       "summary": [
         "HOPNET (Wang, 2007 MSc thesis, University of Manitoba) crosses ant colony routing with **zone routing**. Each node keeps a zone of nodes within a few hops. Inside the zone, routes are kept **proactively**; towards a destination outside it, **forward ants hop from zone border to zone border** instead of flooding every node, and backward ants bring the path home.",
-        "It is the one published result found that benchmarks against AntHocNet directly, claiming better scaling, so its anchor pairs the two through sim-tools with the AntHocNet configuration pinned and stated. No AntHocNet code exists for it: `core/` is written fresh from the thesis."
+        "It is the one published result found that benchmarks against AntHocNet directly, claiming better scaling. No AntHocNet code exists for it: `core/` is written fresh from the thesis, and the ns-3 contrib module `hopnet` carries it out on swarm-core's `SwarmRoutingBase`. `core/` holds the intra-zone half (internal ants, IntraRT, neighbour discovery), the inter-zone half (bordercasting, external ants, InterRT, data forwarding) and the thesis's local repair (repair, notification and error ants).",
+        "**Its anchor against AntHocNet is not reproduced.** Three pre-registered pilot rounds ran HOPNET beside AntHocNet in the anchor's geometry and missed their threshold, so the anchor is recorded as a written infeasibility verdict: the anchor itself was not run, and HOPNET's numbers do not count in comparisons until an anchor passes. The implementation and every reading stay in the repository, behind their switches."
       ],
       "links": [
         [
@@ -473,6 +490,14 @@
         [
           "Repository",
           "https://github.com/swarm-routing/HOPNET"
+        ],
+        [
+          "Anchor verdict",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/anchor-verdict.md"
+        ],
+        [
+          "Fidelity sheet",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/fidelity.md"
         ],
         [
           "Plan .github#52",
@@ -493,8 +518,12 @@
           "intrazone proactive, interzone reactive"
         ],
         [
+          "ns-3 module",
+          "hopnet, on swarm-core"
+        ],
+        [
           "Anchor",
-          "HOPNET vs AntHocNet, paired"
+          "HOPNET vs AntHocNet: not reproduced (written infeasibility verdict)"
         ],
         [
           "Code",
@@ -504,30 +533,44 @@
       "tree": [
         [
           "core/",
-          "simulator-agnostic algorithm + unit tests",
+          "simulator-agnostic algorithm + unit tests (no ns-3 headers): the ant and data headers with their wire codecs, IntraRT and the intra-zone half, InterRT and the inter-zone half, the local repair; installs as the CMake package hopnet-core, on swarm-core's vcpkg port",
           "MIT OR GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
           "ns3/",
-          "contrib module hopnet: header codec, adapter, helper, examples, test suite",
+          "contrib module hopnet: header codec, adapter (IntraZone + InterZone per node on SwarmRoutingBase), helper, routing-bench arm, examples, test suite",
           "GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
           "docs/",
-          "fidelity sheet: zone radius, ant rates, the AntHocNet configuration compared against",
+          "fidelity.md (thesis section -> implementation, parameters with sources, the unknowns), anchor-verdict.md (the written infeasibility verdict), adr/",
           "GPL-2.0-only",
-          "planned"
+          "present"
         ],
         [
-          "docs/adr/",
-          "architecture decisions (template)",
+          "tools/bench/campaigns/",
+          "campaign plans: the change-test smoke and the anchor's pilot rounds",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "swarm-core.lock",
+          "the swarm-core release core/ builds on",
           "GPL-2.0-only",
           "present"
         ]
       ],
       "sources": [
+        [
+          "HOPNET AGENTS.md at v0.3.0: what the repository is, its layout, the anchor's outcome",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/AGENTS.md"
+        ],
+        [
+          "HOPNET docs/anchor-verdict.md at v0.3.0: the written infeasibility verdict",
+          "https://github.com/swarm-routing/HOPNET/blob/v0.3.0/docs/anchor-verdict.md"
+        ],
         [
           "J. Wang, HOPNET: a hybrid ant colony optimization routing algorithm for mobile ad hoc network, MSc thesis, University of Manitoba, 2007.",
           "https://mspace.lib.umanitoba.ca/bitstream/1993/20935/1/Wang_HOPNET_a.pdf"
@@ -895,6 +938,7 @@
       "summary": [
         "sim-tools is where protocols meet on equal terms. The `routing-bench` module (moved from AntHocNet as-is) is the comparison harness: every protocol, ours or a comparator, registers as an **arm** through its own `helper/<module>-bench-arms.cc`, and no arm is special-cased. It also holds the measurement itself today: the topology oracle (BFS-reachable delivery ratio, path stretch) and the drop book (PHY/MAC/ARP/TTL/loop root causes). A run prints the versioned marker lines `##CONFIG##`, `##RUN##`, `##BENCH##`, `##DIAG##`, `##PROV##` and `##PERF##`. Each arm runs in its own process by default (`--isolateArms`), and a run whose simulated time stops advancing, a zero-time event storm like NS3-001, stops after `--livelockEvents` events at one instant instead of running until the job times out.",
         "The `ns3-tool` CLI (`compare`, `sweep`, `diagnose`, `scaffold`) fronts the Python readers (stdlib only): they parse those lines and do the statistics, per-seed paired deltas over at least 20 seeds and a scripted noise verdict, never an eyeballed one, checked byte-identical against fixture cells from AntHocNet. `ns3-campaign` runs a multi-protocol campaign: one image, every cell pulled by digest, each keyed over every pinned input; it also runs a protocol repository's change-test plans, where a never-published smoke plan may name its image by a rolling tag that the first dispatch resolves to a digest the whole campaign keeps. The CLI and marker contract v1 are frozen: fields, commands and options are only appended, and a breaking change waits for contract v2.",
+        "**The network-family catalogue** (`scenarios/`) describes the harness's presets: one directory per family (manet, fanet, vanet, static-mesh, disaster, and the preset-free legacy cells) with its preset, preflight rules and anchors, each value sourced, and a \"configure it with ns-3\" page per family under `docs/families/`. `ns3-tool sweep --family` and `ns3-scenario-check` read it; `routing-bench` never does. `routing-compare --failures` scripts node and link failures, identical for every arm, and `ns3/patches/` holds the patches to upstream ns-3's own source, one directory per ns-3 bug. The user guide, `docs/bring-your-own-protocol.md`, takes a protocol from the released packages to a 20-seed paired comparison.",
         "Planned next: non-intrusive probes as their own module (the oracle and the drop book extracted), the satellite harnesses on the arm registry, and the non-swarm comparator arms, each its own module under `ns3/arms/`. Whether the universal arenas of the original plan stay is an open decision.",
         "**Renamed from ns3-tools on 2026-11-22** (ROADMAP phase 0). It owns orchestration and statistics for every simulator (ROADMAP decision 24): the simulator-agnostic runner, the seed sweeps, the shared telemetry schema and the statistics; its per-simulator directories hold only launch configs and trace normalizers, never adapter code. The release, the `ns3-tools.lock` pin and PyPI's `ns3-tools` keep their names. It also keeps the org's register of upstream ns-3 bugs (`docs/ns3-bugs.md`, `NS3-NNN`), each with its RCAPA under `docs/ns3-rcapa/`."
       ],
@@ -905,11 +949,19 @@
         ],
         [
           "Marker contract",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/docs/markers.md"
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/markers.md"
         ],
         [
           "ns-3 bug register",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/docs/ns3-bugs.md"
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/ns3-bugs.md"
+        ],
+        [
+          "Bring your own protocol",
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/bring-your-own-protocol.md"
+        ],
+        [
+          "Network families",
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/scenarios/README.md"
         ],
         [
           "Comparators sim-tools#15",
@@ -938,6 +990,10 @@
           "paired, >= 20 seeds, scripted noise verdict"
         ],
         [
+          "Families",
+          "scenarios/: manet, fanet, vanet, static-mesh, disaster, legacy"
+        ],
+        [
           "Probes (planned)",
           "read trace sources only; output byte-identical with or without"
         ]
@@ -946,6 +1002,18 @@
         [
           "ns3/routing-bench/",
           "the comparison harness module (routing-compare, anthocnet-compare alias; topology oracle, drop book; each arm in its own process; the livelock guard)",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "ns3/patches/",
+          "patches to upstream ns-3's own source, one directory per ns-3 bug (NS3-NNN/: the patch, its apply script, reproducer and test); apply.sh runs them all",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "scenarios/",
+          "the network-family catalogue: <family>/{preset,preflight,anchors}.toml, each value sourced; the disaster scene's fixtures",
           "GPL-2.0-only",
           "present"
         ],
@@ -981,7 +1049,7 @@
         ],
         [
           "tools/checks/",
-          "CI scripts: stock arms, arm delivery, ##PERF##, the scaffolded arm, the ns-3 bug register's references",
+          "CI scripts: the family catalogue and its presets, stock arms, arm delivery, ##PERF##, the scaffolded arm, the ns-3 bug register's references, the Python boundary, the published paths",
           "MIT OR GPL-2.0-only",
           "present"
         ],
@@ -993,19 +1061,23 @@
         ],
         [
           "docs/",
-          "markers.md (the marker contract), profiling.md, roadmap.md, ns3-bugs.md and ns3-rcapa/ (the upstream ns-3 bug register), development.md, adr/, rcapa/, references.bib",
+          "markers.md (the marker contract), bring-your-own-protocol.md (the user guide), families/ (one page per catalogue family), layout.md (every path, the published paths), profiling.md, roadmap.md, ns3-bugs.md and ns3-rcapa/ (the upstream ns-3 bug register), development.md, adr/, rcapa/, references.bib",
           "GPL-2.0-only",
           "present"
         ]
       ],
       "sources": [
         [
-          "sim-tools AGENTS.md at v1.1.4: what the repository is, its layout",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/AGENTS.md"
+          "sim-tools AGENTS.md at v1.2.0: what the repository is, its layout",
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/AGENTS.md"
         ],
         [
-          "sim-tools docs/markers.md at v1.1.4: the marker contract and its stability",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/docs/markers.md"
+          "sim-tools docs/markers.md at v1.2.0: the marker contract and its stability",
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/markers.md"
+        ],
+        [
+          "sim-tools CHANGELOG.md at v1.2.0: the family catalogue, --failures, ns3/patches/",
+          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/CHANGELOG.md"
         ],
         [
           "sim-tools CHANGELOG.md at v1.1.4: the livelock guard, rolling image tags, the scenario independent of the device stream count",
@@ -1733,7 +1805,7 @@
       "packages": [
         "core/",
         "ns3/ module beeadhoc",
-        "docs/ (fidelity.md, benchmarks/)",
+        "docs/ (fidelity.md, benchmarks/, install.md)",
         "results/cells/",
         "tools/bench/"
       ],
@@ -1759,11 +1831,12 @@
       "space": "HOPNET",
       "role": "ants + zone routing (Wang 2007)",
       "packages": [
-        "core/ (planned)",
-        "ns3/ module hopnet (planned)",
-        "docs/adr/, Makefile"
+        "core/",
+        "ns3/ module hopnet",
+        "docs/ (fidelity.md, anchor-verdict.md)",
+        "tools/bench/campaigns/"
       ],
-      "licence": "core/: MIT OR GPL-2.0-only; ns3/, docs: GPL-2.0-only"
+      "licence": "core/: MIT OR GPL-2.0-only; ns3/, docs/, tools/: GPL-2.0-only"
     },
     {
       "repo": "POSANT",
@@ -1838,10 +1911,12 @@
         "ns3/routing-bench (module routing-bench)",
         "python/ns3_tool (CLI, readers, statistics, ns3-campaign)",
         "campaigns/ (plans)",
+        "scenarios/ (the network-family catalogue)",
+        "ns3/patches/ (patches to upstream ns-3)",
         "ns3/arms/<name> (planned)",
         "tools/checks/, tools/release/"
       ],
-      "licence": "python/, tools/: MIT OR GPL-2.0-only; ns3/: GPL-2.0-only"
+      "licence": "python/, tools/: MIT OR GPL-2.0-only; ns3/, scenarios/: GPL-2.0-only"
     },
     {
       "repo": "vcpkg-registry",
