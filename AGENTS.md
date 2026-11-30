@@ -112,9 +112,12 @@ every release sends `org-release` (`repository_dispatch`, from
 swarm-routing/.github's `reusable-release.yml` and AntHocNet's
 `release.yml`), and `.github/workflows/release-sync.yml` redeploys Pages
 (citation, references, DOIs), opens the `bot/hub-data` PR when the hub data
-changed, opens the `bot/lock` PR when the repository is pinned in
-`protocols.lock` (`tools/lock.py bump`: to the tag's commit, never backwards;
-the full gate decides it), and opens one `[release-sync] <repo> <tag>` issue (never rewritten once it exists),
+changed, opens or updates the `bot/lock` PR when a pin moves
+(`tools/lock.py carry` takes the open `bot/lock` PR's pins first, then
+`tools/lock.py release <repo> <tag>`: the released repository's entries to the
+tag's commit, every other entry to its latest release, so the branch, rebuilt
+from `main` each run, keeps every pending bump, #459; never backwards; the full
+gate decides it), and opens one `[release-sync] <repo> <tag>` issue (never rewritten once it exists),
 written by `tools/release_sync.py`, for the facts that need judgement; work it
 with the `release-sync` skill (`.claude/skills/release-sync/`). A weekly run
 does the same as a backstop (every pin to its latest release, a ticket for any
