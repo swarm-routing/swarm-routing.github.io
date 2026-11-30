@@ -112,11 +112,15 @@ for (const world of ['manet', 'mesh', 'satellite']) {
   const kinds = [...new Set(fromModule.map((s) => KIND[JSON.parse(s).type]))].sort();
   check(`decode(): ${samples.length} messages (${kinds.join(', ')}) read the same natively and in the module`, samples.length > 0 && fromModule.every((s, i) => s === fromNative[i] && JSON.parse(s).ok), `${fromModule[0]} vs ${fromNative[0]}`);
   check('decode(): bytes that are no ant are refused', JSON.parse(M.decode(new Uint8Array([1, 2, 3]))).ok === false && JSON.parse(M.decode(new Uint8Array(32).fill(9))).ok === false);
-  // An ant whose time (the f64 at byte 16) does not fit whole microseconds: refused by both, not converted.
-  const far = Uint8Array.from(samples[0]);
-  new DataView(far.buffer).setFloat64(16, 1e20, true);
-  const farNative = execFileSync(native, ['--decode'], { input: hex(far) + '\n', encoding: 'utf8' }).trim();
-  check('decode(): an ant with a time past what microseconds can hold is refused by both', M.decode(far) === farNative && JSON.parse(farNative).ok === false, `${M.decode(far)} vs ${farNative}`);
+  // An ant's time (the f64 at byte 16) is shown in whole microseconds, a long long: one that fits is
+  // read, one that does not is refused, by both builds the same way. 2^63 us is 9223372036854.775808 s.
+  for (const [seconds, ok, what] of [[9.21e12, true, 'just inside what microseconds can hold is read'], [9223372036854, true, 'in the last second that fits is read'],
+    [9223372036855, false, 'one second past what microseconds can hold is refused'], [-9.3e12, false, 'far in the past is refused'], [1e20, false, 'far past it is refused'], [Number.NaN, false, 'that is no number is refused']]) {
+    const edge = Uint8Array.from(samples[0]);
+    new DataView(edge.buffer).setFloat64(16, seconds, true);
+    const fromTrace = execFileSync(native, ['--decode'], { input: hex(edge) + '\n', encoding: 'utf8' }).trim();
+    check(`decode(): an ant with a time ${what}, by both`, M.decode(edge) === fromTrace && JSON.parse(fromTrace).ok === ok, `${seconds}: ${M.decode(edge)} vs ${fromTrace}`);
+  }
   // The native reader takes whole bytes in hex only.
   const odd = execFileSync(native, ['--decode'], { input: `${lines[0]}f\nzz\n`, encoding: 'utf8' }).trim().split('\n');
   check('--decode refuses a line that is not whole bytes in hex', odd.length === 2 && odd.every((s) => JSON.parse(s).ok === false), odd.join(' '));

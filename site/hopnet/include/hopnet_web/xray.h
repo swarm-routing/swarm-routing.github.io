@@ -33,9 +33,10 @@ inline std::string antJson(const std::vector<std::uint8_t>& bytes) {
     if (!ant) return "{\"ok\":false}";
     // The core's reader takes any double for the time. One that does not fit
     // whole microseconds in a long long (or is no number) is not shown: the
-    // conversion below would be undefined for it.
+    // conversion below would be undefined for it. The bounds are -2^63 and
+    // 2^63, both exact as doubles.
     const double us = ant->time * 1e6;
-    if (!(us > -9.2e18 && us < 9.2e18)) return "{\"ok\":false}";
+    if (!(us >= -9223372036854775808.0 && us < 9223372036854775808.0)) return "{\"ok\":false}";
     char buf[280];
     std::snprintf(buf, sizeof buf,
                   "{\"ok\":true,\"version\":%d,\"type\":%d,\"source\":%d,\"destination\":%d,"
