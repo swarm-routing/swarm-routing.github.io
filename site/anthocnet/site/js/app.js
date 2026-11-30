@@ -400,6 +400,8 @@ function pheromoneEdges(w, wallNow) {
   if (d >= 0) dsts.add(d);
   // One edge per (holder, destination, next hop): the value of the route
   // data may follow there and of the hint beside it, as the protocol reports them.
+  // A protocol may report that hop more than once (BeeAdHoc: its own foragers
+  // and the foreign ones): the trail shows them together.
   const edges = new Map();
   for (let n = 0; n < w.nodeCount(); n++) {
     for (const e of entries(w.inspect(n))) {
@@ -407,7 +409,7 @@ function pheromoneEdges(w, wallNow) {
       const key = `${e.dest}:${n}:${e.to}`;
       let edge = edges.get(key);
       if (!edge) edges.set(key, edge = { from: n, to: e.to, value: 0, hint: 0, watched: e.dest === d });
-      if (e.weight < 0) edge.hint = e.value; else edge.value = e.value;
+      if (e.weight < 0) edge.hint = e.value; else edge.value += e.value;
     }
   }
   const out = [...edges.values()];
