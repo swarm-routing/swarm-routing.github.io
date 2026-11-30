@@ -339,7 +339,7 @@
         ],
         [
           "docs/",
-          "fidelity.md (every row against PG 460's Linux module), benchmarks/ (the anchor's verdict), install.md (the vcpkg port beeadhoc-core and the ns-3 module)",
+          "fidelity.md (every row against PG 460's Linux module, and read against GECCO 2005 and SIS 2005), benchmarks/ (the anchor's verdict), install.md (the vcpkg port beeadhoc-core and the ns-3 module)",
           "GPL-2.0-only",
           "present"
         ],
@@ -358,6 +358,18 @@
         [
           ".github/workflows/",
           "core/ alone, ns3/ on reusable-ns3-ci, the swarm-core pin, the benchmark cell",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "swarm-core.lock",
+          "the swarm-core release core/ builds on",
+          "GPL-2.0-only",
+          "present"
+        ],
+        [
+          "vcpkg.json, vcpkg-configuration.json",
+          "core/'s dependency on swarm-core's vcpkg port, from the org's registry",
           "GPL-2.0-only",
           "present"
         ]
