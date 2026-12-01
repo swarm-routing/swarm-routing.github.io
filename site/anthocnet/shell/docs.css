@@ -86,3 +86,6 @@ body { background: var(--bg); }
 
 @media (max-width: 76.1875em) { .md-sidebar { top: 0; } .md-nav--primary { border-radius: 0; box-shadow: none; } }
 @media (max-width: 720px) { .md-content__inner { padding: 0 14px 18px; } .ahn-titlebar { margin: 0 -14px 14px; } }
+/* #478: on a phone Material bleeds a wide table's scroll box to the screen's edges (negative side margins); inside
+   the window's padding and border that overshot the viewport by 1 px. The box stays inside the window and scrolls. */
+@media (max-width: 44.9375em) { .md-typeset .md-typeset__scrollwrap { margin-left: 0; margin-right: 0; } }
