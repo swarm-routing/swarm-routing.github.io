@@ -19,6 +19,9 @@
 //   5. in Portuguese the page's own words are the protocol's too.
 //
 // Usage: node test/protocol-smoke.mjs <assembled-site-root> <Name>   (tools/build-site.sh's output; ARA, BeeAdHoc)
+//        node test/protocol-smoke.mjs <live-site-url> <Name> [<module-hash>]   (pages.yml's live smoke, #433):
+//        the deployed page, after waiting up to 15 min for its engine.js to import <name>.js?v=<module-hash>
+//        (the module this build made), so the new deploy is tested and not the CDN's cached old one
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory.
 import http from 'node:http';
@@ -32,22 +35,44 @@ if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usa
 const low = NAME.toLowerCase();
 // What this protocol's page must say: site/<name>/test/page.mjs.
 const { PAGE } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', low, 'test', 'page.mjs')).href);
-const root = path.resolve(process.argv[2]);
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-  if (p.endsWith('/')) p += 'index.html';
-  // Only files inside the site root: resolve, then compare whole path components.
-  const f = path.resolve(root, '.' + path.sep + p);
-  if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(res);
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+// Live (#433): the first argument is the deployed site's URL; nothing is served here.
+const LIVE = /^https?:\/\//.test(process.argv[2]);
+let server = null, base;
+if (LIVE) {
+  base = `${process.argv[2].replace(/\/?$/, '/')}${NAME}/`;
+  // The new deploy, not the CDN's cached copy of the old one: the live engine.js imports this build's module.
+  const want = process.argv[4];
+  if (want) {
+    const deadline = Date.now() + 15 * 60 * 1000;
+    for (;;) {
+      const r = await fetch(`${base}js/engine.js?nocache=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+      const seen = r && r.ok ? ((await r.text()).match(new RegExp(`${low}\\.js\\?v=([0-9a-f]+)`)) || [])[1] || '' : '';
+      if (seen === want) break;
+      if (Date.now() > deadline) {
+        console.log(`FAIL: live ${base}js/engine.js imports ${low}.js ${seen || '(none)'}, expected ${want} after 15 min`);
+        process.exit(1);
+      }
+      await new Promise((ok) => setTimeout(ok, 20000));
+    }
+  }
+} else {
+  const root = path.resolve(process.argv[2]);
+  server = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    // Only files inside the site root: resolve, then compare whole path components.
+    const f = path.resolve(root, '.' + path.sep + p);
+    if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+}
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
 let failed = 0;
@@ -185,6 +210,6 @@ for (const width of [320, 390]) {
 }
 
 await browser.close();
-server.close();
+server?.close();
 console.log(failed ? `${low} smoke: FAIL (${failed})` : `${low} smoke: PASS`);
 process.exit(failed ? 1 : 0);

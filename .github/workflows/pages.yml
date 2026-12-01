@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       core: ${{ steps.core.outputs.v }}
+      modules: ${{ steps.core.outputs.modules }}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -171,7 +172,18 @@ jobs:
       - name: Record which core this build ships (for the live smoke)
         if: steps.changes.outputs.docs-only != 'true'
         id: core
-        run: echo "v=$(grep -o 'anthocnet\.js?v=[0-9a-f]*' _site/AntHocNet/js/engine.js | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "v=$(grep -o 'anthocnet\.js?v=[0-9a-f]*' _site/AntHocNet/js/engine.js | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          # each other protocol page's module, one per protocols.lock entry (#433): "Name=hash Name=hash"
+          modules=""
+          for n in $(python3 tools/lock.py names); do
+            [ "$n" = AntHocNet ] && continue
+            low=$(echo "$n" | tr '[:upper:]' '[:lower:]')
+            v=$(grep -o "${low}\.js?v=[0-9a-f]*" "_site/$n/js/engine.js" | cut -d= -f2)
+            [ -n "$v" ] || { echo "::error::_site/$n/js/engine.js imports no ${low}.js?v="; exit 1; }
+            modules="$modules $n=$v"
+          done
+          echo "modules=${modules# }" >> "$GITHUB_OUTPUT"
       - name: Native vs WASM decision-trace parity (golden rule 11)
         if: steps.changes.outputs.docs-only != 'true'
         working-directory: build/src/AntHocNet
@@ -287,7 +299,8 @@ jobs:
 
   # After the deploy, wait until the live engine.js imports the core this build
   # made, then check the game delivers and the docs, API, Workshop and 404 carry
-  # AntHocNet's top bar under /AntHocNet/ (AntHocNet #647), and the hub and every
+  # AntHocNet's top bar under /AntHocNet/ (AntHocNet #647), every other protocol's
+  # page loads the module this build made and delivers (#433), and the hub and every
   # project space answer 200. A failure opens (or comments on) one tracking issue.
   live-smoke:
     name: Smoke the live site
@@ -327,6 +340,23 @@ jobs:
           base="${URL:-https://swarm-routing.github.io/}"
           case "$base" in */) ;; *) base="$base/";; esac
           node "$GITHUB_WORKSPACE/site/anthocnet/test/live-smoke.mjs" "${base}AntHocNet/" "$CORE"
+      # Every other protocol's page, live (#433): its own module at the hash this build recorded, a world
+      # that runs and delivers, no page error (test/protocol-smoke.mjs against the deployed URL).
+      - name: Live smoke of every protocol page
+        env:
+          MODULES: ${{ needs.build.outputs.modules }}
+          URL: ${{ needs.deploy.outputs.page_url }}
+          CHECKOUT: ${{ github.workspace }}
+        run: |
+          base="${URL:-https://swarm-routing.github.io/}"
+          case "$base" in */) ;; *) base="$base/";; esac
+          [ -n "$MODULES" ] || { echo "::error::the build recorded no protocol modules"; exit 1; }
+          cd "$RUNNER_TEMP/pw"   # playwright-core and axe-core, installed by the step above
+          fail=0
+          for m in $MODULES; do
+            node "$CHECKOUT/test/protocol-smoke.mjs" "$base" "${m%%=*}" "${m#*=}" || fail=1
+          done
+          exit "$fail"
       - name: The hub, the pipeline page and every project space answer 200
         env:
           URL: ${{ needs.deploy.outputs.page_url }}
@@ -351,6 +381,6 @@ jobs:
                   --jq "map(select(.title == \"$title\")) | .[0].number // empty")
           body="The post-deploy smoke failed on the live site after deploying \`$GITHUB_SHA\`: $RUN_URL
 
-          The failing checks are in the job log (site/anthocnet/test/live-smoke.mjs, the hub check). Nothing was rolled back."
+          The failing checks are in the job log (the build markers, site/anthocnet/test/live-smoke.mjs, test/protocol-smoke.mjs per protocol page, the hub check). Nothing was rolled back."
           if [ -n "$num" ]; then gh issue comment "$num" --body "$body"
           else gh issue create --title "$title" --label bug --label learn-site --body "$body"; fi

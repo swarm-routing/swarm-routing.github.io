@@ -16,8 +16,9 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
     stamp_build.py check <site-dir> <commit>   exit 1 unless every .html carries exactly that marker
     stamp_build.py live <base-url> <commit> [--wait SECONDS] [PATH ...]
                                                fetch the pages (default: the hub, the project index, the game,
-                                               its docs and its API) until each carries the marker, or fail
-                                               after SECONDS (default 900: Pages caches for 10 minutes)
+                                               its docs and its API, and every other protocol's page, one per
+                                               protocols.lock entry, #433) until each carries the marker, or
+                                               fail after SECONDS (default 900: Pages caches for 10 minutes)
     stamp_build.py --self-test
 Stdlib only.
 """
@@ -38,6 +39,16 @@ MARK = re.compile(r'<meta name="swarm-site-build" content="([^"]*)">')
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 SHA = re.compile(r"[0-9a-f]{40}")
 LIVE_PATHS = ("", "projects/", "AntHocNet/", "AntHocNet/docs/", "AntHocNet/api/")
+
+
+def live_paths(lock: str | None = None) -> tuple[str, ...]:
+    """LIVE_PATHS and each other protocol's page: its protocols.lock name is its path (ADR-0002 item 5), so a
+    protocol added to the lock is checked live with no edit here (#433)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lock as lockfile  # tools/lock.py, stdlib only
+
+    names = lockfile.read(lock) if lock else lockfile.read()
+    return LIVE_PATHS + tuple(f"{n}/" for n in names if f"{n}/" not in LIVE_PATHS)
 
 
 def pages(site: str) -> list[str]:
@@ -134,6 +145,18 @@ def self_test() -> None:
             # a deploy that lands while we wait is seen: restamp to a after the first poll
             threading.Timer(0.3, stamp, (d, a)).start()
             assert live(base, a, ("", "x/"), wait=5, pause=0.2) == []
+            # every protocol page is checked, read from protocols.lock (#433): one served from another build fails
+            lock = os.path.join(d, "protocols.lock")
+            with open(lock, "w", encoding="utf-8") as f:
+                f.write(f"AntHocNet o/AntHocNet {a} v1\nARA o/ARA {a} v1\n")
+            paths = live_paths(lock)
+            assert paths == LIVE_PATHS + ("ARA/",), paths
+            os.makedirs(os.path.join(d, "ARA"))
+            with open(os.path.join(d, "ARA", "index.html"), "w", encoding="utf-8") as f:
+                f.write(f'<html><head><meta name="{NAME}" content="{b}"></head></html>')
+            stale = live(base, a, ("", "ARA/"), wait=0)
+            assert len(stale) == 1 and stale[0] == f"{base}ARA/: marker {b}, expected {a}", stale
+            assert all(p in live_paths() for p in ("ARA/", "BeeAdHoc/", "Termite/", "HOPNET/")), live_paths()
         finally:
             srv.shutdown()
     print("stamp_build.py self-test: ok")
@@ -153,7 +176,7 @@ def main(argv: list[str]) -> int:
             wait = 900.0
             if rest[:1] == ["--wait"] and len(rest) >= 2:
                 wait, rest = float(rest[1]), rest[2:]
-            errs = live(where if where.endswith("/") else where + "/", commit, tuple(rest) or LIVE_PATHS, wait)
+            errs = live(where if where.endswith("/") else where + "/", commit, tuple(rest) or live_paths(), wait)
         else:
             print(__doc__, file=sys.stderr)
             return 2
