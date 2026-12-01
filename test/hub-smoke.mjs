@@ -32,6 +32,8 @@
 //      planned. Without data/hub.json every status reads "not available".
 //   6. /llms.txt and /llms-full.txt (tools/llms_txt.py, #234) are served as
 //      text, open with their title and summary, and link every project page.
+//   7. every built /<name>/docs/ (AntHocNet's and each project's), its index and
+//      its fidelity sheet, never scrolls sideways at 320, 360 or 390 px (#478).
 // Usage: node test/hub-smoke.mjs <assembled-site-root>   (tools/build-site.sh's output)
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory
@@ -350,6 +352,21 @@ for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'projec
   if (over > 0) fail(`${u || '/'} at 320 px: ${over} px of horizontal page scroll`);
   else console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll`);
   await page.close();
+}
+// The docs on a phone (#478): every built /<name>/docs/ (AntHocNet's and each project's, #437), its index and its
+// fidelity sheet where there is one (the widest tables), never scroll sideways; a wide table scrolls in its own box.
+const docsPages = fs.readdirSync(ROOT).filter((n) => fs.existsSync(path.join(ROOT, n, 'docs', 'index.html')))
+  .flatMap((n) => [`${n}/docs/`, ...(fs.existsSync(path.join(ROOT, n, 'docs', 'fidelity', 'index.html')) ? [`${n}/docs/fidelity/`] : [])]);
+for (const u of docsPages) {
+  const over = [];
+  for (const width of [320, 360, 390]) {
+    const { page } = await open(u, 'light', { width, height: 720 });
+    const px = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (px > 0) over.push(`${px} px at ${width} px`);
+    await page.close();
+  }
+  if (over.length) fail(`${u} scrolls sideways: ${over.join(', ')}`);
+  else console.log(`ok: ${u} at 320, 360 and 390 px — no horizontal page scroll`);
 }
 
 {
