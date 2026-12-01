@@ -130,11 +130,15 @@ export const benchValue = (f, v) => (f.kind === 'bool' ? !!v : v);
 /** Values worth trying first: around the default, inside the bench's slider range. */
 export function suggest(f) {
   if (f.kind === 'bool') return [f.default ? 0 : 1];
-  const [lo, hi] = RANGE[f.key] || [f.default / 4, f.default * 4];
+  // A field from a module's tunables() carries its bounds; the bench's own fields use its slider ranges.
+  let [lo, hi] = RANGE[f.key] || [f.default / 4, f.default * 4];
+  if (f.min !== undefined) lo = Math.max(lo, f.min, Number.MIN_VALUE);
+  if (f.max !== undefined) hi = Math.min(hi, f.max);
   const out = [];
   for (const m of [0.25, 0.5, 2, 4]) {
-    const v = Number(Math.min(hi, Math.max(lo, f.default * m)).toPrecision(3));
-    if (v !== f.default && !out.includes(v)) out.push(v);
+    let v = Number(Math.min(hi, Math.max(lo, f.default * m)).toPrecision(3));
+    if (f.kind === 'count') v = Math.round(v);
+    if (v > 0 && v !== f.default && !out.includes(v)) out.push(v);
   }
   return out;
 }
@@ -152,6 +156,8 @@ export function checkSpec(spec, meta, worldIds) {
   for (const raw of spec.values || []) {
     const v = f.kind === 'bool' ? (Number(raw) ? 1 : 0) : Number(raw);
     if (!Number.isFinite(v) || (f.kind !== 'bool' && v <= 0) || (f.kind === 'time' && !wholeMs(v))) return null;
+    // a module's own bounds (tunables()), and a count is a whole number: what the core would refuse
+    if ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max) || (f.kind === 'count' && !Number.isInteger(v))) return null;
     if (v !== Number(f.default) && !values.includes(v)) values.push(v);
   }
   const [a, b] = (spec.seeds || []).map(Number);
@@ -192,12 +198,14 @@ const cellText = (x) => (x == null ? '' : String(x));
  */
 export function toCsv(spec, meta, cells, info) {
   const f = fieldOf(meta, spec.param), seeds = seedList(spec);
+  // The page's protocol (js/protocol.js) and its module's file name; AntHocNet's when the caller names none.
+  const name = info.name || 'AntHocNet', module = info.module || 'anthocnet';
   const lines = [
-    '# AntHocNet experiment mode: one Config field changed, each value paired by seed with the default', // i18n-ok: a file header, the same in every language
+    `# ${name} experiment mode: one Config field changed, each value paired by seed with the default`, // i18n-ok: a file header, the same in every language
     `# world: ${spec.world}`,
-    `# parameter: ${f.key} (ns-3 attribute ${f.attr}); default ${Number(f.default)}; values ${spec.values.join(' ')}`,
+    `# parameter: ${f.key}${f.attr ? ` (ns-3 attribute ${f.attr})` : ''}; default ${Number(f.default)}; values ${spec.values.join(' ')}`,
     `# seeds: ${spec.seeds[0]}-${spec.seeds[1]} (${seeds.length}); simulated time: ${spec.time} s`, // i18n-ok: a file header, the same in every language
-    `# core: anthocnet.js?v=${info.core || 'unversioned'} (the WebAssembly build of AntHocNet's core/ this page loaded)`, // i18n-ok: a file header, the same in every language
+    `# core: ${module}.js?v=${info.core || 'unversioned'} (the WebAssembly build of ${name}'s core/ this page loaded)`, // i18n-ok: a file header, the same in every language
     `# site build: ${info.build || 'unstamped'} (commit of swarm-routing/swarm-routing.github.io; its protocols.lock names the core's commit)`, // i18n-ok: a file header, the same in every language
     `# this world, as the page says it: ${info.caveat}`, // i18n-ok: a file header, the same in every language
     '# A result here is a hypothesis to test in ns-3, not a number to publish.', // i18n-ok: a file header, the same in every language

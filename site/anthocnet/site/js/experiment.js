@@ -5,7 +5,9 @@
 // the tuning bench's (config-fields.json) and the ns-3 kit is kit.js. This
 // file only draws: every number comes from the WebAssembly core's counters.
 import { initPage } from '../shell/shell.js';
-import { initI18n, t, num } from './i18n.js';
+import { initI18n, t, num, setScope } from './i18n.js';
+import { PROTOCOL } from './protocol.js';
+import { engine } from './engine.js';
 import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
 import { sceneFrom, buildKit, zip } from './kit.js';
@@ -18,24 +20,50 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const GLYPH = { better: '▲', worse: '▼', noise: '●', none: '…' };
 
+setScope(PROTOCOL.scope);  // the page's protocol's own words first (its title, its description), as app.js
 await initI18n();
 initPage();
 
+// The fields an experiment may change. With the bench (AntHocNet's page) they are its Config fields with their
+// ns-3 attributes (config-fields.json); on any other protocol's page they are what its module lists as safe to
+// change (tunables(), ADR-0002 item 7), with their bounds and kind: no protocol's keys are named here.
+async function moduleFields() {
+  const Mod = await engine();
+  const w = new Mod.World(1, WORLDS[0].id);
+  try {
+    return {
+      fields: w.tunables().filter((x) => !x.options).map((x) => ({
+        key: x.key, kind: x.kind === 'switch' ? 'bool' : x.kind === 'count' ? 'count' : 'number',
+        default: x.default, min: x.min, max: x.max, doc: '', attr: '',
+      })),
+    };
+  } finally {
+    w.delete();
+  }
+}
 let meta = null;
 try {
-  const r = await fetch('config-fields.json');
-  if (r.ok) meta = await r.json();
+  if (PROTOCOL.features.bench) {
+    const r = await fetch('config-fields.json');
+    if (r.ok) meta = await r.json();
+  } else {
+    meta = await moduleFields();
+    if (!meta.fields.length) meta = null;
+  }
 } catch { /* reported below */ }
-// The core's version is the hash build-site.sh puts on engine.js's import.
-const core = await fetch(new URL('./engine.js', import.meta.url)).then((r) => r.text())
-  .then((s) => (s.match(/anthocnet\.js\?v=([0-9a-f]+)/) || [])[1] || '').catch(() => '');
+// The page's module and its version: the file and the hash the build puts on engine.js's import.
+const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url)).then((r) => r.text())
+  .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : ['', '']; })
+  .catch(() => ['', '']);
 const build = document.querySelector('meta[name="swarm-site-build"]')?.content || '';
 // The CSV's caveat is the world's line in English, whatever the page's language.
 const english = await fetch(new URL('../i18n/en.json', import.meta.url)).then((r) => r.json()).catch(() => null);
 const worldIds = WORLDS.map((w) => w.id);
 
 // --- what the form holds, and what was run --------------------------------------------
-const form = { world: 'manet', param: 'helloInterval', values: [], first: 1 };
+// The ns-3 kit card is on a page whose protocol has the kit (AntHocNet's); elsewhere the page has no such card.
+const KIT = !!PROTOCOL.features.kit && !!$('expKit');
+const form = { world: 'manet', param: meta?.fields.some((f) => f.key === 'helloInterval') ? 'helloInterval' : meta?.fields[0]?.key, values: [], first: 1 };
 let spec = null;        // the experiment on screen (running or finished)
 let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
 let done = 0, running = false, runId = 0, tookMs = 0;
@@ -52,7 +80,8 @@ const complete = () => !!spec && !running && done === total(spec);
 // --- the form ----------------------------------------------------------------------------
 function renderValues() {
   const f = fieldOf(meta, form.param);
-  $('expDoc').textContent = `${f.doc} ${t('bench.attr')} ${f.attr}`;
+  $('expDoc').textContent = f.attr ? `${f.doc} ${t('bench.attr')} ${f.attr}`
+    : t('experiment.bounds', { min: num(f.min, 3), max: num(f.max, 3) });
   $('expDefault').textContent = t('experiment.default', { v: shown(f, Number(f.default)) });
   $('expAdd').hidden = f.kind === 'bool';
   $('expValues').replaceChildren(...form.values.map((v) => {
@@ -160,9 +189,12 @@ function start(s) {
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('expLink').textContent = location.href;
   $('expCopy').disabled = false;
-  $('expTake').replaceChildren(...s.values.map((v) => Object.assign(document.createElement('option'), { value: v, textContent: `${f.key} = ${shown(f, v)}` })));
-  for (const id of ['expCsv', 'expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true;
-  $('expCmd').firstChild.textContent = t('experiment.noCmd');
+  $('expCsv').disabled = true;
+  if (KIT) {
+    $('expTake').replaceChildren(...s.values.map((v) => Object.assign(document.createElement('option'), { value: v, textContent: `${f.key} = ${shown(f, v)}` })));
+    for (const id of ['expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true;
+    $('expCmd').firstChild.textContent = t('experiment.noCmd');
+  }
   renderRun(); progressText(); draw();
   worker.postMessage({ type: 'run', id: runId, spec: s });
 }
@@ -178,6 +210,7 @@ function stop() {
 
 function finished() {
   $('expCsv').disabled = false;
+  if (!KIT) return;
   $('expTake').disabled = false;
   askKit();
 }
@@ -216,7 +249,7 @@ function download(name, type, data) {
 /** The finished experiment's CSV (also what the smoke compares between runs). */
 function csv() {
   const caveat = english?.world?.[spec.world]?.honest || worldById(spec.world).honest;
-  return toCsv(spec, meta, cells, { core, build, caveat });
+  return toCsv(spec, meta, cells, { core, build, caveat, name: PROTOCOL.name, module: modFile });
 }
 
 // --- the result: chart, table ------------------------------------------------------------
@@ -372,14 +405,18 @@ if (!meta) {
     if (s) start(s);
     else say(t('experiment.invalid', LIMITS));
   });
-  $('expTake').addEventListener('change', askKit);
+  if (KIT) $('expTake').addEventListener('change', askKit);
   const copy = async (text, ok) => {
     try { await navigator.clipboard.writeText(text); $('expKeepSay').textContent = t(ok); } catch { $('expKeepSay').textContent = text; }
   };
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
-  $('expCmdCopy').addEventListener('click', () => copy(kit.command.replace(/\$KIT\//g, ''), 'kit.copied'));
-  $('expCsv').addEventListener('click', () => download(`anthocnet-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
-  $('expKit').addEventListener('click', () => download(`${kit.name}.zip`, 'application/zip', zip(kit.files, kit.name)));
+  $('expCsv').addEventListener('click', () => download(`${modFile || PROTOCOL.id}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
+  if (KIT) {
+    $('expCmdCopy').addEventListener('click', () => copy(kit.command.replace(/\$KIT\//g, ''), 'kit.copied'));
+    $('expKit').addEventListener('click', () => download(`${kit.name}.zip`, 'application/zip', zip(kit.files, kit.name)));
+  }
+  // The protocol the page runs: its own name, from js/protocol.js.
+  $('expProto').replaceChildren(new Option(PROTOCOL.name));
   new ResizeObserver(() => { if (spec) draw(); }).observe($('expPlot'));
 
   // For the smoke and for a curious console: the finished experiment's CSV.

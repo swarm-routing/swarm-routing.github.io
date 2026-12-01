@@ -58,14 +58,14 @@ const axe = async (p) => {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
 };
 /** A page that records what went wrong on it. */
-async function open(options, url = base) {
+async function open(options, url = base, ready = '#hubPlay') {
   const ctx = await browser.newContext(options);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await p.goto(url);
-  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  await p.locator(ready).waitFor({ timeout: 15000 });
   return { ctx, p, errors };
 }
 /** Load `world` afresh and run it until `seconds` of simulated time, at the fastest speed. */
@@ -181,6 +181,46 @@ for (const width of [320, 390]) {
   const intro = await p.locator('.hub-lede').innerText();
   if (title !== `Jogar — ${NAME} — Colony Arena` || !intro.includes(NAME) || /AntHocNet/.test(intro) || errors.length) fail(`${NAME} in Portuguese: title ${title}; intro ${intro}; ${errors.join(' | ')}`);
   else console.log(`ok: ${NAME} in Portuguese — the title and the start card are its own`);
+  await ctx.close();
+}
+
+// 6. The experiment page (#432): a short experiment on this page's own core, one tunable it lists, day and night.
+for (const scheme of ['light', 'dark']) {
+  const { ctx, p, errors } = await open({ viewport: { width: 1280, height: 860 }, colorScheme: scheme }, `${base}experiment.html`, '#expRun');
+  // A tunable the module lists (tunables()), and a value it accepts: twice its default, inside its bounds.
+  const pick = await p.evaluate(async () => {
+    const { engine } = await import('./js/engine.js');
+    const w = new (await engine()).World(1, 'manet');
+    const all = w.tunables();
+    w.delete();
+    const x = all.find((t) => !t.options && t.kind !== 'switch' && t.default > 0);
+    if (!x) return null;
+    const v = Math.min(x.max, x.default * 2);
+    return { key: x.key, value: x.kind === 'count' ? Math.round(v) : Number(v.toPrecision(3)), n: all.filter((t) => !t.options).length };
+  });
+  const bad = [];
+  if (!pick) bad.push('the module lists no number tunable to change');
+  else {
+    const link = `experiment.html#w=manet&p=${pick.key}&v=${pick.value}&seeds=1-20&t=10`;
+    await p.goto(base + link);
+    const done = await p.waitForFunction(() => window.experiment && window.experiment.done, null, { timeout: 90000 }).then(() => true).catch(() => false);
+    const csv = done ? await p.evaluate(() => window.experiment.csv()) : null;
+    const params = await p.locator('#expParam option').count();
+    const title = await p.title();
+    if (!done) bad.push('40 worlds did not finish in 90 s');
+    for (const need of [`# ${NAME} experiment mode`, `# core: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
+      if (csv && !csv.includes(need)) bad.push(`CSV header lacks "${need}"`);
+    }
+    if (csv && /anthocnet/i.test(csv)) bad.push('the CSV names AntHocNet');
+    if (csv && csv.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 40) bad.push('the CSV does not have 40 rows');
+    if (params !== pick.n) bad.push(`${params} parameters offered, the module lists ${pick.n}`);
+    if (title !== `Experiment mode — ${NAME} — Colony Arena`) bad.push(`title "${title}"`);
+    if (await p.locator('#expKit, #expCmd').count()) bad.push('the ns-3 kit card, which runs AntHocNet only');
+    if ((await p.locator('#expProto').textContent()).trim() !== NAME) bad.push('the protocol it says it runs');
+  }
+  bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
+  if (bad.length) fail(`${NAME} experiment (${scheme}): ${bad.join(' | ')}`);
+  else console.log(`ok: ${NAME} experiment (${scheme}) — ${pick.key} = ${pick.value} on 20 seeds, its own core in the CSV, axe clean`);
   await ctx.close();
 }
 
