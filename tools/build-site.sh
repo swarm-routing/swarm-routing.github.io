@@ -101,7 +101,9 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
     [ "$tag" != - ] || tag=$(python3 tools/lock.py "$name" commit | cut -c1-12)  # pinned between releases
     python3 tools/project_api.py "$name" "$src" "$tag" "$OUT"
   done
-  for name in $(python3 tools/lock.py --file projects.lock names); do
+  # an assignment, so a missing or broken projects.lock stops the build (a for-list's failure would not)
+  projects=$(python3 tools/lock.py --file projects.lock names)
+  for name in $projects; do
     pin "$name" "$ROOT/build/src/$name" "" projects.lock
     python3 tools/project_api.py "$name" "$ROOT/build/src/$name" "$(python3 tools/lock.py --file projects.lock "$name" tag)" "$OUT"
   done

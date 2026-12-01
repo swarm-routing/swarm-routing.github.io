@@ -41,6 +41,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -174,6 +175,12 @@ def write(path: str, moves: dict[str, tuple[str, str]]) -> None:
             f.write("".join(lines))
         read(tmp)  # still valid before it replaces the file
         os.replace(tmp, path)
+
+
+def in_temp(path: str) -> bool:
+    """Whether `path` is under the temp directory or the runner's RUNNER_TEMP (where `carry`'s pending lock lives)."""
+    temps = [os.path.realpath(d) for d in (tempfile.gettempdir(), os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())]
+    return any(os.path.realpath(path).startswith(t + os.sep) for t in temps)
 
 
 def carry(pending: str, path: str = LOCK, resolve=ls_remote, ahead=forward) -> list[str]:
@@ -346,7 +353,23 @@ def self_test() -> None:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             assert main(["--file", other, "names"]) == 2 and main(["--file", "../protocols.lock", "names"]) == 2
-            assert main(["carry", os.path.join(ROOT, "protocols.lock")]) == 2
+        # both temp roots under the test's control, wherever the checkout is (it may itself be under /tmp)
+        roots = os.path.join(d, "temp")
+        os.makedirs(roots)
+        saved = tempfile.tempdir, os.environ.get("RUNNER_TEMP")
+        tempfile.tempdir, os.environ["RUNNER_TEMP"] = roots, roots
+        try:
+            inside = os.path.join(roots, "pending.lock")
+            shutil.copy(other, inside)
+            assert in_temp(inside) and not in_temp(other) and not in_temp(roots), (inside, other)
+            with contextlib.redirect_stderr(err):
+                assert main(["carry", other]) == 2 and main(["carry", os.path.join(roots, "..", "x.lock")]) == 2
+        finally:
+            tempfile.tempdir = saved[0]
+            if saved[1] is None:
+                os.environ.pop("RUNNER_TEMP", None)
+            else:
+                os.environ["RUNNER_TEMP"] = saved[1]
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             assert main(["--file", "projects.lock", "names"]) == 0 and main(["--file", "protocols.lock", "names"]) == 0
@@ -445,8 +468,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["carry"] and len(argv) == 2:
         # The pending lock is a copy release-sync.yml writes to the runner's temp directory (or a test's).
         pending = os.path.realpath(argv[1])
-        temps = [os.path.realpath(d) for d in (tempfile.gettempdir(), os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())]
-        if not any(pending.startswith(t + os.sep) for t in temps):
+        if not in_temp(pending):
             print(f"lock.py carry: {argv[1]!r} is not under the temp directory", file=sys.stderr)
             return 2
         try:
