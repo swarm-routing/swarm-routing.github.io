@@ -131,6 +131,7 @@ ROW2 = re.compile(r'[ \t]*<div class="ahn-row ahn-row2">.*?</div>\n(?=\s*</heade
 LINK = re.compile(r'((?:href|action|data-root)=")([^"]*)(")')
 AHN_SAMPLE = ("index.html", "workshop.html", "replay.html", "docs/index.html", "docs/places/lab/index.html",
               "api/index.html", "api/annotated.html")  # the game, the docs and the API reference
+API_SAMPLE = ("index.html", "annotated.html")  # another project's class docs under /<id>/api/ (#334)
 
 
 def bar_of(site: str, page: str) -> str | None:
@@ -161,12 +162,16 @@ def not_built(site: str, f: str) -> bool:
 def check(site: str) -> list[str]:
     site = os.path.abspath(site)
     skip = os.path.join(site, "AntHocNet")
+    # Another project's class docs (tools/project_api.py, #334): Doxygen's pages, sampled for the top bar
+    # (API_SAMPLE) as AntHocNet's API is, not crawled one by one; they are noindex and in no sitemap.
+    apis = sorted(os.path.join(site, n, "api") for n in os.listdir(site) if n != "AntHocNet"
+                  and os.path.isfile(os.path.join(site, n, "api", "index.html")))
     errs: list[str] = []
     cache: dict[str, Page] = {}
     pages = []
     listed: list[str] = []  # the address of every page a sitemap must name
     for d, dirs, files in os.walk(site):
-        if os.path.abspath(d).startswith(skip):
+        if os.path.abspath(d).startswith(skip) or any(os.path.abspath(d) == a or os.path.abspath(d).startswith(a + os.sep) for a in apis):
             dirs[:] = []
             continue
         pages += [os.path.join(d, f) for f in files if f.endswith(".html") and f != "404.html"]
@@ -210,7 +215,8 @@ def check(site: str) -> list[str]:
     home = os.path.join(site, "index.html")
     want = bar_of(site, home) if os.path.isfile(home) else None
     redirects = {p for p in pages if 'http-equiv="refresh"' in open(p, encoding="utf-8").read()}
-    for page in sorted(set(pages) - redirects) + [os.path.join(skip, n) for n in AHN_SAMPLE]:
+    sample = [os.path.join(skip, n) for n in AHN_SAMPLE] + [os.path.join(a, n) for a in apis for n in API_SAMPLE]
+    for page in sorted(set(pages) - redirects) + sample:
         if not os.path.isfile(page):
             continue
         got = bar_of(site, page)
