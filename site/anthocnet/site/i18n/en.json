@@ -1542,6 +1542,7 @@
     "failed": "The experiment could not run: {err}",
     "badLink": "This link does not hold a whole experiment; set one up below.",
     "otherCore": "This link was made with core {theirs}; this page runs core {ours}, so the numbers may differ from the ones its author saw.",
+    "bounds": "The core accepts {min} to {max}.",
     "honest": "A result here is a hypothesis to test in ns-3, not a number to publish.",
     "result": "Result",
     "metric": "Metric",

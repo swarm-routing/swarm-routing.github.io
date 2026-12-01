@@ -1,4 +1,8 @@
 {
+  "experiment": {
+    "title": "Experiment mode — HOPNET — Colony Arena",
+    "description": "Change one HOPNET parameter, run the same world on 20 seeds with and without it, and read the paired difference with its 95 % confidence interval."
+  },
   "crumb": {
     "project": "HOPNET"
   },

@@ -328,6 +328,10 @@ struct Tunable {
     double min;       ///< the bounds a written value is checked against
     double max;
     std::vector<std::string> options;
+    /// What a value is, for a page that builds a form from the list (#432):
+    /// "number", "count" (a whole number) or "switch" (0 or 1); "" when the
+    /// glue does not say.
+    std::string kind = {};
 };
 
 /// Builds the protocol node of the world's node that `host` stands for.

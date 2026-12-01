@@ -233,6 +233,7 @@ val tunables(const W& w) {
         o.set("default", t.fallback);
         o.set("min", t.min);
         o.set("max", t.max);
+        if (!t.kind.empty()) o.set("kind", t.kind);
         if (!t.options.empty()) {
             val names = val::array();
             for (const std::string& n : t.options) names.call<void>("push", n);
