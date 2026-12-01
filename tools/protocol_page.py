@@ -22,6 +22,11 @@ which it does once the pinned core can be read without changing it. The title an
 description are the protocol's own strings from i18n/en.json, so they are
 written once. Nothing here names a protocol but the argument.
 
+experiment.html is the shell's experiment page made the same way (ADR-0002
+item 8, #432): its title and description are the protocol's own
+"experiment.*" strings, and the ns-3 kit's card is an AHN-ONLY block; the page
+builds its form from the module's tunables().
+
 Last, it writes <out-dir>/size-report.json (as site-manifest.py does for
 /AntHocNet/) and stops the build when the page is over its own line in
 site/anthocnet/size-budget.json (ADR-0002 item 4).
@@ -57,6 +62,12 @@ NEEDED = ("view", "map", "world", "seed", "lang", "step", "hub", "hubPlay", "too
           "health", "healthBar", "share", "reset", "rotL", "rotR", "zoomIn", "zoomOut", "center", "ovLinks", "ovLabels",
           "logHello", "logData", "logAnts", "logRoutes", "mapTitle", "worldTitle", "menuMore", "hud", "dock", "campaign")
 TRAILS = ("ovRoute", "ovPheromone", "watch", "stRoutes")  # the controls of a page whose module reports routes
+# What experiment.js looks up by id on every protocol's page (#432); the ns-3 kit's card is AntHocNet's.
+EXPERIMENT = ("expForm", "expWorld", "expProto", "expParam", "expDoc", "expValues", "expAdd", "expAddValue", "expAddBtn",
+              "expDefault", "expSeeds", "expTime", "expRun", "expStatus", "expProgress", "expHonest", "expMetrics", "expSub",
+              "expCoreNote", "expPlot", "expKey", "expTableBox", "expTable", "expLink", "expCopy", "expCsv", "expKeepSay")
+# Each page a protocol gets from the shell: its file, the i18n scope of its title and description, the ids its script reads.
+PAGES = {"index": ("index.html", "ui", NEEDED), "experiment": ("experiment.html", "experiment", EXPERIMENT)}
 
 
 def words(name: str, lang: str = "en") -> dict:
@@ -100,19 +111,21 @@ def flat(scope: dict, prefix: str = "") -> list[tuple[str, str]]:
     return out
 
 
-def page(html: str, name: str, has: frozenset = frozenset()) -> str:
-    """The shell's index.html as `name`'s page; `has` names what its module has ("trails"). Fails on a
-    shell it no longer understands."""
+def page(html: str, name: str, has: frozenset = frozenset(), kind: str = "index") -> str:
+    """The shell's index.html (or, with kind="experiment", its experiment.html, #432) as `name`'s page;
+    `has` names what its module has ("trails"). Fails on a shell it no longer understands."""
+    file, scope, needed = PAGES[kind]
+
     def need(ok: bool, what: str) -> None:
         if not ok:
-            sys.exit(f"protocol_page.py: the shell's index.html changed: {what}")
+            sys.exit(f"protocol_page.py: the shell's {file} changed: {what}")
     own = words(name)
-    title, desc = own.get("ui", {}).get("title"), own.get("ui", {}).get("description")
-    need(bool(title and desc), f'no "ui.title" or "ui.description" in site/{name.lower()}/site/i18n/en.json')
+    title, desc = own.get(scope, {}).get("title"), own.get(scope, {}).get("description")
+    need(bool(title and desc), f'no "{scope}.title" or "{scope}.description" in site/{name.lower()}/site/i18n/en.json')
     html, dropped = ONLY.subn(lambda m: m.group(2) if m.group(1) in has else "", html)
     need(dropped > 0 and "AHN-ONLY" not in html, "no <!--AHN-ONLY--> block, or one that is not closed")
-    for pattern, text in ((r'(<title data-i18n="ui\.title">).*?(</title>)', title),
-                          (r'(<meta name="description" data-i18n-attr="content:ui\.description" content=").*?(">)', desc)):
+    for pattern, text in ((rf'(<title data-i18n="{scope}\.title">).*?(</title>)', title),
+                          (rf'(<meta name="description" data-i18n-attr="content:{scope}\.description" content=").*?(">)', desc)):
         html, n = re.subn(pattern, lambda m: m.group(1) + render_hub.E(text) + m.group(2), html, count=1, flags=re.DOTALL)
         need(n == 1, f"no {pattern}")
     # The breadcrumb: the site, this protocol's project page, this page.
@@ -130,14 +143,14 @@ def page(html: str, name: str, has: frozenset = frozenset()) -> str:
     need(html.count(sheet) == 1, "the style sheet link")
     # The head of a hub page (#29), then the tokens before the page's own sheet; theme.js is a
     # plain script, so the page never paints in the wrong theme.
-    head = render_hub.seo(title, desc, "../", f"{name}/", None)
+    head = render_hub.seo(title, desc, "../", f"{name}/" + ("" if kind == "index" else file), None)
     head += '<link rel="stylesheet" href="shell/tokens.css"><link rel="stylesheet" href="shell/shell.css">\n  ' + sheet
     head += '\n  <script src="shell/theme.js"></script>'
     html = html.replace(sheet, head)
     rest = re.sub(r'<header class="ahn-bar".*?</header>', "", html, flags=re.DOTALL)
     need("AntHocNet" not in rest and "anthocnet" not in rest, "AntHocNet is named outside an AHN-ONLY block")
-    for i in NEEDED + (TRAILS if "trails" in has else ()):
-        need(f'id="{i}"' in html, f'id="{i}" is gone, and app.js reads it')
+    for i in needed + (TRAILS if kind == "index" and "trails" in has else ()):
+        need(f'id="{i}"' in html, f'id="{i}" is gone, and its script reads it')
     return html
 
 
@@ -192,6 +205,12 @@ def build(name: str, module: str, out: str) -> None:
     with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
         html = page(f.read(), name, has)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(html)
+    # The experiment page (ADR-0002 item 8, #432): the same runs on this page's module.
+    shutil.copyfile(os.path.join(SHELL, "css", "experiment.css"), os.path.join(out, "css", "experiment.css"))
+    with open(os.path.join(SHELL, "experiment.html"), encoding="utf-8") as f:
+        html = page(f.read(), name, has, kind="experiment")
+    with open(os.path.join(out, "experiment.html"), "w", encoding="utf-8") as f:
         f.write(html)
     print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v}; "
           f"it has: {', '.join(sorted(has)) or 'no routes to show'})")
@@ -264,6 +283,22 @@ def self_test() -> None:
         assert f'id="{i}"' not in html, i
     with_trails = page(shell, "ARA", frozenset({"trails"}))
     assert all(f'id="{i}"' in with_trails for i in TRAILS) and 'id="kitExport"' not in with_trails and "AHN-" not in with_trails
+    # The experiment page (#432): the protocol's own title, no ns-3 kit card, no offline shell, no AntHocNet.
+    with open(os.path.join(SHELL, "experiment.html"), encoding="utf-8") as f:
+        exp_shell = f.read()
+    exp = page(exp_shell, "ARA", kind="experiment")
+    exp_title = own["experiment"]["title"]
+    assert f"<title data-i18n=\"experiment.title\">{render_hub.E(exp_title)}</title>" in exp, exp[:400]
+    assert f'<link rel="canonical" href="{render_hub.SITE}/ARA/experiment.html">' in exp and 'href="/projects/ARA/"' in exp
+    for gone in ('id="expKit"', 'id="expCmd"', 'id="expTake"', "offline.js", "manifest.webmanifest", "AHN-"):
+        assert gone not in exp, gone
+    assert all(f'id="{i}"' in exp for i in EXPERIMENT) and "css/experiment.css" in exp
+    try:
+        page(exp_shell.replace('id="expRun"', 'id="x"'), "ARA", kind="experiment")
+    except SystemExit as e:
+        assert "the shell's experiment.html changed" in str(e) and "expRun" in str(e), e
+    else:
+        raise AssertionError("an experiment page without its run button was accepted")
     # A shell it no longer understands is refused, not guessed at.
     for broken in (shell.replace("<!--/AHN-ONLY-->", "", 1), shell.replace("<!--AHN-TOPBAR-->", ""),
                    shell.replace('id="inspBody"', 'id="x"'), shell.replace("<!--AHN-ONLY-->\n  <noscript>", "  <noscript>")):

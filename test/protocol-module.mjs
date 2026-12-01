@@ -115,6 +115,9 @@ export async function moduleTest(spec) {
     const w = new M.World(1, 'manet');
     const list = w.tunables();
     check('tunables() lists keys with their default inside their bounds', list.length > 0 && list.every((x) => x.min <= x.default && x.default <= x.max && x.value === x.default), JSON.stringify(list));
+    // What the experiment page builds its form from (#432): each key says what its value is.
+    check('tunables() says each value\'s kind (number, count or switch)', list.every((x) => ['number', 'count', 'switch'].includes(x.kind)
+      && (x.kind !== 'switch' || (x.min === 0 && x.max === 1)) && (x.kind !== 'count' || Number.isInteger(x.default))), JSON.stringify(list));
     // Each refused write on its own: it returns false and changes nothing, so a later write cannot hide it.
     const taken = refused.filter(([k, v]) => {
       const before = JSON.stringify(w.tunables());

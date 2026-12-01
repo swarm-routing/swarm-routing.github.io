@@ -19,6 +19,9 @@
 //   5. in Portuguese the page's own words are the protocol's too.
 //
 // Usage: node test/protocol-smoke.mjs <assembled-site-root> <Name>   (tools/build-site.sh's output; ARA, BeeAdHoc)
+//        node test/protocol-smoke.mjs <live-site-url> <Name> [<module-hash>]   (pages.yml's live smoke, #433):
+//        the deployed page, after waiting up to 15 min for its engine.js to import <name>.js?v=<module-hash>
+//        (the module this build made), so the new deploy is tested and not the CDN's cached old one
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory.
 import http from 'node:http';
@@ -32,22 +35,58 @@ if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usa
 const low = NAME.toLowerCase();
 // What this protocol's page must say: site/<name>/test/page.mjs.
 const { PAGE } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', low, 'test', 'page.mjs')).href);
-const root = path.resolve(process.argv[2]);
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-  if (p.endsWith('/')) p += 'index.html';
-  // Only files inside the site root: resolve, then compare whole path components.
-  const f = path.resolve(root, '.' + path.sep + p);
-  if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(res);
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+// Live (#433): the first argument is the deployed site's URL; nothing is served here.
+const LIVE = /^https?:\/\//.test(process.argv[2]);
+let server = null, base;
+// The module hash in `<name>.js?v=<hash>` within a text (an engine.js, a request URL); '' when there is none.
+const moduleHash = (text) => {
+  const at = text.indexOf(`${low}.js?v=`);
+  if (at < 0) return '';
+  const rest = text.slice(at + low.length + 6);
+  let n = 0;
+  while (n < rest.length && '0123456789abcdef'.includes(rest[n])) n++;
+  return rest.slice(0, n);
+};
+const want = LIVE ? process.argv[4] || '' : '';
+if (LIVE) {
+  // Only a hex hash and a plain http(s) site URL go further: both end up in the log.
+  if (want && !/^[0-9a-f]{6,64}$/.test(want)) { console.error('protocol-smoke.mjs: the module hash must be hex'); process.exit(2); }
+  const site = new URL(process.argv[2]);
+  if (!/^https?:$/.test(site.protocol) || site.search || site.hash || site.username) { console.error('protocol-smoke.mjs: a plain http(s) site URL'); process.exit(2); }
+  base = `${site.origin}${site.pathname.replace(/\/?$/, '/')}${NAME}/`;
+  // The new deploy, not the CDN's cached copy of the old one: the live engine.js imports this build's module.
+  if (want) {
+    const deadline = Date.now() + 15 * 60 * 1000;
+    for (;;) {
+      const r = await fetch(`${base}js/engine.js?nocache=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+      const seen = r && r.ok ? moduleHash(await r.text()) : '';
+      if (seen === want) break;
+      if (Date.now() > deadline) {
+        // nothing read from the network or the arguments is logged
+        console.log(`FAIL: after 15 min the live engine.js still imports ${seen ? 'another' : 'no'} module, not this build's`);
+        process.exit(1);
+      }
+      await new Promise((ok) => setTimeout(ok, 20000));
+    }
+  }
+} else {
+  const root = path.resolve(process.argv[2]);
+  server = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    // Only files inside the site root: resolve, then compare whole path components.
+    const f = path.resolve(root, '.' + path.sep + p);
+    if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+}
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
 let failed = 0;
@@ -58,14 +97,25 @@ const axe = async (p) => {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
 };
 /** A page that records what went wrong on it. */
-async function open(options, url = base) {
+async function open(options, url = base, ready = '#hubPlay') {
   const ctx = await browser.newContext(options);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await p.goto(url);
-  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  // Live: the module the play page itself loads must be the build's; a cached old engine.js is reloaded, not
+  // tested. (The experiment page loads the module only when it runs; by then the play page proved the deploy.)
+  let loaded = '';
+  p.on('request', (r) => { const h = moduleHash(r.url()); if (h) loaded = h; });
+  const deadline = Date.now() + 5 * 60 * 1000;
+  for (;;) {
+    loaded = '';
+    await p.goto(url);
+    await p.locator(ready).waitFor({ timeout: 15000 });
+    if (!want || ready !== '#hubPlay' || loaded === want) break;
+    if (Date.now() > deadline) { errors.push(`the page loads ${low}.js ${loaded || '(none)'}, expected ${want}`); break; }
+    await new Promise((ok) => setTimeout(ok, 20000));
+  }
   return { ctx, p, errors };
 }
 /** Load `world` afresh and run it until `seconds` of simulated time, at the fastest speed. */
@@ -184,7 +234,59 @@ for (const width of [320, 390]) {
   await ctx.close();
 }
 
+// 6. The experiment page (#432): a short experiment on this page's own core, one tunable it lists, day and night.
+for (const scheme of ['light', 'dark']) {
+  const { ctx, p, errors } = await open({ viewport: { width: 1280, height: 860 }, colorScheme: scheme }, `${base}experiment.html`, '#expRun');
+  // A tunable the module lists (tunables()), and a value it accepts: twice its default, inside its bounds.
+  const pick = await p.evaluate(async () => {
+    const { engine } = await import('./js/engine.js');
+    const w = new (await engine()).World(1, 'manet');
+    const all = w.tunables();
+    w.delete();
+    const x = all.find((t) => !t.options && t.kind !== 'switch' && t.default > 0);
+    if (!x) return null;
+    const v = Math.min(x.max, x.default * 2);
+    return { key: x.key, value: x.kind === 'count' ? Math.round(v) : Number(v.toPrecision(3)), n: all.filter((t) => !t.options).length };
+  });
+  const bad = [];
+  // A value is what the core accepts: zero inside a module field's bounds, never past them; a bench field (no bounds) stays positive.
+  const values = await p.evaluate(async () => {
+    const { valueOk } = await import('./js/experiment-lib.js');
+    const field = { key: 'k', kind: 'number', default: 0.1, min: 0, max: 1000 };
+    return [valueOk(field, 0), valueOk(field, 1000), !valueOk(field, -0.5), !valueOk(field, 1001),
+      !valueOk({ ...field, kind: 'count', default: 1 }, 1.5), !valueOk({ key: 'b', kind: 'number', default: 1 }, 0)];
+  });
+  if (!values.every(Boolean)) bad.push(`valueOk: ${JSON.stringify(values)}`);
+  if (!pick) bad.push('the module lists no number tunable to change');
+  else {
+    const link = `experiment.html#w=manet&p=${pick.key}&v=${pick.value}&seeds=1-20&t=10`;
+    await p.goto(base + link);
+    const done = await p.waitForFunction(() => window.experiment && window.experiment.done, null, { timeout: 90000 }).then(() => true).catch(() => false);
+    const csv = done ? await p.evaluate(() => window.experiment.csv()) : null;
+    const params = await p.locator('#expParam option').count();
+    const title = await p.title();
+    if (!done) bad.push('40 worlds did not finish in 90 s');
+    if (done && (typeof csv !== 'string' || !csv)) bad.push('a finished experiment exported no CSV');
+    const text = typeof csv === 'string' ? csv : '';
+    if (done) {
+      for (const need of [`# ${NAME} experiment mode`, `# core: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
+        if (!text.includes(need)) bad.push(`CSV header lacks "${need}"`);
+      }
+      if (/anthocnet/i.test(text)) bad.push('the CSV names AntHocNet');
+      if (text.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 40) bad.push('the CSV does not have 40 rows');
+    }
+    if (params !== pick.n) bad.push(`${params} parameters offered, the module lists ${pick.n}`);
+    if (title !== `Experiment mode — ${NAME} — Colony Arena`) bad.push(`title "${title}"`);
+    if (await p.locator('#expKit, #expCmd').count()) bad.push('the ns-3 kit card, which runs AntHocNet only');
+    if ((await p.locator('#expProto').textContent()).trim() !== NAME) bad.push('the protocol it says it runs');
+  }
+  bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
+  if (bad.length) fail(`${NAME} experiment (${scheme}): ${bad.join(' | ')}`);
+  else console.log(`ok: ${NAME} experiment (${scheme}) — ${pick.key} = ${pick.value} on 20 seeds, its own core in the CSV, axe clean`);
+  await ctx.close();
+}
+
 await browser.close();
-server.close();
+server?.close();
 console.log(failed ? `${low} smoke: FAIL (${failed})` : `${low} smoke: PASS`);
 process.exit(failed ? 1 : 0);

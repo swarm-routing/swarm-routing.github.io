@@ -5,13 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="experiment.title">Experiment mode — AntHocNet — Colony Arena</title>
   <meta name="description" data-i18n-attr="content:experiment.description" content="Change one AntHocNet parameter, run the same world on 20 seeds with and without it, and read the paired difference with its 95 % confidence interval.">
+<!--AHN-ONLY-->
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#b4530f">
+<!--/AHN-ONLY-->
   <link rel="stylesheet" href="css/learn.css">
   <link rel="stylesheet" href="css/experiment.css">
   <script type="module" src="js/experiment.js"></script>
+<!--AHN-ONLY-->
   <script type="module" src="js/offline.js"></script>
+<!--/AHN-ONLY-->
 </head>
 <body class="experiment">
   <!--AHN-TOPBAR-->
@@ -34,7 +38,11 @@
       <h2 id="setupTitle" data-i18n="experiment.setup">Set up</h2>
       <form id="expForm" novalidate>
         <div class="exp-field"><label for="expWorld" data-i18n="experiment.world">World</label><select id="expWorld"></select></div>
-        <div class="exp-field"><label for="expProto" data-i18n="experiment.protocol">Protocol</label><select id="expProto"><option data-i18n="experiment.anthocnet">AntHocNet</option></select></div>
+        <div class="exp-field"><label for="expProto" data-i18n="experiment.protocol">Protocol</label><select id="expProto">
+<!--AHN-ONLY-->
+          <option data-i18n="experiment.anthocnet">AntHocNet</option>
+<!--/AHN-ONLY-->
+        </select></div>
         <div class="exp-field"><label for="expParam" data-i18n="experiment.param">Change this parameter</label><select id="expParam"></select>
           <p class="small muted" id="expDoc"></p></div>
         <div class="exp-field" role="group" aria-labelledby="expValuesLab">
@@ -84,6 +92,7 @@
           <p class="small muted" data-i18n="experiment.keepNote">The link holds the world, the parameter, every value, the seeds and the time, so anyone opens the same experiment and gets the same numbers. The CSV has one row per value and seed.</p>
           <p class="small" id="expKeepSay" role="status"></p>
         </div>
+<!--AHN-ONLY-->
         <div class="exp-card">
           <h3 data-i18n="experiment.ns3">Take it to ns-3</h3>
           <div class="exp-field exp-inline"><label for="expTake" data-i18n="experiment.take">Value to take</label><select id="expTake" disabled></select></div>
@@ -94,6 +103,7 @@
           </div>
           <p class="small muted" data-i18n="experiment.ns3Note">The kit replays the first seed's scene (where every node was, and the flows) on ns-3's radio and MAC, with the chosen value set. That is where a result becomes a measurement.</p>
         </div>
+<!--/AHN-ONLY-->
       </div>
     </section>
   </main>

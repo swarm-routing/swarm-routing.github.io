@@ -272,6 +272,12 @@ before it on seeds 1, 2, 7 and 42 (item 6).
   the game is one hop shorter. A hop restored in one glue alone would let one
   protocol's packets live longer than another's for a reason the site adds.
   BeeAdHoc does not retry.
+- **The experiment page is every protocol's** (item 8, #432). A `Tunable`
+  says its `kind` (`number`, `count` or `switch`, from the glue's knob table),
+  and on a page without the bench (`PROTOCOL.features.bench`) the page builds
+  its form from the module's `tunables()`, with their bounds, instead of
+  AntHocNet's `config-fields.json`. Its CSV names the page's protocol and
+  module; the ns-3 kit stays AntHocNet's (`features.kit`).
 - **Until the trace format changes** (item 6, its own PR), a control frame
   carries the two numbers the log prints for it (`logA`, `logB`: AntHocNet's
   ant type and direction). No world decision reads them.

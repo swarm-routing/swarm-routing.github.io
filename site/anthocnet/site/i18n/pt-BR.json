@@ -1542,6 +1542,7 @@
     "failed": "O experimento não pôde rodar: {err}",
     "badLink": "Este link não traz um experimento completo; monte um abaixo.",
     "otherCore": "Este link foi feito com o núcleo {theirs}; esta página roda o núcleo {ours}, então os números podem diferir dos que o autor viu.",
+    "bounds": "O núcleo aceita de {min} a {max}.",
     "honest": "Um resultado daqui é uma hipótese para testar no ns-3, não um número para publicar.",
     "result": "Resultado",
     "metric": "Métrica",
