@@ -46,8 +46,8 @@ THEME = os.path.join(ROOT, "site", "anthocnet", "shell", "mkdocs")
 SITE = "https://swarm-routing.github.io/"
 # the hook's inputs (mkdocs loads this file as a module; build() sets them for its run)
 ENV_REPO, ENV_REF = "PROJECT_DOCS_REPO", "PROJECT_DOCS_REF"
-# Code, left as written: a fenced block (``` or ~~~, to its closing fence or the end), or an inline span.
-CODE = re.compile(r"^( {0,3})(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\2[`~]*[ \t]*$|\Z)|(`+)(?!`).+?(?<!`)\3(?!`)", re.M | re.S)
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")  # a line that opens a fenced block (matched at its start)
+TICKS = re.compile(r"`+")  # a run of backticks: an inline code span opens and closes on runs of the same length
 # A link's destination: inline `](dest "title")` / `](<dest>)`, or a reference definition `[id]: dest "title"`.
 INLINE = re.compile(r"(\]\(\s*<?)([^)\s<>]+)(>?(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\))")
 REFDEF = re.compile(r"^( {0,3}\[[^\]\n]+\]:[ \t]*<?)([^\s<>]+)", re.M)
@@ -95,10 +95,48 @@ def rewrite(markdown: str, page: str, repo: str, ref: str) -> str:
         text = INLINE.sub(lambda m: m.group(1) + outside(m.group(2), page, repo, ref) + m.group(3), text)
         return REFDEF.sub(lambda m: m.group(1) + outside(m.group(2), page, repo, ref), text)
     out, at = [], 0
-    for m in CODE.finditer(markdown):
-        out += [links(markdown[at:m.start()]), m.group(0)]
-        at = m.end()
+    for start, end in code(markdown):
+        out += [links(markdown[at:start]), markdown[start:end]]
+        at = end
     return "".join(out + [links(markdown[at:])])
+
+
+def code(markdown: str) -> list[tuple[int, int]]:
+    """Where the code is, as (start, end) offsets in order: fenced blocks (``` or ~~~, to the closing fence of
+    the same character and at least the same length, or the end) and inline spans (a run of backticks to the
+    next run of the same length). One pass over the lines and one over the backtick runs: no backtracking."""
+    spans, prose, pos, fence = [], [], 0, None
+    for line in markdown.splitlines(keepends=True):
+        end = pos + len(line)
+        if fence:
+            indent = len(line) - len(line.lstrip(" "))  # spaces only: a tab is 4 columns, past the limit
+            body = line[indent:].rstrip(" \t\r\n")
+            if indent <= 3 and body and set(body) == {fence[0]} and len(body) >= len(fence):
+                spans.append((spans.pop()[0], end))
+                fence = None
+            else:
+                spans[-1] = (spans[-1][0], end)
+        elif m := FENCE.match(line):
+            fence = m.group(1)
+            spans.append((pos, end))
+        else:
+            if prose and prose[-1][1] == pos:
+                prose[-1] = (prose[-1][0], end)
+            else:
+                prose.append((pos, end))
+        pos = end
+    for start, end in prose:
+        runs = list(TICKS.finditer(markdown, start, end))
+        i = 0
+        while i < len(runs):
+            n = len(runs[i].group(0))
+            close = next((j for j in range(i + 1, len(runs)) if len(runs[j].group(0)) == n), None)
+            if close is None:
+                i += 1  # a run with no partner is literal backticks
+                continue
+            spans.append((runs[i].start(), runs[close].end()))
+            i = close + 1
+    return sorted(spans)
 
 
 def on_page_markdown(markdown: str, page, config, files) -> str:
@@ -200,6 +238,13 @@ def self_test() -> None:
         del os.environ[ENV_REPO], os.environ[ENV_REF]
     assert out == want, out
     assert rewrite("```\n[open](../core/o.h)\n", "README.md", r, t) == "```\n[open](../core/o.h)\n"  # an unclosed fence
+    # a shorter fence does not close a longer one; a lone backtick is literal, so the link after it is a link
+    md2 = "````\n```\n[in](../core/i.h)\n````\na ` b [out](../core/o.h) `` c [x](../core/x.h)\n"
+    assert rewrite(md2, "README.md", r, t) == md2.replace("(../core/o.h)", f"({gh}o.h)").replace("(../core/x.h)", f"({gh}x.h)")
+    assert code("x `a` y ``b ` c`` z") == [(2, 5), (8, 17)], code("x `a` y ``b ` c`` z")
+    # a tab before a closing marker is indentation past 3 columns: it does not close the fence (CommonMark)
+    md3 = "~~~text\n\t~~~\n[example](../core/x.h)\n~~~\nafter [z](../core/z.h)\n"
+    assert rewrite(md3, "README.md", r, t) == md3.replace("(../core/z.h)", f"({gh}z.h)"), rewrite(md3, "README.md", r, t)
     assert on_page_markdown(md, P, None, None) == md, "no repo, no rewrite"
     page = '<html><head><title>X</title></head><body dir="ltr"><div class="md-container"></div></body></html>'
     out = dress(page, "ARA", "../../../")

@@ -14,11 +14,14 @@ css/, js/ and i18n/) with three things of the protocol's own:
 
 index.html is the shell's with every block between <!--AHN-ONLY--> and
 <!--/AHN-ONLY--> left out (the modes that are AntHocNet's: campaign, drills,
-bench, ns-3 kit, docs links, the offline shell), the hub's top bar, and the
+bench, ns-3 kit, the results and source links, the offline shell), the hub's top bar, and the
 head a hub page has (canonical, Open Graph, icons). A block marked
 <!--AHN-ONLY trails--> (the pheromone overlay, the strongest route, the
 watched destination) stays when the built module says it reports routes,
-which it does once the pinned core can be read without changing it. The title and the
+which it does once the pinned core can be read without changing it. Blocks
+marked <!--AHN-ONLY docs--> and <!--AHN-ONLY api--> (the footer's links) stay
+when <out-dir>/docs/ and <out-dir>/api/ are there: tools/project_docs.py and
+tools/project_api.py write them first, and this script keeps them (#437). The title and the
 description are the protocol's own strings from i18n/en.json, so they are
 written once. Nothing here names a protocol but the argument.
 
@@ -172,7 +175,14 @@ def build(name: str, module: str, out: str) -> None:
     for f in (own, os.path.join(module, f"{low}.js"), os.path.join(module, f"{low}.wasm")):
         if not os.path.isfile(f):
             sys.exit(f"protocol_page.py: {f} is missing")
-    shutil.rmtree(out, ignore_errors=True)
+    # The page's own files are written afresh; the project's docs/ and api/ beside them (#334, #437) are kept.
+    keep = ("api", "docs")
+    if os.path.isdir(out):
+        for entry in os.listdir(out):
+            path = os.path.join(out, entry)
+            if entry in keep and os.path.isdir(path):
+                continue
+            shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
     os.makedirs(os.path.join(out, "css"))
     shutil.copyfile(os.path.join(SHELL, "css", "learn.css"), os.path.join(out, "css", "learn.css"))
     shutil.copytree(os.path.join(SHELL, "js"), os.path.join(out, "js"))
@@ -202,6 +212,7 @@ def build(name: str, module: str, out: str) -> None:
     with open(engine, "w", encoding="utf-8") as f:
         f.write(src.replace(IMPORT, f"import createAntHocNet from '../{low}.js?v={v}';"))
     has = module_has(os.path.join(module, f"{low}.js"))
+    has |= {d for d in keep if os.path.isfile(os.path.join(out, d, "index.html"))}  # the footer links them (#437)
     with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
         html = page(f.read(), name, has)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
@@ -232,7 +243,9 @@ def size_report(low: str, out: str, budget: dict | None = None) -> dict:
             sys.exit(f"protocol_page.py: {os.path.relpath(BUDGET, ROOT)} has no line for {low}")
         budget = lines[low]
     rows, later = [], []
-    for root, _, names in os.walk(out):
+    for root, dirs, names in os.walk(out):
+        if root == out:  # the project's docs/ and api/ beside the page are reading, not the page (#437)
+            dirs[:] = [d for d in dirs if d not in ("api", "docs")]
         for n in sorted(names):
             rel = os.path.relpath(os.path.join(root, n), out).replace(os.sep, "/")
             if rel == "size-report.json":
@@ -283,6 +296,11 @@ def self_test() -> None:
         assert f'id="{i}"' not in html, i
     with_trails = page(shell, "ARA", frozenset({"trails"}))
     assert all(f'id="{i}"' in with_trails for i in TRAILS) and 'id="kitExport"' not in with_trails and "AHN-" not in with_trails
+    # A page with its project's docs/ and api/ beside it links them in its footer, and nothing more of AntHocNet's (#437).
+    with_docs = page(shell, "ARA", frozenset({"docs", "api"}))
+    assert 'href="docs/"' in with_docs and 'href="api/"' in with_docs and "AHN-" not in with_docs
+    assert 'href="docs/benchmarks/"' not in with_docs and "github.com/swarm-routing/AntHocNet" not in with_docs
+    assert 'href="api/"' not in page(shell, "ARA", frozenset({"docs"})), "the API link only with api/"
     # The experiment page (#432): the protocol's own title, no ns-3 kit card, no offline shell, no AntHocNet.
     with open(os.path.join(SHELL, "experiment.html"), encoding="utf-8") as f:
         exp_shell = f.read()
@@ -349,7 +367,14 @@ def self_test() -> None:
             raise AssertionError("a glue that does not name its .wasm was accepted")
         with open(glue, "w", encoding="utf-8") as f:
             f.write("const wasm = 'ara.wasm';\nexport default async () => ({ trails: 1, wasm });\n")
+        # the project's docs/ beside the page (#437), written before it, and an old file of the page's own
+        os.makedirs(os.path.join(out, "docs"), exist_ok=True)
+        with open(os.path.join(out, "docs", "index.html"), "w", encoding="utf-8") as f:
+            f.write("<html>docs " + "x" * 4096 + "</html>")
+        with open(os.path.join(out, "stale.txt"), "w", encoding="utf-8") as f:
+            f.write("from an older page")
         build("ARA", module, out)
+        assert os.path.isfile(os.path.join(out, "docs", "index.html")) and not os.path.exists(os.path.join(out, "stale.txt"))
         for file in ("index.html", "ara.wasm", "css/learn.css", "js/app.js", "i18n/en.json", "shell/tokens.css"):
             assert os.path.isfile(os.path.join(out, file)), file
         with open(os.path.join(out, "ara.js"), encoding="utf-8") as f:
@@ -363,11 +388,13 @@ def self_test() -> None:
         with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
             built = f.read()
         assert all(f'id="{i}"' in built for i in TRAILS), "a module that reports routes gets the trail controls"
+        assert 'href="docs/"' in built and 'href="api/"' not in built, "the footer links the docs/ beside it, no api/"
         # The size report (#431): English counts, another language is on use; over its line, the build stops.
         with open(os.path.join(out, "size-report.json"), encoding="utf-8") as f:
             report = json.load(f)
         counted = {r["file"] for r in report["by_gzip"]}
         assert {"index.html", "ara.wasm", "i18n/en.json"} <= counted and "size-report.json" not in counted, counted
+        assert not any(c.startswith("docs/") for c in counted), "the docs beside the page are not the page's download"
         assert report["on_use"] and all(r["file"].startswith("i18n/") and r["file"] != "i18n/en.json" for r in report["on_use"])
         assert report["raw_bytes"] == sum(r["bytes"] for r in report["by_gzip"]) and report["files"] == len(counted)
         for line, why in (({"raw_kb": 0, "gzip_kb": 10**6}, "raw"), ({"raw_kb": 10**6, "gzip_kb": 0}, "gzip")):
