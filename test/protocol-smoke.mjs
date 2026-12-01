@@ -66,7 +66,8 @@ if (LIVE) {
       const seen = r && r.ok ? moduleHash(await r.text()) : '';
       if (seen === want) break;
       if (Date.now() > deadline) {
-        console.log(`FAIL: live ${base}js/engine.js imports ${low}.js ${seen || '(none)'}, expected ${want} after 15 min`);
+        // the module's hash as read from the page, hex only (moduleHash); the arguments are not echoed
+        console.log(`FAIL: after 15 min the live engine.js still imports ${seen || 'no'} module hash, not this build's`);
         process.exit(1);
       }
       await new Promise((ok) => setTimeout(ok, 20000));
