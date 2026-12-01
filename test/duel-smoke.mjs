@@ -119,7 +119,7 @@ if (DATA.protocols.length > 2) {
   const [C, D] = DATA.protocols.slice(-2);
   const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, `#a=${C.name}&b=${D.name}&w=mesh&s=3`);
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value, document.getElementById('duelWorld').value]);
-  if (got.join() !== `${C.name},${D.name},mesh` || errors.length) fail(`the hash's pair: not ${C.name}, ${D.name} on mesh, or ${errors.length} page errors`);
+  if (got.join() !== `${C.name},${D.name},mesh` || errors.length) fail(`the hash's pair: not the last two protocols on mesh, or ${errors.length} page errors`);
   else console.log(`ok: duel from the hash — ${C.name} and ${D.name} on mesh, seed 3`);
   await ctx.close();
 }
@@ -128,7 +128,7 @@ if (DATA.protocols.length > 2) {
 {
   const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, '#a=constructor&b=__proto__&w=toString');
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value]);
-  if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: not ${A.name} and ${B.name}, or ${errors.length} page errors`);
+  if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: not the first two protocols, or ${errors.length} page errors`);
   else console.log(`ok: duel with unknown names in the hash — ${A.name} and ${B.name}, as with none`);
   await ctx.close();
 }

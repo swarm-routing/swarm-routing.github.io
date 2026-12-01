@@ -25,7 +25,7 @@ function wanted() {
   if (b === a) b = names.find((n) => n !== a);
   const w = DATA.worlds.some((x) => x.id === h.get('w')) ? h.get('w') : DATA.worlds[0].id;
   const [s0, s1] = String(h.get('seeds') || '1-20').split('-').map((x) => Number.parseInt(x, 10));
-  const from = Number.isInteger(s0) && s0 >= 1 ? Math.min(s0, 9999) : 1;
+  const from = Number.isInteger(s0) && s0 >= 1 ? Math.min(s0, 9999 - LIMITS.seedsMin + 1) : 1;  // room for 20 seeds under 9999
   const to = Number.isInteger(s1) ? Math.max(from + LIMITS.seedsMin - 1, Math.min(s1, from + LIMITS.seedsMax - 1, 9999)) : from + 19;
   const t = Math.max(LIMITS.timeMin, Math.min(LIMITS.timeMax, Number.parseInt(h.get('t'), 10) || 120));
   return { a, b, w, seeds: [from, to], t };
@@ -105,6 +105,7 @@ async function run(spec) {
     draw(spec, runs);
     await new Promise((ok) => setTimeout(ok, 0));  // let the page answer between seeds
   }
+  if (my !== ticket) return;
   last = { spec, runs };
   $('cmpCsv').disabled = false;
   $('cmpStatus').textContent = `Done: ${runs.length} seeds, each with ${spec.a} and ${spec.b}.`;
@@ -119,7 +120,9 @@ $('cmpForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const a = $('cmpA').value, b = $('cmpB').value;
   if (a === b) { $('cmpStatus').textContent = 'Pick two different protocols.'; return; }
-  location.hash = `#a=${a}&b=${b}&w=${$('cmpWorld').value}&seeds=${$('cmpFrom').value}-${$('cmpTo').value}&t=${$('cmpTime').value}`;
+  const hash = `#a=${a}&b=${b}&w=${$('cmpWorld').value}&seeds=${$('cmpFrom').value}-${$('cmpTo').value}&t=${$('cmpTime').value}`;
+  if (location.hash === hash) start(wanted());  // the same settings again: a retry, which no hashchange would start
+  else location.hash = hash;
 });
 addEventListener('hashchange', () => start(wanted()));
 $('cmpCsv').addEventListener('click', () => {
