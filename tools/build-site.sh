@@ -75,6 +75,20 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   cp -r site/sim "$src/sim"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
+  # Class docs (#334) and docs/ (#437): every other pinned C++ project's Doxygen
+  # at /<name>/api/ and its docs/ at /<name>/docs/ (mkdocs, links out of docs/
+  # to GitHub at the pinned commit), under the site's top bar; one with no
+  # Doxyfile, or no docs/README.md, at its pin is skipped with a warning.
+  # AntHocNet's /AntHocNet/{api,docs}/ are its own build-pages.sh's (above).
+  # The protocols' come before their play pages, which keep them and link
+  # them in the footer (tools/protocol_page.py, #437).
+  for name in ARA BeeAdHoc Termite HOPNET; do
+    case $name in ARA) src=$ara ;; BeeAdHoc) src=$bee ;; Termite) src=$termite ;; HOPNET) src=$hopnet ;; esac
+    tag=$(python3 tools/lock.py "$name" tag)
+    [ "$tag" != - ] || tag=$(python3 tools/lock.py "$name" commit | cut -c1-12)  # pinned between releases
+    python3 tools/project_api.py "$name" "$src" "$tag" "$OUT"
+    python3 tools/project_docs.py "$name" "$src" "$(python3 tools/lock.py "$name" commit)" "$(python3 tools/lock.py "$name" repo)" "$OUT"
+  done
   # /ARA/: the game's shell with ARA's own module, built from its core/ at
   # the pin (the build tree tools/protocol_parity.sh uses too).
   emcmake cmake -S site/ara -B build/ara/wasm -DCMAKE_BUILD_TYPE=Release -DARA_SRC="$ara" >/dev/null
@@ -92,18 +106,6 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   emcmake cmake -S site/hopnet -B build/hopnet/wasm -DCMAKE_BUILD_TYPE=Release -DHOPNET_SRC="$hopnet" >/dev/null
   cmake --build build/hopnet/wasm -j"$(nproc)" --target hopnet >/dev/null
   python3 tools/protocol_page.py HOPNET build/hopnet/wasm "$OUT/HOPNET"
-  # Class docs (#334) and docs/ (#437): every other pinned C++ project's Doxygen
-  # at /<name>/api/ and its docs/ at /<name>/docs/ (mkdocs, links out of docs/
-  # to GitHub at the pinned commit), under the site's top bar; one with no
-  # Doxyfile, or no docs/README.md, at its pin is skipped with a warning.
-  # AntHocNet's /AntHocNet/{api,docs}/ are its own build-pages.sh's (above).
-  for name in ARA BeeAdHoc Termite HOPNET; do
-    case $name in ARA) src=$ara ;; BeeAdHoc) src=$bee ;; Termite) src=$termite ;; HOPNET) src=$hopnet ;; esac
-    tag=$(python3 tools/lock.py "$name" tag)
-    [ "$tag" != - ] || tag=$(python3 tools/lock.py "$name" commit | cut -c1-12)  # pinned between releases
-    python3 tools/project_api.py "$name" "$src" "$tag" "$OUT"
-    python3 tools/project_docs.py "$name" "$src" "$(python3 tools/lock.py "$name" commit)" "$(python3 tools/lock.py "$name" repo)" "$OUT"
-  done
   # an assignment, so a missing or broken projects.lock stops the build (a for-list's failure would not)
   projects=$(python3 tools/lock.py --file projects.lock names)
   for name in $projects; do
