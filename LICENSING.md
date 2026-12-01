@@ -19,7 +19,7 @@
 | `test/` | browser smokes: the hub and project spaces, and a protocol's play page; a protocol's module in Node (`protocol-module.mjs`) | `GPL-2.0-only` |
 | `docs/` | ADRs, the pipeline record, prototypes (`docs/prototypes/`: storyboards, not shipped) | `GPL-2.0-only` |
 | `.claude/skills/` | agent skills: procedures only, nothing shipped depends on them (golden rule 9) | `GPL-2.0-only` |
-| `protocols.lock`, `.github/` | the pinned protocol commits; workflows | `GPL-2.0-only` |
+| `protocols.lock`, `projects.lock`, `.github/` | the pinned protocol and project commits; workflows | `GPL-2.0-only` |
 | `README.md`, `AGENTS.md`, `CLAUDE.md` | docs | `GPL-2.0-only` |
 | everything else | | `GPL-2.0-only` |
 

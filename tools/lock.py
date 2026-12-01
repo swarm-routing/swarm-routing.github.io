@@ -3,7 +3,14 @@
 # SPDX-License-Identifier: MIT OR GPL-2.0-only
 """Read protocols.lock (ADR-0001): the protocol commits the site builds from.
 
-Usage:  python3 tools/lock.py <name> repo|commit|tag   one field
+projects.lock has the same format: the other C++ projects whose class docs
+(and docs/) the site publishes, each at a release (#334, #437). Every command
+reads it with `--file projects.lock` first.
+
+Usage:  python3 tools/lock.py [--file <lock>] <command>   any command below, on <lock>
+        python3 tools/lock.py <name> repo|commit|tag   one field
+        python3 tools/lock.py pin <name> <owner/repo> <tag>   add <name> at release <tag> (the
+                                                       commit read from the tag, #334)
         python3 tools/lock.py names                    every entry's name, one per line
         python3 tools/lock.py --check                  validate the file
         python3 tools/lock.py bump <name> [--to <tag>]  move <name> to a release (#121)
@@ -40,7 +47,9 @@ import tempfile
 import urllib.error
 import urllib.request
 
-LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "protocols.lock")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOCK = os.path.join(ROOT, "protocols.lock")
+LOCKS = {"protocols.lock": LOCK, "projects.lock": os.path.join(ROOT, "projects.lock")}  # what --file names
 FIELDS = ("repo", "commit", "tag")
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9._-]*$")
 REPO = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
@@ -313,6 +322,35 @@ def self_test() -> None:
                 assert open(p).read() == before, "a failed bump wrote the file"
                 continue
             raise AssertionError(f"bump {names} {to} accepted")
+    # pin (#334): a new entry at a release, its commit from the tag; --file reads another lock of this format
+    with tempfile.TemporaryDirectory() as d:
+        other = os.path.join(d, "projects.lock")
+        fake = {("o/core", "v2"): "c" * 40}
+        resolve = lambda repo, tag: fake[(repo, tag)] if (repo, tag) in fake else (_ for _ in ()).throw(ValueError("no tag"))  # noqa: E731
+        pin("core", "o/core", "v2", other, resolve)
+        assert read(other) == {"core": {"repo": "o/core", "commit": "c" * 40, "tag": "v2"}}, read(other)
+        for args in (("core", "o/core", "v2"), ("x", "o/x", "v9"), ("bad name", "o/x", "v1")):
+            try:
+                pin(*args, other, resolve)
+            except ValueError:
+                continue
+            raise AssertionError(f"pin {args} accepted")
+        assert read(other) == {"core": {"repo": "o/core", "commit": "c" * 40, "tag": "v2"}}, "a refused pin wrote the file"
+        # a last line with no newline: the new entry still goes on its own line, written through a checked copy
+        fake[("o/two", "v1")] = "d" * 40
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("core o/core " + "c" * 40 + " v2")
+        pin("two", "o/two", "v1", other, resolve)
+        assert sorted(read(other)) == ["core", "two"] and not os.path.exists(other + ".tmp"), open(other).read()
+        # --file takes this repository's two locks by name, nothing else; carry reads only a temp copy
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            assert main(["--file", other, "names"]) == 2 and main(["--file", "../protocols.lock", "names"]) == 2
+            assert main(["carry", os.path.join(ROOT, "protocols.lock")]) == 2
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert main(["--file", "projects.lock", "names"]) == 0 and main(["--file", "protocols.lock", "names"]) == 0
+        assert out.getvalue().split() == list(read(LOCKS["projects.lock"])) + list(read()), out.getvalue()
     names = list(read())  # the real file parses
     assert names and names[0] == "AntHocNet" and all(re.fullmatch(r"[A-Za-z0-9-]+", n) for n in names), names  # `names`: safe as shell words
     out = io.StringIO()
@@ -322,12 +360,56 @@ def self_test() -> None:
     print("lock.py self-test: ok")
 
 
+def pin(name: str, repo: str, tag: str, path: str = LOCK, resolve=ls_remote) -> None:
+    """Add entry `name` for `repo` at release `tag` (its commit read from the tag, never typed); an entry
+    that exists is moved with bump, not here."""
+    if not NAME.match(name) or not REPO.match(repo) or not TAG.match(tag):
+        raise ValueError(f"bad name, repo or tag: {name!r} {repo!r} {tag!r}")
+    entries = read(path) if os.path.isfile(path) else {}
+    if name in entries:
+        raise ValueError(f"{name} is pinned already ({entries[name]['tag']}): move it with bump")
+    commit = resolve(repo, tag)
+    text = ""
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    if text and not text.endswith("\n"):
+        text += "\n"  # a last line without its newline would merge with the new one
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"{text}{name} {repo} {commit} {tag}\n")
+    try:
+        read(tmp)  # still valid before it replaces the file, as write() does
+    except ValueError:
+        os.remove(tmp)
+        raise
+    os.replace(tmp, path)
+    print(f"{name}: {repo} {tag} {commit[:12]} (pinned)")
+
+
 def main(argv: list[str]) -> int:
+    # Any lock of this format: protocols.lock by default, projects.lock with --file (#334).
+    path = LOCK
+    if argv[:1] == ["--file"] and len(argv) >= 2:
+        # Only this repository's own locks, by name: a command-line path never reaches a file elsewhere.
+        if argv[1] not in LOCKS:
+            print(f"lock.py: --file takes {' or '.join(LOCKS)}, not {argv[1]!r}", file=sys.stderr)
+            return 2
+        path, argv = LOCKS[argv[1]], argv[2:]
+    name_of = os.path.basename(path)
     if argv == ["--self-test"]:
         self_test()
         return 0
     if argv == ["--check"]:
-        print(f"protocols.lock: {len(read())} entries ok")
+        print(f"{name_of}: {len(read(path))} entries ok")
+        return 0
+    if argv[:1] == ["pin"] and len(argv) == 4:
+        try:
+            pin(argv[1], argv[2], argv[3], path)
+        except ValueError as e:
+            print(f"lock.py pin: {e}; nothing written", file=sys.stderr)
+            return 1
+        print(f"changed: {argv[1]} {argv[3]}")
         return 0
     if argv[:1] == ["bump"]:
         rest = argv[1:]
@@ -336,44 +418,50 @@ def main(argv: list[str]) -> int:
             to, rest = rest[-1], rest[:-2]
         strict = True
         if rest == ["--all"] and to is None:
-            names, strict = sorted(read()), False
+            names, strict = sorted(read(path)), False
         elif len(rest) == 1 and not rest[0].startswith("-"):
             names = rest
         else:
             print(__doc__, file=sys.stderr)
             return 2
         try:
-            moved = bump(names, to, strict=strict)
+            moved = bump(names, to, path, strict=strict)
         except ValueError as e:
             print(f"lock.py bump: {e}; nothing written", file=sys.stderr)
             return 1
         for name in moved:
-            e = read()[name]
+            e = read(path)[name]
             print(f"changed: {name} {e['tag']}")
         return 0
     if argv[:1] == ["release"] and len(argv) == 3:
         try:
-            moved = release(argv[1], argv[2])
+            moved = release(argv[1], argv[2], path)
         except ValueError as e:
             print(f"lock.py release: {e}; nothing written", file=sys.stderr)
             return 1
         for name in moved:
-            print(f"changed: {name} {read()[name]['tag']}")
+            print(f"changed: {name} {read(path)[name]['tag']}")
         return 0
     if argv[:1] == ["carry"] and len(argv) == 2:
+        # The pending lock is a copy release-sync.yml writes to the runner's temp directory (or a test's).
+        pending = os.path.realpath(argv[1])
+        temps = [os.path.realpath(d) for d in (tempfile.gettempdir(), os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())]
+        if not any(pending.startswith(t + os.sep) for t in temps):
+            print(f"lock.py carry: {argv[1]!r} is not under the temp directory", file=sys.stderr)
+            return 2
         try:
-            moved = carry(argv[1])
+            moved = carry(pending, path)
         except ValueError as e:
             print(f"lock.py carry: {e}; nothing written", file=sys.stderr)
             return 1
         for name in moved:
-            print(f"changed: {name} {read()[name]['tag']}")
+            print(f"changed: {name} {read(path)[name]['tag']}")
         return 0
     if argv == ["names"]:
-        print("\n".join(read()))
+        print("\n".join(read(path)))
         return 0
     if len(argv) == 2 and argv[1] in FIELDS:
-        entries = read()
+        entries = read(path)
         if argv[0] not in entries:
             print(f"lock.py: no entry {argv[0]!r}", file=sys.stderr)
             return 1

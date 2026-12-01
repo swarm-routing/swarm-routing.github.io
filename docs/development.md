@@ -173,7 +173,7 @@ There is no code formatter for the site's HTML, CSS and JavaScript.
 | `pages.yml` | `Deploy to Pages`, `Smoke the live site` | on `main` only: deploy, then smoke the live pages (a red live smoke opens an issue) | no |
 | `licence.yml` | `headers / licence` | licence headers | yes |
 | `images-data.yml` | | daily: regenerate `data/images.json` from the registry (`tools/images_data.py`), proposed in the `bot/images-data` PR | no (scheduled) |
-| `release-sync.yml` | | on an org release: redeploy, regenerate `data/hub.json`, bump `protocols.lock`, open a `[release-sync]` issue | no (event-driven) |
+| `release-sync.yml` | | on an org release: redeploy, regenerate `data/hub.json`, bump `protocols.lock` and `projects.lock`, open a `[release-sync]` issue | no (event-driven) |
 | `release.yml` | | on the maintainer's dispatch: the site's own release (dry-run, bump; merging the bump PR publishes) | no (dispatched) |
 | `org-sync.yml` | `check / org-sync` | the org-managed files match the templates | yes |
 | `pr-title.yml` | `title / title` | the PR title is a lowercase Conventional Commit | yes |
