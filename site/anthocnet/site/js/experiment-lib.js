@@ -147,6 +147,17 @@ export function suggest(f) {
  *  milliseconds, at least one (bench.js's ns3Value writes times in ms). */
 export const wholeMs = (v) => Math.round(v * 1000) >= 1 && Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6;
 
+/** A value field `f` may take. A field from a module's tunables() takes what the core accepts: inside its
+ *  bounds (zero too, when they include it), and a count a whole number. A bench field (no bounds) stays
+ *  positive, and a time a whole number of milliseconds, as the ns-3 kit writes it. */
+export function valueOk(f, v) {
+  if (!Number.isFinite(v)) return false;
+  if (f.min !== undefined || f.max !== undefined) {
+    if ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max)) return false;
+  } else if (f.kind !== 'bool' && v <= 0) return false;
+  return !(f.kind === 'time' && !wholeMs(v)) && !(f.kind === 'count' && !Number.isInteger(v));
+}
+
 /** Checks an experiment against the fields and worlds that exist; returns the
  *  clean spec, or null when any part is not valid. */
 export function checkSpec(spec, meta, worldIds) {
@@ -155,9 +166,7 @@ export function checkSpec(spec, meta, worldIds) {
   const values = [];
   for (const raw of spec.values || []) {
     const v = f.kind === 'bool' ? (Number(raw) ? 1 : 0) : Number(raw);
-    if (!Number.isFinite(v) || (f.kind !== 'bool' && v <= 0) || (f.kind === 'time' && !wholeMs(v))) return null;
-    // a module's own bounds (tunables()), and a count is a whole number: what the core would refuse
-    if ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max) || (f.kind === 'count' && !Number.isInteger(v))) return null;
+    if (!valueOk(f, v)) return null;
     if (v !== Number(f.default) && !values.includes(v)) values.push(v);
   }
   const [a, b] = (spec.seeds || []).map(Number);

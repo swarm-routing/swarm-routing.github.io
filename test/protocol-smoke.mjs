@@ -199,6 +199,14 @@ for (const scheme of ['light', 'dark']) {
     return { key: x.key, value: x.kind === 'count' ? Math.round(v) : Number(v.toPrecision(3)), n: all.filter((t) => !t.options).length };
   });
   const bad = [];
+  // A value is what the core accepts: zero inside a module field's bounds, never past them; a bench field (no bounds) stays positive.
+  const values = await p.evaluate(async () => {
+    const { valueOk } = await import('./js/experiment-lib.js');
+    const field = { key: 'k', kind: 'number', default: 0.1, min: 0, max: 1000 };
+    return [valueOk(field, 0), valueOk(field, 1000), !valueOk(field, -0.5), !valueOk(field, 1001),
+      !valueOk({ ...field, kind: 'count', default: 1 }, 1.5), !valueOk({ key: 'b', kind: 'number', default: 1 }, 0)];
+  });
+  if (!values.every(Boolean)) bad.push(`valueOk: ${JSON.stringify(values)}`);
   if (!pick) bad.push('the module lists no number tunable to change');
   else {
     const link = `experiment.html#w=manet&p=${pick.key}&v=${pick.value}&seeds=1-20&t=10`;
@@ -208,11 +216,15 @@ for (const scheme of ['light', 'dark']) {
     const params = await p.locator('#expParam option').count();
     const title = await p.title();
     if (!done) bad.push('40 worlds did not finish in 90 s');
-    for (const need of [`# ${NAME} experiment mode`, `# core: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
-      if (csv && !csv.includes(need)) bad.push(`CSV header lacks "${need}"`);
+    if (done && (typeof csv !== 'string' || !csv)) bad.push('a finished experiment exported no CSV');
+    const text = typeof csv === 'string' ? csv : '';
+    if (done) {
+      for (const need of [`# ${NAME} experiment mode`, `# core: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
+        if (!text.includes(need)) bad.push(`CSV header lacks "${need}"`);
+      }
+      if (/anthocnet/i.test(text)) bad.push('the CSV names AntHocNet');
+      if (text.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 40) bad.push('the CSV does not have 40 rows');
     }
-    if (csv && /anthocnet/i.test(csv)) bad.push('the CSV names AntHocNet');
-    if (csv && csv.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 40) bad.push('the CSV does not have 40 rows');
     if (params !== pick.n) bad.push(`${params} parameters offered, the module lists ${pick.n}`);
     if (title !== `Experiment mode — ${NAME} — Colony Arena`) bad.push(`title "${title}"`);
     if (await p.locator('#expKit, #expCmd').count()) bad.push('the ns-3 kit card, which runs AntHocNet only');

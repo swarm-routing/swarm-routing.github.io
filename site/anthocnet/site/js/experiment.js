@@ -12,7 +12,7 @@ import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
 import { sceneFrom, buildKit, zip } from './kit.js';
 import {
-  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, wholeMs, toHash, fromHash, toCsv,
+  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv,
   seedList, fieldOf, benchValue,
 } from './experiment-lib.js';
 
@@ -53,8 +53,8 @@ try {
 } catch { /* reported below */ }
 // The page's module and its version: the file and the hash the build puts on engine.js's import.
 const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url)).then((r) => r.text())
-  .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : ['', '']; })
-  .catch(() => ['', '']);
+  .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : [PROTOCOL.id, '']; })
+  .catch(() => [PROTOCOL.id, '']);  // no version, but never another protocol's module: its id is its module's name
 const build = document.querySelector('meta[name="swarm-site-build"]')?.content || '';
 // The CSV's caveat is the world's line in English, whatever the page's language.
 const english = await fetch(new URL('../i18n/en.json', import.meta.url)).then((r) => r.json()).catch(() => null);
@@ -114,7 +114,7 @@ function renderRun() {
 
 function addValue() {
   const f = fieldOf(meta, form.param), v = Number($('expAddValue').value);
-  if (!$('expAddValue').value || !Number.isFinite(v) || v <= 0 || (f.kind === 'time' && !wholeMs(v)) || v === Number(f.default) || form.values.includes(v)
+  if (!$('expAddValue').value || !valueOk(f, v) || v === Number(f.default) || form.values.includes(v)
     || form.values.length >= LIMITS.valuesMax) { say(t('experiment.badValue', { max: LIMITS.valuesMax })); return; }
   form.values = [...form.values, v].sort((a, b) => a - b);
   $('expAddValue').value = '';
@@ -410,7 +410,7 @@ if (!meta) {
     try { await navigator.clipboard.writeText(text); $('expKeepSay').textContent = t(ok); } catch { $('expKeepSay').textContent = text; }
   };
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
-  $('expCsv').addEventListener('click', () => download(`${modFile || PROTOCOL.id}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
+  $('expCsv').addEventListener('click', () => download(`${modFile}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
   if (KIT) {
     $('expCmdCopy').addEventListener('click', () => copy(kit.command.replace(/\$KIT\//g, ''), 'kit.copied'));
     $('expKit').addEventListener('click', () => download(`${kit.name}.zip`, 'application/zip', zip(kit.files, kit.name)));

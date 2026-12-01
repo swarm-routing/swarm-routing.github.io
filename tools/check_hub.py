@@ -259,9 +259,13 @@ def check_llms(site: str, skip: str) -> list[str]:
 
 
 def address(rel: str) -> str:
-    """The address of the page at `rel` (a path under the site, to its index.html)."""
-    here = posixpath.dirname(rel.replace(os.sep, "/"))
-    return SITE + "/" + (here + "/" if here else "")
+    """The address of the page at `rel` (a path under the site): its directory for an index.html, else its
+    own file (a protocol's experiment.html, #432)."""
+    rel = rel.replace(os.sep, "/")
+    if posixpath.basename(rel) == "index.html":
+        here = posixpath.dirname(rel)
+        return SITE + "/" + (here + "/" if here else "")
+    return SITE + "/" + rel
 
 
 def head(p: Page, site: str, rel: str) -> list[str]:
@@ -347,6 +351,9 @@ def generated(p: Page) -> list[str]:
 
 
 def self_test() -> None:
+    # A page's own address: its directory for an index.html, its own file otherwise (#432).
+    assert address("index.html") == SITE + "/" and address("ARA/index.html") == SITE + "/ARA/"
+    assert address("ARA/experiment.html") == SITE + "/ARA/experiment.html", address("ARA/experiment.html")
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "a"))
         def bar(hub, ahn, on="", row2=""):
