@@ -1458,9 +1458,9 @@ gates and ships it (<code>.github/workflows/pages.yml</code>). A newer core reac
                     "publisher": {"@type": "Organization", "name": "swarm-routing", "url": GH}})
 
 
-def project_page(p, pins, data, sink=None, api=False) -> str:
-    """`api`: this build has the project's class docs at /<id>/api/ (tools/project_api.py, #334); the page
-    links them, as it lists nothing typed for them."""
+def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
+    """`api`: this build has the project's class docs at /<id>/api/ (tools/project_api.py, #334); `docs`: its
+    docs/ at /<id>/docs/ (tools/project_docs.py, #437). The page links them, as it lists nothing typed for them."""
     pid = p["id"]
     root = "../../"
     cls = STATUS[p["status"]][1]
@@ -1472,6 +1472,8 @@ def project_page(p, pins, data, sink=None, api=False) -> str:
     shown = list(p["links"])
     if api and not any(h == f"/{pid}/api/" for _, h in shown):
         shown.append(("API reference", f"/{pid}/api/"))
+    if docs and not any(h == f"/{pid}/docs/" for _, h in shown):
+        shown.append(("Documentation", f"/{pid}/docs/"))
     links = "".join(f'<a class="button{" primary" if i == 0 else ""}" href="{E(href(h))}">{E(t)}</a>'
                     for i, (t, h) in enumerate(shown))
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>" for k, v in p["facts"])
@@ -2176,6 +2178,11 @@ def self_test_status() -> None:
             assert api.count(f'href="../../{p["id"]}/api/"') == 1, p["id"]
             if not any(h == f"/{p['id']}/api/" for _, h in p["links"]):
                 assert f'href="../../{p["id"]}/api/"' not in pages[p["id"]], p["id"]
+            # #437: likewise its docs/
+            both = project_page(p, {}, data, {}, api=True, docs=True)
+            assert both.count(f'href="../../{p["id"]}/docs/"') == 1 and both.count(f'href="../../{p["id"]}/api/"') == 1, p["id"]
+            if not any(h == f"/{p['id']}/docs/" for _, h in p["links"]):
+                assert f'href="../../{p["id"]}/docs/"' not in pages[p["id"]], p["id"]
         return pages
 
     def down(*a, **k):
@@ -2302,8 +2309,8 @@ def main(argv) -> int:
     os.makedirs(os.path.join(out, "arena"), exist_ok=True)
     for name in ("arena.css", "arena.js"):
         shutil.copyfile(os.path.join(HUB, name), os.path.join(out, "arena", name))
-    for name in SHELL_ASSETS:  # copied, so the hub also works without /AntHocNet/ beside it
-        shutil.copyfile(os.path.join(SHELL, name), os.path.join(out, "arena", name))
+    for name in SHELL_ASSETS + ("docs.css",):  # copied, so the hub also works without /AntHocNet/ beside it
+        shutil.copyfile(os.path.join(SHELL, name), os.path.join(out, "arena", name))  # docs.css: /<id>/docs/ (#437)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(hub(data, pins))
     os.makedirs(os.path.join(out, "pipeline"), exist_ok=True)
@@ -2316,8 +2323,10 @@ def main(argv) -> int:
             f.write(text)
     sink: dict = {}
     for p in data["projects"]:
-        api = p["id"] != "AntHocNet" and os.path.isfile(os.path.join(out, p["id"], "api", "index.html"))
-        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink, api))
+        own = p["id"] != "AntHocNet"  # AntHocNet's API and docs are its build-pages.sh's, linked by hand
+        api = own and os.path.isfile(os.path.join(out, p["id"], "api", "index.html"))
+        docs = own and os.path.isfile(os.path.join(out, p["id"], "docs", "index.html"))
+        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink, api, docs))
     old = moved(data)
     for rel, to, title in old:
         write(rel, redirect(to, title))
@@ -2343,8 +2352,11 @@ def main(argv) -> int:
     paths += [f"{name}/" for name in pins if name != "AntHocNet" and os.path.isfile(os.path.join(out, name, "index.html"))]
     # ... and its experiment page (#432).
     paths += [f"{name}/experiment.html" for name in pins if name != "AntHocNet" and os.path.isfile(os.path.join(out, name, "experiment.html"))]
-    docs = "AntHocNet/docs/sitemap.xml"
-    for name, text in sitemaps(paths, [docs] if os.path.isfile(os.path.join(out, docs)) else [], build_date()).items():
+    # Each docs/ has mkdocs' own sitemap: AntHocNet's, and every other project's (tools/project_docs.py, #437).
+    docmaps = [f"{p['id']}/docs/sitemap.xml" for p in data["projects"]]
+    docmaps = [m for m in ["AntHocNet/docs/sitemap.xml"] + [m for m in docmaps if not m.startswith("AntHocNet/")]
+               if os.path.isfile(os.path.join(out, m))]
+    for name, text in sitemaps(paths, docmaps, build_date()).items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(text)
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "

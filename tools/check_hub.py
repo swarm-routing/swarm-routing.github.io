@@ -132,6 +132,7 @@ LINK = re.compile(r'((?:href|action|data-root)=")([^"]*)(")')
 AHN_SAMPLE = ("index.html", "workshop.html", "replay.html", "docs/index.html", "docs/places/lab/index.html",
               "api/index.html", "api/annotated.html")  # the game, the docs and the API reference
 API_SAMPLE = ("index.html", "annotated.html")  # another project's class docs under /<id>/api/ (#334)
+DOCS_SAMPLE = ("index.html",)  # another project's docs/ under /<id>/docs/ (#437), mkdocs' pages as AntHocNet's
 
 
 def bar_of(site: str, page: str) -> str | None:
@@ -166,12 +167,15 @@ def check(site: str) -> list[str]:
     # (API_SAMPLE) as AntHocNet's API is, not crawled one by one; they are noindex and in no sitemap.
     apis = sorted(os.path.join(site, n, "api") for n in os.listdir(site) if n != "AntHocNet"
                   and os.path.isfile(os.path.join(site, n, "api", "index.html")))
+    # ... and its docs/ (tools/project_docs.py, #437): mkdocs' pages, sampled as AntHocNet's docs are.
+    docs = sorted(os.path.join(site, n, "docs") for n in os.listdir(site) if n != "AntHocNet"
+                  and os.path.isfile(os.path.join(site, n, "docs", "index.html")))
     errs: list[str] = []
     cache: dict[str, Page] = {}
     pages = []
     listed: list[str] = []  # the address of every page a sitemap must name
     for d, dirs, files in os.walk(site):
-        if os.path.abspath(d).startswith(skip) or any(os.path.abspath(d) == a or os.path.abspath(d).startswith(a + os.sep) for a in apis):
+        if os.path.abspath(d).startswith(skip) or any(os.path.abspath(d) == a or os.path.abspath(d).startswith(a + os.sep) for a in apis + docs):
             dirs[:] = []
             continue
         pages += [os.path.join(d, f) for f in files if f.endswith(".html") and f != "404.html"]
@@ -216,6 +220,7 @@ def check(site: str) -> list[str]:
     want = bar_of(site, home) if os.path.isfile(home) else None
     redirects = {p for p in pages if 'http-equiv="refresh"' in open(p, encoding="utf-8").read()}
     sample = [os.path.join(skip, n) for n in AHN_SAMPLE] + [os.path.join(a, n) for a in apis for n in API_SAMPLE]
+    sample += [os.path.join(a, n) for a in docs for n in DOCS_SAMPLE]
     for page in sorted(set(pages) - redirects) + sample:
         if not os.path.isfile(page):
             continue
@@ -457,6 +462,15 @@ def self_test() -> None:
                      "AntHocNet/workshop.html: canonical is None", "AntHocNet/workshop.html: no meta description"):
             assert any(want in e for e in got), (want, got)
         shutil.rmtree(os.path.join(d, "AntHocNet"))
+        # another project's docs/ (#437): mkdocs' pages, not crawled (no site head of theirs is required), their
+        # index sampled for the top bar
+        os.makedirs(os.path.join(d, "p", "docs", "adr"))
+        put(os.path.join("p", "docs", "index.html"), '<html lang="en"><title>p</title>' + bar("../../", "../../AntHocNet/") + "</html>")
+        put(os.path.join("p", "docs", "adr", "index.html"), "<html><title>no site head, no bar</title></html>")
+        assert check(d) == [], check(d)
+        put(os.path.join("p", "docs", "index.html"), "<html><title>p</title></html>")
+        assert any("p/docs/index.html: no top bar" in e for e in check(d)), check(d)
+        shutil.rmtree(os.path.join(d, "p"))
         # a redirect (an old address) must land on a page; it needs no top bar of its own
         os.makedirs(os.path.join(d, "old"))
         stub = '<html lang="en"><title>o</title><meta http-equiv="refresh" content="0; url={}"><main></main></html>'
