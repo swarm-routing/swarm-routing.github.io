@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+# SPDX-License-Identifier: MIT OR GPL-2.0-only
+"""A pinned project's docs/ at /<name>/docs/ (#437), as AntHocNet's are at /AntHocNet/docs/.
+
+    python3 tools/project_docs.py <name> <checkout> <ref> <owner/repo> <site-dir>
+    python3 tools/project_docs.py --self-test
+
+<checkout> is the project at the commit protocols.lock or projects.lock pins,
+and <ref> that commit (build-site.sh passes it), where links out of docs/ point.
+Its docs/ is rendered by mkdocs-material (AntHocNet's pinned version) from a
+config written here: the projects keep no mkdocs.yml of their own, and the org
+documentation standard (swarm-routing/.github#1043) gives every repository the
+same docs/README.md map, which becomes the index. A project without
+docs/README.md at its pin is skipped with a warning: the build stays green.
+
+The pages wear the game's docs theme: the shell's Material override
+(site/anthocnet/shell/mkdocs/, which drops Material's tabs) and docs.css (which
+hides Material's header and maps its colours to the site's tokens); then each
+page gets the site's one top bar (render_hub.topbar), a breadcrumb and the shell
+(/arena/). A link out of docs/ (to ../core/x.h, say) cannot be served from the
+site, so it becomes the file on GitHub at the pinned commit; this file is also the
+mkdocs hook that does it (on_page_markdown).
+
+AntHocNet's /AntHocNet/docs/ is built by its own build-pages.sh and is not
+touched here.
+"""
+from __future__ import annotations
+
+import json
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_hub  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THEME = os.path.join(ROOT, "site", "anthocnet", "shell", "mkdocs")
+SITE = "https://swarm-routing.github.io/"
+# the hook's inputs (mkdocs loads this file as a module; build() sets them for its run)
+ENV_REPO, ENV_REF = "PROJECT_DOCS_REPO", "PROJECT_DOCS_REF"
+LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+
+
+def config(name: str, docs_dir: str) -> dict:
+    """The mkdocs config: AntHocNet's theme and extensions, the project's own name and repository; no nav, so
+    mkdocs lists the pages from the tree, with docs/README.md as the index."""
+    return {
+        "site_name": f"{name} docs",
+        "site_url": f"{SITE}{name}/docs/",
+        # no repo_url: Material would ask api.github.com for the repository's facts on every page, for a header
+        # docs.css hides; the project space links the repository
+        "docs_dir": docs_dir,
+        "hooks": [os.path.abspath(__file__)],
+        "theme": {"name": "material", "custom_dir": THEME, "font": False,
+                  "features": ["navigation.sections", "navigation.top", "content.code.copy", "toc.follow"],
+                  "palette": [{"media": "(prefers-color-scheme: light)", "scheme": "default"},
+                              {"media": "(prefers-color-scheme: dark)", "scheme": "slate"}]},
+        "markdown_extensions": ["tables", {"toc": {"permalink": True}}, "admonition", "attr_list", "md_in_html",
+                                "pymdownx.superfences"],
+    }
+
+
+def outside(target: str, page: str, repo: str, ref: str) -> str:
+    """A link target from the page at docs-relative path `page`: unchanged inside docs/, else the file on GitHub at
+    `ref`. Absolute URLs, anchors and mail links are unchanged."""
+    if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith(("#", "/")):
+        return target
+    path, _, frag = target.partition("#")
+    if not path:
+        return target
+    in_repo = posixpath.normpath(posixpath.join("docs", posixpath.dirname(page), path))
+    if in_repo == "docs" or in_repo.startswith("docs/"):
+        return target
+    if in_repo.startswith(".."):
+        return target  # out of the repository too: left as it is (mkdocs reports it)
+    kind, slash = ("tree", "/") if path.endswith("/") else ("blob", "")
+    return f"https://github.com/{repo}/{kind}/{ref}/{in_repo}{slash}" + (f"#{frag}" if frag else "")
+
+
+def on_page_markdown(markdown: str, page, config, files) -> str:  # noqa: A002 (mkdocs's hook signature)
+    repo, ref = os.environ.get(ENV_REPO), os.environ.get(ENV_REF)
+    if not repo or not ref:
+        return markdown
+    src = page.file.src_uri
+    return LINK.sub(lambda m: m.group(1) + outside(m.group(2), src, repo, ref) + m.group(3), markdown)
+
+
+def dress(page: str, name: str, root: str) -> str:
+    """One mkdocs page under the site's top bar and shell; `root` is the relative path to the site root."""
+    head = "".join(f'<link rel="stylesheet" href="{root}arena/{c}">\n' for c in ("tokens.css", "shell.css", "docs.css"))
+    head += f'<script src="{root}arena/theme.js"></script>\n'
+    if "</head>" not in page or not re.search(r"<body[^>]*>", page):
+        raise ValueError("no </head> or <body>")
+    page = page.replace("</head>", head + "</head>", 1)
+    bar = render_hub.topbar(root, "projects")
+    crumb = (f'<div class="ahn-crumbbar"><nav class="ahn-crumb" aria-label="Breadcrumb"><ol><li><a href="{root}">Colony Arena</a></li>'
+             f'<li><a href="{root}{render_hub.PROJECTS}/{render_hub.E(name)}/">{render_hub.E(name)}</a></li>'
+             '<li><span aria-current="page">Documentation</span></li></ol></nav></div>')
+    page = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "\n" + bar + "\n" + crumb + "\n", page, count=1)
+    # initPage(), as AntHocNet's docs: the bar (day/night, which also sets Material's scheme, and the menu), its
+    # search, and Material's scrolling tables and code reachable by keyboard (axe scrollable-region-focusable)
+    shell = f'<script type="module">import {{ initPage }} from "{root}arena/shell.js"; initPage();</script>\n'
+    return page.replace("</body>", shell + "</body>", 1)
+
+
+def build(name: str, checkout: str, ref: str, repo: str, site: str) -> bool:
+    """/<name>/docs/ in `site`; False (and a warning) when the project has no docs/README.md at its pin."""
+    if not os.path.isfile(os.path.join(checkout, "docs", "README.md")):
+        print(f"::warning::project_docs.py: {name} has no docs/README.md at its pin ({ref[:12]}); /{name}/docs/ is not built")
+        return False
+    dest = os.path.join(site, name, "docs")
+    with tempfile.TemporaryDirectory() as tmp:
+        docs = os.path.join(tmp, "docs")
+        shutil.copytree(os.path.join(checkout, "docs"), docs, symlinks=False)
+        cfg = os.path.join(tmp, "mkdocs.yml")
+        with open(cfg, "w", encoding="utf-8") as f:
+            json.dump(config(name, docs), f, indent=1)  # JSON is YAML
+        env = dict(os.environ, **{ENV_REPO: repo, ENV_REF: ref}, NO_MKDOCS_2_WARNING="1")
+        out = os.path.join(tmp, "site")
+        subprocess.run(["mkdocs", "build", "-q", "-f", cfg, "--site-dir", out], check=True, env=env)
+        os.remove(os.path.join(out, "404.html"))  # the site has one /404.html (#32)
+        shutil.rmtree(dest, ignore_errors=True)
+        shutil.copytree(out, dest)
+    pages = 0
+    for d, _, files in os.walk(dest):
+        root = os.path.relpath(site, d).replace(os.sep, "/") + "/"
+        for f in files:
+            if f.endswith(".html"):
+                p = os.path.join(d, f)
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+                with open(p, "w", encoding="utf-8") as fh:
+                    fh.write(dress(text, name, root))
+                pages += 1
+    print(f"project_docs.py: /{name}/docs/ from docs/ at {ref[:12]}, {pages} pages")
+    return True
+
+
+def self_test() -> None:
+    r, t = "o/p", "v1"
+    for target, page, want in (
+        ("fidelity.md", "README.md", "fidelity.md"),
+        ("adr/", "README.md", "adr/"),
+        ("../README.md#x", "adr/0001.md", "../README.md#x"),          # still inside docs/
+        ("../core/x.h", "README.md", "https://github.com/o/p/blob/v1/core/x.h"),
+        ("../../LICENSING.md#a", "adr/0001.md", "https://github.com/o/p/blob/v1/LICENSING.md#a"),
+        ("../core/", "README.md", "https://github.com/o/p/tree/v1/core/"),
+        ("https://doi.org/10.1/x", "README.md", "https://doi.org/10.1/x"),
+        ("mailto:a@b", "README.md", "mailto:a@b"),
+        ("#top", "README.md", "#top"),
+        ("/abs", "README.md", "/abs"),
+        ("../../x", "README.md", "../../x"),                           # out of the repository: left alone
+    ):
+        got = outside(target, page, r, t)
+        assert got == want, (target, page, got)
+    md = "See [core](../core/x.h) and [map](README.md) and ![i](img.png)."
+    os.environ[ENV_REPO], os.environ[ENV_REF] = r, t
+    try:
+        class P:
+            class file:
+                src_uri = "README.md"
+        out = on_page_markdown(md, P, None, None)
+    finally:
+        del os.environ[ENV_REPO], os.environ[ENV_REF]
+    assert out == "See [core](https://github.com/o/p/blob/v1/core/x.h) and [map](README.md) and ![i](img.png).", out
+    assert on_page_markdown(md, P, None, None) == md, "no repo, no rewrite"
+    page = '<html><head><title>X</title></head><body dir="ltr"><div class="md-container"></div></body></html>'
+    out = dress(page, "ARA", "../../../")
+    assert out.count('class="ahn-bar"') == 1 and 'href="../../../arena/docs.css"' in out, out
+    assert 'href="../../../projects/ARA/"' in out and "initPage();" in out and out.index("ahn-bar") < out.index("md-container")
+    try:
+        dress("<p>no head</p>", "ARA", "../")
+        raise AssertionError("a page with no head was dressed")
+    except ValueError:
+        pass
+    cfg = config("ARA", "/x/docs")
+    assert cfg["site_url"] == "https://swarm-routing.github.io/ARA/docs/" and cfg["theme"]["custom_dir"] == THEME
+    assert "repo_url" not in cfg  # no api.github.com request from the pages
+    assert os.path.isfile(os.path.join(THEME, "main.html")), THEME
+    with tempfile.TemporaryDirectory() as d:  # no docs/README.md: a warning, nothing built, no failure
+        os.makedirs(os.path.join(d, "p", "docs"))
+        assert build("p", os.path.join(d, "p"), "v1", r, os.path.join(d, "site")) is False
+        assert not os.path.exists(os.path.join(d, "site", "p"))
+    print("project_docs.py self-test: ok")
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        self_test()
+        return 0
+    if len(argv) == 5 and re.fullmatch(r"[A-Za-z0-9-]+", argv[0]) and re.fullmatch(r"[\w.-]+/[\w.-]+", argv[3]):
+        build(*argv)
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
