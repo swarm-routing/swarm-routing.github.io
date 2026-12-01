@@ -202,8 +202,10 @@ def size_report(low: str, out: str, budget: dict | None = None) -> dict:
     """Write <out>/size-report.json and stop the build when the page is over its line in size-budget.json.
 
     The same report as AntHocNet's site-manifest.py writes for /AntHocNet/ (ADR-0002 item 4, #431): every file
-    the page publishes counts, but a language other than English, which a viewer fetches only when they pick it
-    (listed under on_use). The page has no service worker, so this is what a first visit can download at most."""
+    the page publishes counts, but a language other than English (listed under on_use): a viewer fetches it on
+    top of English when they pick it, or when their browser asks for it first, as /AntHocNet/'s shell also leaves
+    it out (#428). The page has no service worker, so the total is what a first visit in English can download
+    at most; the HTML is measured before stamp_build.py adds its build marker (a few dozen bytes per page)."""
     if budget is None:
         with open(BUDGET, encoding="utf-8") as f:
             lines = json.load(f)["modules"]
