@@ -25,6 +25,13 @@
 .duel-score dt { font-size: 0.8rem; color: var(--ink-2); }
 .duel-score dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .duel-links { margin: 8px 0 0; font-size: 0.9rem; }
+/* The comparison's tables (#486): a wide one scrolls in its own box, never the page. */
+.duel-table { overflow-x: auto; margin: 8px 0 16px; border: 1px solid var(--border); border-radius: var(--r-md); }
+.duel-table table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.duel-table caption { text-align: left; padding: 8px 10px; color: var(--ink-2); }
+.duel-table th, .duel-table td { padding: 6px 10px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.duel-table th[scope="row"], .duel-table thead th:first-child { text-align: left; }
+.duel-table thead th { background: var(--surface-2); font-weight: 600; }
 @media (max-width: 760px) {
   .duel-fields { grid-template-columns: minmax(0, 1fr); }
   .duel-view { height: 260px; }

@@ -97,8 +97,8 @@ def body() -> str:
 named under it; the radio, the mobility and the traffic are the site's simulator, the same for both. So every device is in
 the same place on both sides and every flow offers the same packets; only the routing differs. The channel's individual
 losses and the batteries are not the same on both sides: each protocol puts different frames on the air.</p>
-<p>One duel is one run, not a result: the "20 seeds" link under each field opens that protocol's experiment page,
-and the measured comparisons are the benchmarks.</p>
+<p>One duel is one run, not a result: "Compare over 20 seeds" runs both protocols on this world on seeds 1 to 20 and
+pairs them seed by seed, and the measured comparisons are the benchmarks.</p>
 </section>
 <form class="duel-bar" aria-label="The duel's controls, for both worlds" onsubmit="return false">
   <label>Left <select id="duelA"></select></label>
@@ -113,6 +113,7 @@ and the measured comparisons are the benchmarks.</p>
   <button type="button" class="button" id="duelRestart">Restart</button>
   <label>Device <select id="duelDevice"></select></label>
   <button type="button" class="button primary" id="duelToggle">Switch off in both</button>
+  <a class="button" id="duelCompare" href="compare/">Compare over 20 seeds</a>
   <span class="duel-clock" id="duelClock" aria-live="off"></span>
 </form>
 <p class="duel-status" id="duelStatus" role="status"></p>
@@ -123,20 +124,29 @@ and the measured comparisons are the benchmarks.</p>
 <script type="module" src="duel.js"></script>"""
 
 
-def size(out: str, found: list[dict], budget: dict | None = None) -> dict:
-    """What a first visit to /duel/ can download at most: its own files, the hub shell under /arena/, and the
-    two heaviest protocols listed (module, .wasm, protocol.js), whichever two a viewer picks. Over its line in
-    size-budget.json the build stops, as a protocol page's does (tools/protocol_page.py)."""
+# What each page loads of /duel/'s own files (#431: a line per page): the duel, and the paired comparison (#486).
+PAGES = {
+    "duel": ("index.html", "duel.js", "data.js", "data.json", "duel.css", "iso.js"),
+    "duel-compare": ("compare/index.html", "compare.js", "paired.js", "data.js", "data.json", "duel.css",
+                     "lib/experiment-lib.js", "lib/bench.js", "lib/i18n.js", "lib/tunables.js"),
+}
+LIB = ("experiment-lib.js", "bench.js", "i18n.js", "tunables.js")  # Experiment mode's statistics, from the game's js/
+
+
+def size(out: str, found: list[dict], budget: dict | None = None, page: str = "duel") -> dict:
+    """What a first visit to the page (`page`: "duel" or "duel-compare") can download at most: its own files, the
+    hub shell under /arena/, and the two heaviest protocols listed (module, .wasm, protocol.js), whichever two a
+    viewer picks. Over its line in size-budget.json the build stops, as a protocol page's does."""
     if budget is None:
         with open(BUDGET, encoding="utf-8") as f:
-            budget = json.load(f)["modules"]["duel"]
+            budget = json.load(f)["modules"][page]
 
     def measure(rel: str) -> tuple[int, int]:
         with open(os.path.join(out, rel), "rb") as f:
             data = f.read()
         return len(data), len(gzip.compress(data, 9, mtime=0))
 
-    own = [f"duel/{n}" for n in sorted(os.listdir(os.path.join(out, "duel"))) if n != "size-report.json"]
+    own = [f"duel/{n}" for n in PAGES[page]]
     own += [f"arena/{n}" for n in SHELL if os.path.isfile(os.path.join(out, "arena", n))]
     sides = []
     for p in found:
@@ -156,15 +166,53 @@ def size(out: str, found: list[dict], budget: dict | None = None) -> dict:
               "heaviest_pair_raw": [s["name"] for s in raw_pair], "heaviest_pair_gzip": [s["name"] for s in gz_pair],
               "files_raw": [{"file": f, "bytes": b, "gzip": g} for f, b, g in raw_rows],
               "files_gzip": [{"file": f, "bytes": b, "gzip": g} for f, b, g in gz_rows]}
-    with open(os.path.join(out, "duel", "size-report.json"), "w", encoding="utf-8") as f:
+    where = "/duel/" if page == "duel" else "/duel/compare/"
+    with open(os.path.join(out, "duel", f"size-report{'' if page == 'duel' else '-compare'}.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     if raw > budget["raw_kb"] * 1024 or gz > budget["gzip_kb"] * 1024:
-        sys.exit(f"duel_page.py: /duel/ is over its download budget: {raw // 1024} KB raw / {gz // 1024} KB gzipped "
+        sys.exit(f"duel_page.py: {where} is over its download budget: {raw // 1024} KB raw / {gz // 1024} KB gzipped "
                  f"against {budget['raw_kb']} / {budget['gzip_kb']} KB ({os.path.relpath(BUDGET, ROOT)}, #431)")
-    print(f"duel_page.py: /duel/ {len(found)} protocols, at most {raw // 1024} KB raw "
+    print(f"duel_page.py: {where} {len(found)} protocols, at most {raw // 1024} KB raw "
           f"({' and '.join(s['name'] for s in raw_pair)}) / {gz // 1024} KB gzipped "
           f"({' and '.join(s['name'] for s in gz_pair)}) (budget {budget['raw_kb']} / {budget['gzip_kb']} KB)")
     return report
+
+
+COMPARE_TITLE = "Duel, over 20 seeds: two protocols paired seed by seed — Colony Arena"
+COMPARE_DESC = ("Two swarm routing protocols on the same world, each run on every seed with its own C++ core: per seed the "
+                "difference in delivery, delay and control traffic, and its mean with a 95 % confidence interval.")
+
+
+def compare_body() -> str:
+    return """<link rel="stylesheet" href="../duel.css">
+<section class="duel-intro">
+<h1>Duel, over 20 seeds</h1>
+<p>Each seed runs the world once with each protocol, each on its own core. Both runs of a seed see the same places and
+the same offered traffic; the channel's individual losses and the batteries differ, as each protocol puts its own
+frames on the air. A delta is the right protocol minus the left one on the same seed, and the interval is the 95 %
+confidence interval of their mean: when it holds zero, these seeds do not tell the two apart.</p>
+<p>This is the site's teaching radio, not ns-3: a difference here is a hypothesis to test there, never a benchmark
+number.</p>
+</section>
+<form class="duel-bar" id="cmpForm" aria-label="The comparison">
+  <label>Left <select id="cmpA"></select></label>
+  <label>Right <select id="cmpB"></select></label>
+  <label>World <select id="cmpWorld"></select></label>
+  <label>From seed <input id="cmpFrom" type="number" min="1" max="9999" inputmode="numeric"></label>
+  <label>To seed <input id="cmpTo" type="number" min="1" max="9999" inputmode="numeric"></label>
+  <label>Seconds <input id="cmpTime" type="number" min="10" max="600" inputmode="numeric"></label>
+  <button type="submit" class="button primary" id="cmpRun">Run both</button>
+  <a class="button" id="cmpBack" href="../">Back to the duel</a>
+</form>
+<p class="duel-status" id="cmpStatus" role="status"></p>
+<section aria-labelledby="cmpSumTitle"><h2 id="cmpSumTitle">The paired differences</h2>
+<div class="duel-table"><table id="cmpSummary"><caption id="cmpCaption"></caption><thead><tr><th scope="col">Metric</th>
+<th scope="col" id="cmpHeadA">Left</th><th scope="col" id="cmpHeadB">Right</th><th scope="col">Right minus left (mean ± 95 % CI)</th>
+<th scope="col">Reading</th></tr></thead><tbody></tbody></table></div></section>
+<section aria-labelledby="cmpSeedTitle"><h2 id="cmpSeedTitle">Seed by seed</h2>
+<div class="duel-table" tabindex="0" role="region" aria-label="Seed by seed (scrolls sideways)"><table id="cmpSeeds"><thead></thead><tbody></tbody></table></div>
+<p><button type="button" class="button" id="cmpCsv" disabled>Download the CSV</button></p></section>
+<script type="module" src="../compare.js"></script>"""
 
 
 def write(out: str, pins: dict, budget: dict | None = None) -> bool:
@@ -175,9 +223,12 @@ def write(out: str, pins: dict, budget: dict | None = None) -> bool:
         shutil.rmtree(dest, ignore_errors=True)
         return False
     os.makedirs(dest, exist_ok=True)
-    for name in ("duel.js", "duel.css"):
+    for name in ("duel.js", "duel.css", "data.js", "compare.js", "paired.js"):
         shutil.copyfile(os.path.join(SRC, name), os.path.join(dest, name))
     shutil.copyfile(os.path.join(GAME, "js", "iso.js"), os.path.join(dest, "iso.js"))
+    os.makedirs(os.path.join(dest, "lib"), exist_ok=True)
+    for name in LIB:
+        shutil.copyfile(os.path.join(GAME, "js", name), os.path.join(dest, "lib", name))
     # The page's facts as a file of its own: duel.js fetches it (no page text becomes a URL) and checks every field.
     with open(os.path.join(dest, "data.json"), "w", encoding="utf-8") as f:
         json.dump({"protocols": found, "worlds": worlds()}, f, separators=(",", ":"))
@@ -185,7 +236,14 @@ def write(out: str, pins: dict, budget: dict | None = None) -> bool:
                            ld={"@type": "WebPage", "name": TITLE, "description": DESC})
     with open(os.path.join(dest, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
+    # The paired comparison (#486): both protocols on one world, seed by seed, right minus left.
+    os.makedirs(os.path.join(dest, "compare"), exist_ok=True)
+    html = render_hub.page(COMPARE_TITLE, COMPARE_DESC, "../../", compare_body(), active="play", path="duel/compare/",
+                           ld={"@type": "WebPage", "name": COMPARE_TITLE, "description": COMPARE_DESC})
+    with open(os.path.join(dest, "compare", "index.html"), "w", encoding="utf-8") as f:
+        f.write(html)
     size(out, found, budget)
+    size(out, found, budget, page="duel-compare")
     return True
 
 

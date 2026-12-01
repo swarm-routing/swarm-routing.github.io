@@ -355,8 +355,12 @@ for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'projec
 }
 // The docs on a phone (#478): every built /<name>/docs/ (AntHocNet's and each project's, #437), its index and its
 // fidelity sheet where there is one (the widest tables), never scroll sideways; a wide table scrolls in its own box.
-const docsPages = fs.readdirSync(ROOT).filter((n) => fs.existsSync(path.join(ROOT, n, 'docs', 'index.html')))
-  .flatMap((n) => [`${n}/docs/`, ...(fs.existsSync(path.join(ROOT, n, 'docs', 'fidelity', 'index.html')) ? [`${n}/docs/fidelity/`] : [])]);
+// Found over HTTP, as a visitor would: each project's /<id>/docs/ and its fidelity sheet, where served.
+const served = async (u) => (await fetch(base + u).catch(() => null))?.ok === true;
+const docsPages = [];
+for (const id of projects.map((p) => p.id)) {
+  if (await served(`${id}/docs/`)) docsPages.push(`${id}/docs/`, ...((await served(`${id}/docs/fidelity/`)) ? [`${id}/docs/fidelity/`] : []));
+}
 for (const u of docsPages) {
   const over = [];
   for (const width of [320, 360, 390]) {
