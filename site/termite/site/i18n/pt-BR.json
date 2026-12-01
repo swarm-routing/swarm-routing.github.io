@@ -1,4 +1,8 @@
 {
+  "experiment": {
+    "title": "Modo experimento — Termite — Colony Arena",
+    "description": "Mude um parâmetro do Termite, rode o mesmo mundo em 20 sementes com e sem a mudança e leia a diferença pareada com seu intervalo de confiança de 95 %."
+  },
   "crumb": {
     "project": "Termite"
   },

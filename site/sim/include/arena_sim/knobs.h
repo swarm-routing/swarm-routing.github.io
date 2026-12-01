@@ -69,7 +69,8 @@ std::vector<Tunable> tunablesOf(const Config& c, const Knob<Config> (&knobs)[N])
     const Config defaults;
     std::vector<Tunable> out;
     for (const Knob<Config>& k : knobs)
-        out.push_back({k.key, readKnob(c, k), readKnob(defaults, k), k.min, k.max, {}});
+        out.push_back({k.key, readKnob(c, k), readKnob(defaults, k), k.min, k.max, {},
+                       k.real ? "number" : k.count ? "count" : "switch"});
     return out;
 }
 
