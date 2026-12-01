@@ -13,7 +13,7 @@
       "summary": [
         "AntHocNet (Di Caro, Ducatelle & Gambardella, 2005) routes like a foraging colony. When a data packet finds no route, the source sends **reactive forward ants** that search towards the destination; each one flips into a **backward ant** there and walks the path home, laying pheromone that scores each next hop. The backward ant is the only thing that deposits regular pheromone.",
         "While a session runs, **proactive ants** keep sampling and improving the path, **hello** beacons keep the neighbour set fresh and diffuse a virtual pheromone, and when a link breaks the node sends **repair** ants or a **LinkFail** notification upstream. Data follows the pheromone stochastically, so load spreads over several good paths.",
-        "The algorithm is written once, as a simulator-agnostic `core/` (C++23) that takes time, randomness, neighbours and timers through ports. The ns-3 module and the browser adapter only convert headers and carry out the core's `RouteDecision`s; the game here runs that same `core/` compiled to WebAssembly, byte-identical to the native trace.",
+        "The algorithm is written once, as a simulator-agnostic `core/` (C++23) that takes time, randomness, neighbours and timers through ports. The ns-3 module and the browser adapter only convert headers and carry out the core's `RouteDecision`s; the game here runs that same `core/` compiled to WebAssembly, byte-identical to the native trace. Every pow and exp that shapes a routing decision goes through swarm-core's deterministic `det::pow` / `det::exp` instead of the C library (`deterministicMath`, on by default since v2.10.0), so a native and a WebAssembly build of the same seed decide alike bit for bit.",
         "AntHocNet **builds on swarm-core** (its ADR-0029): `core/` keeps only the protocol logic (`AntRouterLogic`, the ant messages and their codec layout, the pheromone arithmetic) and takes the shared primitives from [swarm-core](/projects/swarm-core/)'s own release, which `swarm-core.lock` names: the types and ports, `RouteDecision`, `VisitedPath`, `DedupHistory`, the wire writer and reader, two `PheromoneTable`s and the link metrics. The ns-3 module derives from `SwarmRoutingBase`, with its deferred queue, `WifiLinkMonitor` and peer map, in the swarm-core contrib module of the [swarm-adapter-ns3](/projects/swarm-adapter-ns3/) release `swarm-adapter-ns3.lock` names; the two were one repository until swarm-core moved out. `core/` also installs as the CMake package `anthocnet-core`, for its vcpkg port."
       ],
       "links": [
@@ -36,6 +36,10 @@
         [
           "Repository",
           "https://github.com/swarm-routing/AntHocNet"
+        ],
+        [
+          "Install guide",
+          "https://github.com/swarm-routing/AntHocNet/blob/v2.10.0/docs/install.md"
         ]
       ],
       "facts": [
@@ -117,7 +121,7 @@
         ],
         [
           "docs/",
-          "architecture, ADRs, benchmarks (served at /AntHocNet/docs/)",
+          "architecture, ADRs, benchmarks, the install guide (served at /AntHocNet/docs/)",
           "GPL-2.0-only",
           "present"
         ],
@@ -154,16 +158,20 @@
           "/AntHocNet/docs/architecture/"
         ],
         [
-          "AntHocNet AGENTS.md at v2.9.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/AntHocNet/blob/v2.9.0/AGENTS.md"
+          "AntHocNet AGENTS.md at v2.10.0: what the repository is, its layout",
+          "https://github.com/swarm-routing/AntHocNet/blob/v2.10.0/AGENTS.md"
+        ],
+        [
+          "AntHocNet core's config.h at v2.10.0: deterministicMath (AHN-001)",
+          "https://github.com/swarm-routing/AntHocNet/blob/v2.10.0/core/include/anthocnet/core/config.h"
         ],
         [
           "AntHocNet ADR-0029: AntHocNet builds on swarm-core",
-          "https://github.com/swarm-routing/AntHocNet/blob/v2.9.0/docs/adr/0029-anthocnet-builds-on-swarm-core.md"
+          "https://github.com/swarm-routing/AntHocNet/blob/v2.10.0/docs/adr/0029-anthocnet-builds-on-swarm-core.md"
         ],
         [
-          "AntHocNet swarm-core.lock and swarm-adapter-ns3.lock at v2.9.0: the two releases it builds on",
-          "https://github.com/swarm-routing/AntHocNet/tree/v2.9.0"
+          "AntHocNet swarm-core.lock and swarm-adapter-ns3.lock at v2.10.0: the two releases it builds on",
+          "https://github.com/swarm-routing/AntHocNet/tree/v2.10.0"
         ]
       ]
     },
