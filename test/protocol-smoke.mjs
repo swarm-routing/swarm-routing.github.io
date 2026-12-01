@@ -19,6 +19,9 @@
 //   5. in Portuguese the page's own words are the protocol's too.
 //
 // Usage: node test/protocol-smoke.mjs <assembled-site-root> <Name>   (tools/build-site.sh's output; ARA, BeeAdHoc)
+//        node test/protocol-smoke.mjs <live-site-url> <Name> [<module-hash>]   (pages.yml's live smoke, #433):
+//        the deployed page, after waiting up to 15 min for its engine.js to import <name>.js?v=<module-hash>
+//        (the module this build made), so the new deploy is tested and not the CDN's cached old one
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory.
 import http from 'node:http';
@@ -32,22 +35,58 @@ if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usa
 const low = NAME.toLowerCase();
 // What this protocol's page must say: site/<name>/test/page.mjs.
 const { PAGE } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', low, 'test', 'page.mjs')).href);
-const root = path.resolve(process.argv[2]);
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-  if (p.endsWith('/')) p += 'index.html';
-  // Only files inside the site root: resolve, then compare whole path components.
-  const f = path.resolve(root, '.' + path.sep + p);
-  if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(res);
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+// Live (#433): the first argument is the deployed site's URL; nothing is served here.
+const LIVE = /^https?:\/\//.test(process.argv[2]);
+let server = null, base;
+// The module hash in `<name>.js?v=<hash>` within a text (an engine.js, a request URL); '' when there is none.
+const moduleHash = (text) => {
+  const at = text.indexOf(`${low}.js?v=`);
+  if (at < 0) return '';
+  const rest = text.slice(at + low.length + 6);
+  let n = 0;
+  while (n < rest.length && '0123456789abcdef'.includes(rest[n])) n++;
+  return rest.slice(0, n);
+};
+const want = LIVE ? process.argv[4] || '' : '';
+if (LIVE) {
+  // Only a hex hash and a plain http(s) site URL go further: both end up in the log.
+  if (want && !/^[0-9a-f]{6,64}$/.test(want)) { console.error('protocol-smoke.mjs: the module hash must be hex'); process.exit(2); }
+  const site = new URL(process.argv[2]);
+  if (!/^https?:$/.test(site.protocol) || site.search || site.hash || site.username) { console.error('protocol-smoke.mjs: a plain http(s) site URL'); process.exit(2); }
+  base = `${site.origin}${site.pathname.replace(/\/?$/, '/')}${NAME}/`;
+  // The new deploy, not the CDN's cached copy of the old one: the live engine.js imports this build's module.
+  if (want) {
+    const deadline = Date.now() + 15 * 60 * 1000;
+    for (;;) {
+      const r = await fetch(`${base}js/engine.js?nocache=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+      const seen = r && r.ok ? moduleHash(await r.text()) : '';
+      if (seen === want) break;
+      if (Date.now() > deadline) {
+        // nothing read from the network or the arguments is logged
+        console.log(`FAIL: after 15 min the live engine.js still imports ${seen ? 'another' : 'no'} module, not this build's`);
+        process.exit(1);
+      }
+      await new Promise((ok) => setTimeout(ok, 20000));
+    }
+  }
+} else {
+  const root = path.resolve(process.argv[2]);
+  server = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    // Only files inside the site root: resolve, then compare whole path components.
+    const f = path.resolve(root, '.' + path.sep + p);
+    if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+}
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
 let failed = 0;
@@ -64,8 +103,19 @@ async function open(options, url = base, ready = '#hubPlay') {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await p.goto(url);
-  await p.locator(ready).waitFor({ timeout: 15000 });
+  // Live: the module the play page itself loads must be the build's; a cached old engine.js is reloaded, not
+  // tested. (The experiment page loads the module only when it runs; by then the play page proved the deploy.)
+  let loaded = '';
+  p.on('request', (r) => { const h = moduleHash(r.url()); if (h) loaded = h; });
+  const deadline = Date.now() + 5 * 60 * 1000;
+  for (;;) {
+    loaded = '';
+    await p.goto(url);
+    await p.locator(ready).waitFor({ timeout: 15000 });
+    if (!want || ready !== '#hubPlay' || loaded === want) break;
+    if (Date.now() > deadline) { errors.push(`the page loads ${low}.js ${loaded || '(none)'}, expected ${want}`); break; }
+    await new Promise((ok) => setTimeout(ok, 20000));
+  }
   return { ctx, p, errors };
 }
 /** Load `world` afresh and run it until `seconds` of simulated time, at the fastest speed. */
@@ -237,6 +287,6 @@ for (const scheme of ['light', 'dark']) {
 }
 
 await browser.close();
-server.close();
+server?.close();
 console.log(failed ? `${low} smoke: FAIL (${failed})` : `${low} smoke: PASS`);
 process.exit(failed ? 1 : 0);
