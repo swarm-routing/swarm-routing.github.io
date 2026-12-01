@@ -14,7 +14,7 @@ css/, js/ and i18n/) with three things of the protocol's own:
 
 index.html is the shell's with every block between <!--AHN-ONLY--> and
 <!--/AHN-ONLY--> left out (the modes that are AntHocNet's: campaign, drills,
-bench, ns-3 kit, the results and source links, the offline shell), the hub's top bar, and the
+bench, ns-3 kit, the results and source links, the game's icon), the hub's top bar, and the
 head a hub page has (canonical, Open Graph, icons). A block marked
 <!--AHN-ONLY trails--> (the pheromone overlay, the strongest route, the
 watched destination) stays when the built module says it reports routes,
@@ -30,9 +30,15 @@ item 8, #432): its title and description are the protocol's own
 "experiment.*" strings, and the ns-3 kit's card is an AHN-ONLY block; the page
 builds its form from the module's tunables().
 
+Every protocol page plays offline (#436, the maintainer's option (a)): it keeps
+the <!--AHN-ONLY offline--> blocks (the manifest link, js/offline.js), gets a
+manifest.webmanifest of its own and the game's sw.js, scoped to /<Name>/, with
+this page's files, build id and cache name ("<name>-game-") filled in, as
+site-manifest.py fills it for /AntHocNet/.
+
 Last, it writes <out-dir>/size-report.json (as site-manifest.py does for
-/AntHocNet/) and stops the build when the page is over its own line in
-site/anthocnet/size-budget.json (ADR-0002 item 4).
+/AntHocNet/; "precached" lists what the worker caches) and stops the build when
+the page is over its own line in site/anthocnet/size-budget.json (ADR-0002 item 4).
 
 Usage:  protocol_page.py <Name> <module-dir> <out-dir>   write <out-dir> (emptied first)
         protocol_page.py --self-test
@@ -125,6 +131,7 @@ def page(html: str, name: str, has: frozenset = frozenset(), kind: str = "index"
     own = words(name)
     title, desc = own.get(scope, {}).get("title"), own.get(scope, {}).get("description")
     need(bool(title and desc), f'no "{scope}.title" or "{scope}.description" in site/{name.lower()}/site/i18n/en.json')
+    need(html.count("<!--AHN-ONLY") == html.count("<!--/AHN-ONLY-->"), "an <!--AHN-ONLY--> block that is not closed")
     html, dropped = ONLY.subn(lambda m: m.group(2) if m.group(1) in has else "", html)
     need(dropped > 0 and "AHN-ONLY" not in html, "no <!--AHN-ONLY--> block, or one that is not closed")
     for pattern, text in ((rf'(<title data-i18n="{scope}\.title">).*?(</title>)', title),
@@ -213,6 +220,7 @@ def build(name: str, module: str, out: str) -> None:
         f.write(src.replace(IMPORT, f"import createAntHocNet from '../{low}.js?v={v}';"))
     has = module_has(os.path.join(module, f"{low}.js"))
     has |= {d for d in keep if os.path.isfile(os.path.join(out, d, "index.html"))}  # the footer links them (#437)
+    has |= {"offline"}  # every protocol page plays offline (#436): its manifest link and offline.js
     with open(os.path.join(SHELL, "index.html"), encoding="utf-8") as f:
         html = page(f.read(), name, has)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
@@ -225,10 +233,56 @@ def build(name: str, module: str, out: str) -> None:
         f.write(html)
     print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v}; "
           f"it has: {', '.join(sorted(has)) or 'no routes to show'})")
-    size_report(low, out)
+    precached = offline(name, out, v)
+    size_report(low, out, precached=precached)
 
 
-def size_report(low: str, out: str, budget: dict | None = None) -> dict:
+def shell_files(out: str) -> tuple[list[str], list[str]]:
+    """The page's own files, as paths under `out`: what a first visit downloads, and the languages other than
+    English, fetched on use (#428). The project's docs/ and api/ beside the page are not the page (#437)."""
+    now, later = [], []
+    for root, dirs, names in os.walk(out):
+        if root == out:
+            dirs[:] = sorted(d for d in dirs if d not in ("api", "docs"))
+        for n in sorted(names):
+            rel = os.path.relpath(os.path.join(root, n), out).replace(os.sep, "/")
+            if rel != "size-report.json":
+                (later if rel.startswith("i18n/") and rel != "i18n/en.json" else now).append(rel)
+    return now, later
+
+
+def offline(name: str, out: str, v: str) -> list[str]:
+    """Offline play (#436, the maintainer's option (a)): the page's own service worker, scoped to /<Name>/, and
+    its web manifest. sw.js is the game's (site/anthocnet/site/sw.js) with this page's files, build id and cache
+    name filled in, as site-manifest.py fills it for /AntHocNet/: the cache is "<name>-game-<build>", so no page's
+    worker deletes another's cache. Returns what it precaches (the module under its ?v= URL)."""
+    low = name.lower()
+    own = words(name).get("ui", {})
+    manifest = {"name": f"{name} — Colony Arena", "short_name": name, "description": own.get("description", ""),
+                "start_url": "./", "scope": "./", "display": "standalone",
+                "background_color": render_hub.token("bg"), "theme_color": render_hub.token("accent"),
+                "icons": [{"src": "../arena/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
+    with open(os.path.join(out, "manifest.webmanifest"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(SHELL, "sw.js"), encoding="utf-8") as f:
+        sw = f.read()
+    if any(k not in sw for k in ("'__AHN_BUILD__'", "__AHN_SHELL__", "__AHN_LAZY__", "'__AHN_CACHE__'")):
+        sys.exit("protocol_page.py: the shell's sw.js changed: a placeholder is missing")
+    now, lazy = shell_files(out)
+    h = hashlib.sha256()
+    for rel in now + lazy:
+        with open(os.path.join(out, rel), "rb") as f:
+            h.update(rel.encode() + b"\0" + f.read())  # every file, so any change is a new build
+    # sw.js is written after this list, so it is not in it: the browser fetches a worker itself, never from its cache
+    urls = [f"{r}?v={v}" if r in (f"{low}.js", f"{low}.wasm") else r for r in now]
+    sw = (sw.replace("'__AHN_BUILD__'", json.dumps(h.hexdigest()[:12])).replace("__AHN_SHELL__", json.dumps(urls))
+          .replace("__AHN_LAZY__", json.dumps(lazy)).replace("'__AHN_CACHE__'", json.dumps(f"{low}-game-")))
+    with open(os.path.join(out, "sw.js"), "w", encoding="utf-8") as f:
+        f.write(sw)
+    return urls
+
+
+def size_report(low: str, out: str, budget: dict | None = None, precached: list[str] | None = None) -> dict:
     """Write <out>/size-report.json and stop the build when the page is over its line in size-budget.json.
 
     The same report as AntHocNet's site-manifest.py writes for /AntHocNet/ (ADR-0002 item 4, #431): every file
@@ -242,24 +296,20 @@ def size_report(low: str, out: str, budget: dict | None = None) -> dict:
         if low not in lines:
             sys.exit(f"protocol_page.py: {os.path.relpath(BUDGET, ROOT)} has no line for {low}")
         budget = lines[low]
-    rows, later = [], []
-    for root, dirs, names in os.walk(out):
-        if root == out:  # the project's docs/ and api/ beside the page are reading, not the page (#437)
-            dirs[:] = [d for d in dirs if d not in ("api", "docs")]
-        for n in sorted(names):
-            rel = os.path.relpath(os.path.join(root, n), out).replace(os.sep, "/")
-            if rel == "size-report.json":
-                continue
-            with open(os.path.join(root, n), "rb") as f:
-                data = f.read()
-            row = {"file": rel, "bytes": len(data), "gzip": len(gzip.compress(data, 9, mtime=0))}
-            (later if rel.startswith("i18n/") and rel != "i18n/en.json" else rows).append(row)
+    def row(rel: str) -> dict:
+        with open(os.path.join(out, rel), "rb") as f:
+            data = f.read()
+        return {"file": rel, "bytes": len(data), "gzip": len(gzip.compress(data, 9, mtime=0))}
+    now, on_use = shell_files(out)
+    rows, later = [row(r) for r in now], [row(r) for r in on_use]
     raw, gz = sum(r["bytes"] for r in rows), sum(r["gzip"] for r in rows)
     report = {"files": len(rows), "raw_bytes": raw, "gzip_bytes": gz,
               "budget_raw_kb": budget["raw_kb"], "budget_gzip_kb": budget["gzip_kb"],
               "largest": sorted(rows, key=lambda r: (-r["bytes"], r["file"]))[:8],
               "by_gzip": sorted(rows, key=lambda r: (-r["gzip"], r["file"])),
-              "on_use": sorted(later, key=lambda r: r["file"])}
+              "on_use": sorted(later, key=lambda r: r["file"]),
+              # what the page's service worker precaches (#436): the first visit's files, sw.js itself aside
+              "precached": precached if precached is not None else []}
     with open(os.path.join(out, "size-report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     print(f"protocol_page.py: /{os.path.basename(os.path.normpath(out))}/ {len(rows)} files, {raw / 1024:.0f} KB raw / "
@@ -301,6 +351,9 @@ def self_test() -> None:
     assert 'href="docs/"' in with_docs and 'href="api/"' in with_docs and "AHN-" not in with_docs
     assert 'href="docs/benchmarks/"' not in with_docs and "github.com/swarm-routing/AntHocNet" not in with_docs
     assert 'href="api/"' not in page(shell, "ARA", frozenset({"docs"})), "the API link only with api/"
+    # Offline play (#436): the manifest link and the worker's registration, and nothing else of AntHocNet's.
+    off = page(shell, "ARA", frozenset({"offline"}))
+    assert 'href="manifest.webmanifest"' in off and "js/offline.js" in off and 'href="img/icon.svg"' not in off and "AHN-" not in off
     # The experiment page (#432): the protocol's own title, no ns-3 kit card, no offline shell, no AntHocNet.
     with open(os.path.join(SHELL, "experiment.html"), encoding="utf-8") as f:
         exp_shell = f.read()
@@ -389,6 +442,18 @@ def self_test() -> None:
             built = f.read()
         assert all(f'id="{i}"' in built for i in TRAILS), "a module that reports routes gets the trail controls"
         assert 'href="docs/"' in built and 'href="api/"' not in built, "the footer links the docs/ beside it, no api/"
+        # Offline (#436): its own worker and manifest, the game's sw.js filled with this page's files and cache name.
+        assert 'href="manifest.webmanifest"' in built and "js/offline.js" in built
+        with open(os.path.join(out, "sw.js"), encoding="utf-8") as f:
+            sw = f.read()
+        assert "__AHN_" not in sw and "const PREFIX = \"ara-game-\";" in sw, sw[:600]
+        shell_list = json.loads(re.search(r"const SHELL = (\[.*?\]);", sw).group(1))
+        assert f"ara.wasm?v={v}" in shell_list and f"ara.js?v={v}" in shell_list and "index.html" in shell_list
+        assert "sw.js" not in shell_list and not any(x.startswith("docs/") for x in shell_list), shell_list
+        assert json.loads(re.search(r"const LAZY = (\[.*?\]);", sw).group(1)) and "i18n/en.json" in shell_list
+        with open(os.path.join(out, "manifest.webmanifest"), encoding="utf-8") as f:
+            mf = json.load(f)
+        assert mf["short_name"] == "ARA" and mf["scope"] == "./" and mf["icons"][0]["src"] == "../arena/icon.svg", mf
         # The size report (#431): English counts, another language is on use; over its line, the build stops.
         with open(os.path.join(out, "size-report.json"), encoding="utf-8") as f:
             report = json.load(f)
@@ -397,6 +462,7 @@ def self_test() -> None:
         assert not any(c.startswith("docs/") for c in counted), "the docs beside the page are not the page's download"
         assert report["on_use"] and all(r["file"].startswith("i18n/") and r["file"] != "i18n/en.json" for r in report["on_use"])
         assert report["raw_bytes"] == sum(r["bytes"] for r in report["by_gzip"]) and report["files"] == len(counted)
+        assert report["precached"] == shell_list and "sw.js" in counted, "the report lists the precache; the worker is downloaded"
         for line, why in (({"raw_kb": 0, "gzip_kb": 10**6}, "raw"), ({"raw_kb": 10**6, "gzip_kb": 0}, "gzip")):
             try:
                 size_report("ara", out, line)

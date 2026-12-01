@@ -383,6 +383,15 @@ out, and the builder refuses a shell it no longer understands.
 
 - **Free play only**, as item 8 says: no campaign, drills, bench or kit for
   ARA. No docs or API beside its page either, so no reader and no search.
+  Since #334 and #437 the project's class docs and `docs/` are built beside
+  the page (`/<Name>/api/`, `/<Name>/docs/`) and its footer links them
+  (`<!--AHN-ONLY api-->`, `<!--AHN-ONLY docs-->`); the reader and the site
+  search are still AntHocNet's (#35).
+- **Offline, as the game (#436, the maintainer's option (a)).** Each page has
+  its own service worker, the game's `sw.js` scoped to `/<Name>/`, with the
+  page's own files and a cache of its own (`<name>-game-`, so no worker
+  deletes another's), and its own web manifest (`<!--AHN-ONLY offline-->`).
+  Its size report lists what is precached.
 - **Trails follow the pinned core, not a switch here.** ARA's readers age
   the table they read, so its glue reports routes only through the core's
   const readers (swarm-routing/ARA#346), found at compile time; the module

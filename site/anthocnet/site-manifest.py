@@ -62,9 +62,10 @@ def main(out: str) -> int:
 
     sw_path = os.path.join(out, "sw.js")
     sw = Path(sw_path).read_text(encoding="utf-8")
-    if "__AHN_BUILD__" not in sw or "__AHN_SHELL__" not in sw or "__AHN_LAZY__" not in sw:
+    if any(k not in sw for k in ("__AHN_BUILD__", "__AHN_SHELL__", "__AHN_LAZY__", "__AHN_CACHE__")):
         sys.exit("site-manifest: sw.js placeholders missing")
     sw = (sw.replace("'__AHN_BUILD__'", json.dumps(build)).replace("__AHN_SHELL__", json.dumps(urls))
+          .replace("'__AHN_CACHE__'", json.dumps("ahn-game-"))  # the game's cache name, as before (#436)
           .replace("__AHN_LAZY__", json.dumps([f.replace(os.sep, "/") for f in lazy])))
     Path(sw_path).write_text(sw, encoding="utf-8")
 
