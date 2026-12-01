@@ -33,13 +33,14 @@ refuse() { echo "refusing output $OUT: $1" >&2; exit 1; }
 case "$ROOT/" in "$OUT"/*) refuse "it contains the repository";; esac
 find "$OUT" -mindepth 1 -delete
 
-# pin NAME DIR GIVEN: DIR holds NAME at the commit protocols.lock pins. It is
+# pin NAME DIR GIVEN [LOCK]: DIR holds NAME at the commit LOCK (protocols.lock
+# by default; projects.lock for the other C++ projects, #334) pins. It is
 # fetched there unless GIVEN (the caller's own checkout) is set; either way
 # it must be at the pin.
 pin() {
-  local name=$1 src=$2 given=$3 repo sha got
-  repo=$(python3 tools/lock.py "$name" repo)
-  sha=$(python3 tools/lock.py "$name" commit)
+  local name=$1 src=$2 given=$3 lockfile=${4:-protocols.lock} repo sha got
+  repo=$(python3 tools/lock.py --file "$lockfile" "$name" repo)
+  sha=$(python3 tools/lock.py --file "$lockfile" "$name" commit)
   if [ -z "$given" ]; then
     mkdir -p "$src"
     git -C "$src" init -q
@@ -47,7 +48,7 @@ pin() {
     git -C "$src" checkout -q --force FETCH_HEAD
   fi
   got=$(git -C "$src" rev-parse HEAD)
-  [ "$got" = "$sha" ] || { echo "$name checkout is at $got, protocols.lock pins $sha" >&2; exit 1; }
+  [ "$got" = "$sha" ] || { echo "$name checkout is at $got, $lockfile pins $sha" >&2; exit 1; }
 }
 
 if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
@@ -91,6 +92,19 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   emcmake cmake -S site/hopnet -B build/hopnet/wasm -DCMAKE_BUILD_TYPE=Release -DHOPNET_SRC="$hopnet" >/dev/null
   cmake --build build/hopnet/wasm -j"$(nproc)" --target hopnet >/dev/null
   python3 tools/protocol_page.py HOPNET build/hopnet/wasm "$OUT/HOPNET"
+  # Class docs (#334): every other pinned C++ project's Doxygen at /<name>/api/,
+  # under the site's top bar; one with no Doxyfile at its pin is skipped with a
+  # warning. AntHocNet's /AntHocNet/api/ is its own build-pages.sh's (above).
+  for name in ARA BeeAdHoc Termite HOPNET; do
+    case $name in ARA) src=$ara ;; BeeAdHoc) src=$bee ;; Termite) src=$termite ;; HOPNET) src=$hopnet ;; esac
+    tag=$(python3 tools/lock.py "$name" tag)
+    [ "$tag" != - ] || tag=$(python3 tools/lock.py "$name" commit | cut -c1-12)  # pinned between releases
+    python3 tools/project_api.py "$name" "$src" "$tag" "$OUT"
+  done
+  for name in $(python3 tools/lock.py --file projects.lock names); do
+    pin "$name" "$ROOT/build/src/$name" "" projects.lock
+    python3 tools/project_api.py "$name" "$ROOT/build/src/$name" "$(python3 tools/lock.py --file projects.lock "$name" tag)" "$OUT"
+  done
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.

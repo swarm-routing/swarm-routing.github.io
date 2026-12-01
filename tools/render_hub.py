@@ -1458,7 +1458,9 @@ gates and ships it (<code>.github/workflows/pages.yml</code>). A newer core reac
                     "publisher": {"@type": "Organization", "name": "swarm-routing", "url": GH}})
 
 
-def project_page(p, pins, data, sink=None) -> str:
+def project_page(p, pins, data, sink=None, api=False) -> str:
+    """`api`: this build has the project's class docs at /<id>/api/ (tools/project_api.py, #334); the page
+    links them, as it lists nothing typed for them."""
     pid = p["id"]
     root = "../../"
     cls = STATUS[p["status"]][1]
@@ -1467,8 +1469,11 @@ def project_page(p, pins, data, sink=None) -> str:
 
     def href(h):
         return root + h[1:] if h.startswith("/") else h
+    shown = list(p["links"])
+    if api and not any(h == f"/{pid}/api/" for _, h in shown):
+        shown.append(("API reference", f"/{pid}/api/"))
     links = "".join(f'<a class="button{" primary" if i == 0 else ""}" href="{E(href(h))}">{E(t)}</a>'
-                    for i, (t, h) in enumerate(p["links"]))
+                    for i, (t, h) in enumerate(shown))
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>" for k, v in p["facts"])
     pin = pins.get(pid)
     if pin:
@@ -2166,6 +2171,11 @@ def self_test_status() -> None:
         pages = {"": hub(data, {}), "projects/": projects_index(data)}
         for p in data["projects"]:
             pages[p["id"]] = project_page(p, {}, data, {})
+            # #334: a build with the project's class docs links them, once; without them, no link
+            api = project_page(p, {}, data, {}, api=True)
+            assert api.count(f'href="../../{p["id"]}/api/"') == 1, p["id"]
+            if not any(h == f"/{p['id']}/api/" for _, h in p["links"]):
+                assert f'href="../../{p["id"]}/api/"' not in pages[p["id"]], p["id"]
         return pages
 
     def down(*a, **k):
@@ -2306,7 +2316,8 @@ def main(argv) -> int:
             f.write(text)
     sink: dict = {}
     for p in data["projects"]:
-        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink))
+        api = p["id"] != "AntHocNet" and os.path.isfile(os.path.join(out, p["id"], "api", "index.html"))
+        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink, api))
     old = moved(data)
     for rel, to, title in old:
         write(rel, redirect(to, title))
