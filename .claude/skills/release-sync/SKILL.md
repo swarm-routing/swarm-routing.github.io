@@ -31,14 +31,22 @@ ADR-0014). Open a file at the tag only where the summary says it changed:
 Only `gh api` (REST) is sure to work in a cloud session: `gh issue`, `gh pr`
 and GraphQL may be refused, and the API may not reach the released repository
 at all (HTTP 403). Then the issue body is the same summary, and a tree-only
-clone serves the files: `git clone --depth 1 --branch <tag> --filter=blob:none
---no-checkout https://github.com/swarm-routing/<repo>`, then `git ls-tree` and
-`git show HEAD:<path>`.
+clone serves the files, read inside it, not in the site's checkout:
 
-Several tickets open for one repository: work the newest, which covers every
-release since the page's sources were last read, and close the older ones as
-not planned with a comment naming it (a renamed repository's tickets carry
-its old name). Several repositories: work each ticket on its own branch.
+```bash
+git clone --depth 1 --branch <tag> --filter=blob:none --no-checkout \
+  https://github.com/swarm-routing/<repo> "$TMPDIR/<repo>"
+git -C "$TMPDIR/<repo>" ls-tree -r --name-only HEAD
+git -C "$TMPDIR/<repo>" show HEAD:<path>
+```
+
+Several tickets open for one repository: work the newest, but against the
+release the page's sources were last read at, not only the one before it (each
+ticket compares its release with the previous one only):
+`python3 tools/release_sync.py body swarm-routing/<repo> <newest> --prev <last-read tag>`.
+Apply what that lists, then close the older tickets as not planned with a
+comment naming the one worked (a renamed repository's tickets carry its old
+name). Several repositories: work each ticket on its own branch.
 
 ## 2. Change only what the release changed
 
@@ -66,8 +74,10 @@ Rules (AGENTS.md "Golden rules"):
 - a sentence that names another repository's release (a lock such as
   `swarm-core.lock`, `swarm-adapter-ns3.lock`, `ns3-tools.lock`) goes stale
   when that lock moves, on this page or on the page of the repository it
-  names: read the locks at the tag (`git show HEAD:<lock>`) and fix both pages
-  when one moved to another repository's release.
+  names: read the locks at the tag (`gh api
+  repos/swarm-routing/<repo>/contents/<lock>?ref=<tag> --jq .content | base64 -d`,
+  or `git -C "$TMPDIR/<repo>" show HEAD:<lock>` in the clone) and fix both
+  pages when one moved to another repository's release.
 
 When nothing on the page needs to change, say what you checked in a comment
 on the issue and close it as completed. That is a valid outcome.
@@ -103,8 +113,9 @@ list review threads, `ccr/review_threads`, and resolve one,
 
 Open several such PRs about an hour apart. CodeRabbit reviews one PR per hour
 on this repository's plan; a PR opened inside that hour gets "Review limit
-reached" instead of a review, and its required `review / coderabbit` check
-still passes, so it merges unreviewed. Push every branch at once if you like,
+reached" instead of a review, and the `review / coderabbit` gate (a required
+check of `main`'s ruleset) passes on that rate limit as on a finished review,
+so auto-merge takes it in unreviewed. Push every branch at once if you like,
 open the PRs one by one, and read each review's threads (fix or answer, then
 resolve) before opening the next.
 
