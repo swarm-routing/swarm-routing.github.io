@@ -42,15 +42,28 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // Live (#433): the first argument is the deployed site's URL; nothing is served here.
 const LIVE = /^https?:\/\//.test(process.argv[2]);
 let server = null, base;
+// The module hash in `<name>.js?v=<hash>` within a text (an engine.js, a request URL); '' when there is none.
+const moduleHash = (text) => {
+  const at = text.indexOf(`${low}.js?v=`);
+  if (at < 0) return '';
+  const rest = text.slice(at + low.length + 6);
+  let n = 0;
+  while (n < rest.length && '0123456789abcdef'.includes(rest[n])) n++;
+  return rest.slice(0, n);
+};
+const want = LIVE ? process.argv[4] || '' : '';
 if (LIVE) {
-  base = `${process.argv[2].replace(/\/?$/, '/')}${NAME}/`;
+  // Only a hex hash and a plain http(s) site URL go further: both end up in the log.
+  if (want && !/^[0-9a-f]{6,64}$/.test(want)) { console.error('protocol-smoke.mjs: the module hash must be hex'); process.exit(2); }
+  const site = new URL(process.argv[2]);
+  if (!/^https?:$/.test(site.protocol) || site.search || site.hash || site.username) { console.error('protocol-smoke.mjs: a plain http(s) site URL'); process.exit(2); }
+  base = `${site.origin}${site.pathname.replace(/\/?$/, '/')}${NAME}/`;
   // The new deploy, not the CDN's cached copy of the old one: the live engine.js imports this build's module.
-  const want = process.argv[4];
   if (want) {
     const deadline = Date.now() + 15 * 60 * 1000;
     for (;;) {
       const r = await fetch(`${base}js/engine.js?nocache=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
-      const seen = r && r.ok ? ((await r.text()).match(new RegExp(`${low}\\.js\\?v=([0-9a-f]+)`)) || [])[1] || '' : '';
+      const seen = r && r.ok ? moduleHash(await r.text()) : '';
       if (seen === want) break;
       if (Date.now() > deadline) {
         console.log(`FAIL: live ${base}js/engine.js imports ${low}.js ${seen || '(none)'}, expected ${want} after 15 min`);
@@ -89,8 +102,18 @@ async function open(options, url = base) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await p.goto(url);
-  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  // Live: the module this page itself loads must be the build's; a cached old engine.js is reloaded, not tested.
+  let loaded = '';
+  p.on('request', (r) => { const h = moduleHash(r.url()); if (h) loaded = h; });
+  const deadline = Date.now() + 5 * 60 * 1000;
+  for (;;) {
+    loaded = '';
+    await p.goto(url);
+    await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+    if (!want || loaded === want) break;
+    if (Date.now() > deadline) { errors.push(`the page loads ${low}.js ${loaded || '(none)'}, expected ${want}`); break; }
+    await new Promise((ok) => setTimeout(ok, 20000));
+  }
   return { ctx, p, errors };
 }
 /** Load `world` afresh and run it until `seconds` of simulated time, at the fastest speed. */
