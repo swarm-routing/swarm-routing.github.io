@@ -11,23 +11,11 @@
 // every frame, and a device switched off or on is switched in both at the same
 // now(). The page renders and counts; it decides nothing (golden rule 10).
 import { IsoRenderer } from './iso.js';
+import { DATA, byName } from './data.js';
 
-// The page's facts (tools/duel_page.py writes data.json): every field is checked against the shape the build
-// writes before it becomes a URL or an import; a protocol whose entry does not fit is left out.
-const NAME = /^[A-Za-z0-9-]{1,40}$/;
-const fits = (p) => p && NAME.test(p.name) && /^[\w.-]+\/[\w.-]+$/.test(p.repo) && /^[0-9a-f]{40}$/.test(p.commit)
-  && /^(-|[\w.+-]{1,40})$/.test(p.tag) && p.module.startsWith(`../${p.name}/`) && /^\.\.\/[A-Za-z0-9-]+\/[a-z0-9-]+\.js\?v=[0-9a-f]+$/.test(p.module)
-  && p.protocol === `../${p.name}/js/protocol.js` && p.page === `../${p.name}/`
-  && (p.fidelity === `../${p.name}/docs/fidelity/` || p.fidelity === `https://github.com/${p.repo}/blob/${p.commit}/docs/fidelity.md`);
-const raw = await fetch('data.json').then((r) => r.json());
-const DATA = {
-  protocols: (raw.protocols || []).filter(fits),
-  worlds: (raw.worlds || []).filter((w) => w && /^[\w-]{1,30}$/.test(w.id) && /^\w{1,20}$/.test(w.sprite) && typeof w.title === 'string'),
-};
 const Ev = { TxAnt: 1, TxData: 3, Deliver: 4, Drop: 5 };  // site/sim/include/arena_sim/world.h, the event log's kinds
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const byName = new Map(DATA.protocols.map((p) => [p.name, p]));  // a Map: '#a=constructor' is no entry
 
 // --- what is asked for: the URL's hash, else the first two protocols ------------
 function wanted() {
@@ -119,6 +107,8 @@ async function reset() {
   fillDevices();
   $('duelToggle').disabled = false;
   history.replaceState(null, '', `#a=${state.a}&b=${state.b}&w=${state.w}&s=${state.s}`);
+  // the paired comparison of these two on this world, over seeds 1 to 20 (#486): one run is not a result
+  $('duelCompare').href = new URL(`compare/#a=${state.a}&b=${state.b}&w=${state.w}&seeds=1-20&t=120`, location.href).href;
   $('duelStatus').textContent = `${state.a} and ${state.b} on the same world, seed ${state.s}.`;
   score();
 }

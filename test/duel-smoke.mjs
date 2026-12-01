@@ -9,7 +9,11 @@
 //   2. it runs; then a device is switched off from the control bar: the status
 //      says both, both worlds report it down, and both score strips change;
 //   3. another pair and world from the URL's hash load both cores;
-//   4. axe finds nothing serious; on a phone the page never scrolls sideways.
+//   4. axe finds nothing serious; on a phone the page never scrolls sideways;
+//   5. the duel's "Compare over 20 seeds" link (#486) opens /duel/compare/ for
+//      the same pair and world, seeds 1-20; it runs both on each seed and shows
+//      the paired summary (three metrics) and one row per seed, and its CSV has
+//      one row per seed; axe clean, day and night.
 //
 // Usage: node test/duel-smoke.mjs <assembled-site-root>
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
@@ -115,7 +119,7 @@ if (DATA.protocols.length > 2) {
   const [C, D] = DATA.protocols.slice(-2);
   const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, `#a=${C.name}&b=${D.name}&w=mesh&s=3`);
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value, document.getElementById('duelWorld').value]);
-  if (got.join() !== `${C.name},${D.name},mesh` || errors.length) fail(`the hash's pair: ${got} ${errors.slice(0, 2).join(' | ')}`);
+  if (got.join() !== `${C.name},${D.name},mesh` || errors.length) fail(`the hash's pair: not ${C.name}, ${D.name} on mesh, or ${errors.length} page errors`);
   else console.log(`ok: duel from the hash — ${C.name} and ${D.name} on mesh, seed 3`);
   await ctx.close();
 }
@@ -124,8 +128,31 @@ if (DATA.protocols.length > 2) {
 {
   const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, '#a=constructor&b=__proto__&w=toString');
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value]);
-  if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: ${got} ${errors.slice(0, 2).join(' | ')}`);
+  if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: not ${A.name} and ${B.name}, or ${errors.length} page errors`);
   else console.log(`ok: duel with unknown names in the hash — ${A.name} and ${B.name}, as with none`);
+  await ctx.close();
+}
+
+// 5. The paired comparison (#486), from the duel's own link.
+for (const scheme of ['light', 'dark']) {
+  const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 }, colorScheme: scheme }, '#w=line&s=1');
+  const bad = [];
+  const href = await p.locator('#duelCompare').getAttribute('href');
+  if (!href.includes(`compare/#a=${A.name}&b=${B.name}&w=line&seeds=1-20&t=120`)) bad.push(`the link is ${href}`);
+  // the same comparison, shorter in the dark run: the page takes the time from the hash
+  await p.goto(scheme === 'light' ? href : href.replace('t=120', 't=30'));
+  await p.waitForFunction(() => window.duelCompare && window.duelCompare.done, null, { timeout: 180000 })
+    .catch(() => bad.push('the comparison did not finish'));
+  const got = await p.evaluate(() => ({
+    sums: document.querySelectorAll('#cmpSummary tbody tr').length,
+    seeds: document.querySelectorAll('#cmpSeeds tbody tr').length,
+    csv: (window.duelCompare.csv() || '').split('\n').filter((l) => /^\d+,/.test(l)).length,
+    status: document.getElementById('cmpStatus').textContent,
+  }));
+  if (got.sums !== 3 || got.seeds !== 20 || got.csv !== 20) bad.push(`${got.sums} summary rows, ${got.seeds} seed rows, ${got.csv} CSV rows (${got.status})`);
+  bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
+  if (bad.length) fail(`duel comparison (${scheme}): ${bad.join(' | ')}`);
+  else console.log(`ok: duel comparison (${scheme}) — ${A.name} and ${B.name} on line, seeds 1-20 paired, 3 metrics, 20 CSV rows, axe clean`);
   await ctx.close();
 }
 

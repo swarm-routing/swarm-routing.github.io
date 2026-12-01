@@ -214,7 +214,7 @@ jobs:
               if [ -f "_site/$n/$d/index.html" ]; then pages="$pages $n/$d/"; fi
             done
           done
-          if [ -f _site/duel/index.html ]; then pages="$pages duel/"; fi   # Duel mode (#100)
+          if [ -f _site/duel/index.html ]; then pages="$pages duel/ duel/compare/"; fi   # Duel mode (#100), its comparison (#486)
           echo "pages=${pages# }" >> "$GITHUB_OUTPUT"
       - name: Native vs WASM decision-trace parity (golden rule 11)
         if: steps.changes.outputs.docs-only != 'true'
@@ -240,6 +240,9 @@ jobs:
           node site/hopnet/test/module.test.mjs build/hopnet/wasm build/hopnet/native/hopnet-web-trace
           # Duel mode (#100): every module, one world and seed, gives both sides the same places and offered traffic.
           node test/duel-same-world.mjs build/src/AntHocNet/web/build-wasm/anthocnet.js build/ara/wasm/ara.js \
+            build/beeadhoc/wasm/beeadhoc.js build/termite/wasm/termite.js build/hopnet/wasm/hopnet.js
+          # its paired comparison (#486), with the built page's own paired.js: a protocol against itself is zero
+          node test/duel-paired.mjs _site/duel build/src/AntHocNet/web/build-wasm/anthocnet.js build/ara/wasm/ara.js \
             build/beeadhoc/wasm/beeadhoc.js build/termite/wasm/termite.js build/hopnet/wasm/hopnet.js
       - name: AntHocNet's web tests (quest parser, i18n, bench, experiment, levels, labs)
         if: steps.changes.outputs.docs-only != 'true'
