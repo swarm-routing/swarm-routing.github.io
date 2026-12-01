@@ -109,8 +109,9 @@ def code(markdown: str) -> list[tuple[int, int]]:
     for line in markdown.splitlines(keepends=True):
         end = pos + len(line)
         if fence:
-            body = line.strip(" \t\r\n")
-            if body and set(body) == {fence[0]} and len(body) >= len(fence) and len(line) - len(line.lstrip(" ")) <= 3:
+            indent = len(line) - len(line.lstrip(" "))  # spaces only: a tab is 4 columns, past the limit
+            body = line[indent:].rstrip(" \t\r\n")
+            if indent <= 3 and body and set(body) == {fence[0]} and len(body) >= len(fence):
                 spans.append((spans.pop()[0], end))
                 fence = None
             else:
@@ -241,6 +242,9 @@ def self_test() -> None:
     md2 = "````\n```\n[in](../core/i.h)\n````\na ` b [out](../core/o.h) `` c [x](../core/x.h)\n"
     assert rewrite(md2, "README.md", r, t) == md2.replace("(../core/o.h)", f"({gh}o.h)").replace("(../core/x.h)", f"({gh}x.h)")
     assert code("x `a` y ``b ` c`` z") == [(2, 5), (8, 17)], code("x `a` y ``b ` c`` z")
+    # a tab before a closing marker is indentation past 3 columns: it does not close the fence (CommonMark)
+    md3 = "~~~text\n\t~~~\n[example](../core/x.h)\n~~~\nafter [z](../core/z.h)\n"
+    assert rewrite(md3, "README.md", r, t) == md3.replace("(../core/z.h)", f"({gh}z.h)"), rewrite(md3, "README.md", r, t)
     assert on_page_markdown(md, P, None, None) == md, "no repo, no rewrite"
     page = '<html><head><title>X</title></head><body dir="ltr"><div class="md-container"></div></body></html>'
     out = dress(page, "ARA", "../../../")
