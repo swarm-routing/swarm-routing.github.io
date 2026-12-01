@@ -133,10 +133,19 @@ jobs:
       - name: Install emsdk (AntHocNet's pin)
         if: steps.changes.outputs.docs-only != 'true'
         uses: ./build/src/AntHocNet/.github/actions/setup-emsdk
+      # The installers' own timeout (35 to 56 s in green runs), and the apt index refreshed inside a retry, as
+      # golden rule 8 asks: an Ubuntu mirror outage once failed the bare install here (#484). One step, as before:
+      # a new step after the pinned checkout is a new code-scanning finding (#248 to #254).
       - name: Install pinned mkdocs-material and doxygen
         if: steps.changes.outputs.docs-only != 'true'
+        timeout-minutes: 10
         run: |
           pip install --require-hashes -r build/src/AntHocNet/requirements/mkdocs-material.txt
+          for i in 1 2 3; do
+            sudo apt-get update -qq --error-on=any && break
+            [ "$i" = 3 ] && exit 1
+            sleep $((i * 15))
+          done
           sudo apt-get install -y --no-install-recommends doxygen >/dev/null
           doxygen --version
       - name: Assemble the site (hub, project spaces, AntHocNet game + docs + API)
