@@ -28,13 +28,16 @@ const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+// The site's files, indexed once by their address: a request is a key into this index, never a path itself.
+const files = new Map();
+for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+  if (e.isFile()) files.set('/' + path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'), path.join(e.parentPath, e.name));
+}
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-  // a site path only: letters, digits, '.', '_', '-' and '/', never a '..' segment
-  if (!/^\/[\w./-]*$/.test(p) || p.split('/').includes('..')) { res.writeHead(404); res.end(); return; }
   if (p.endsWith('/')) p += 'index.html';
-  const f = path.resolve(root, '.' + path.sep + p);
-  if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+  const f = files.get(p);
+  if (!f) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
@@ -114,6 +117,15 @@ if (DATA.protocols.length > 2) {
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value, document.getElementById('duelWorld').value]);
   if (got.join() !== `${C.name},${D.name},mesh` || errors.length) fail(`the hash's pair: ${got} ${errors.slice(0, 2).join(' | ')}`);
   else console.log(`ok: duel from the hash — ${C.name} and ${D.name} on mesh, seed 3`);
+  await ctx.close();
+}
+
+// 3b. Names that are no protocol's, an object's own properties included, fall back to the first two.
+{
+  const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, '#a=constructor&b=__proto__&w=toString');
+  const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value]);
+  if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: ${got} ${errors.slice(0, 2).join(' | ')}`);
+  else console.log(`ok: duel with unknown names in the hash — ${A.name} and ${B.name}, as with none`);
   await ctx.close();
 }
 

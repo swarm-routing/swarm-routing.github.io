@@ -97,8 +97,8 @@ def body() -> str:
 named under it; the radio, the mobility and the traffic are the site's simulator, the same for both. So every device is in
 the same place on both sides and every flow offers the same packets; only the routing differs. The channel's individual
 losses and the batteries are not the same on both sides: each protocol puts different frames on the air.</p>
-<p>One duel is one run, not a result: the 20-seed links under each field run its protocol on the same world, and
-the measured comparisons are the benchmarks.</p>
+<p>One duel is one run, not a result: the "20 seeds" link under each field opens that protocol's experiment page,
+and the measured comparisons are the benchmarks.</p>
 </section>
 <form class="duel-bar" aria-label="The duel's controls, for both worlds" onsubmit="return false">
   <label>Left <select id="duelA"></select></label>
@@ -142,19 +142,28 @@ def size(out: str, found: list[dict], budget: dict | None = None) -> dict:
     for p in found:
         mod = os.path.join(p["name"], p["module"].split("/", 2)[2].split("?")[0])
         files = [mod, mod[:-3] + ".wasm", os.path.join(p["name"], "js", "protocol.js")]
-        sides.append((sum(measure(f)[1] for f in files), p["name"], files))
-    heavy = sorted(sides, reverse=True)[:2]
-    rows = [(f, *measure(f)) for f in own + [f for _, _, fs in heavy for f in fs]]
-    raw, gz = sum(r[1] for r in rows), sum(r[2] for r in rows)
+        sizes = [measure(f) for f in files]
+        sides.append({"name": p["name"], "files": files, "raw": sum(s[0] for s in sizes), "gzip": sum(s[1] for s in sizes)})
+
+    def pair(key: str) -> tuple[int, list[dict], list]:
+        """The page's files and the two protocols heaviest by `key`: the worst any pair can be, by that measure."""
+        top = sorted(sides, key=lambda s: (s[key], s["name"]), reverse=True)[:2]
+        rows = [(f, *measure(f)) for f in own + [f for s in top for f in s["files"]]]
+        return sum(r[1 if key == "raw" else 2] for r in rows), top, rows
+    raw, raw_pair, raw_rows = pair("raw")
+    gz, gz_pair, gz_rows = pair("gzip")
     report = {"raw_bytes": raw, "gzip_bytes": gz, "budget_raw_kb": budget["raw_kb"], "budget_gzip_kb": budget["gzip_kb"],
-              "heaviest_pair": [n for _, n, _ in heavy], "files": [{"file": f, "bytes": b, "gzip": g} for f, b, g in rows]}
+              "heaviest_pair_raw": [s["name"] for s in raw_pair], "heaviest_pair_gzip": [s["name"] for s in gz_pair],
+              "files_raw": [{"file": f, "bytes": b, "gzip": g} for f, b, g in raw_rows],
+              "files_gzip": [{"file": f, "bytes": b, "gzip": g} for f, b, g in gz_rows]}
     with open(os.path.join(out, "duel", "size-report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     if raw > budget["raw_kb"] * 1024 or gz > budget["gzip_kb"] * 1024:
         sys.exit(f"duel_page.py: /duel/ is over its download budget: {raw // 1024} KB raw / {gz // 1024} KB gzipped "
                  f"against {budget['raw_kb']} / {budget['gzip_kb']} KB ({os.path.relpath(BUDGET, ROOT)}, #431)")
-    print(f"duel_page.py: /duel/ {len(found)} protocols, at most {raw // 1024} KB raw / {gz // 1024} KB gzipped with "
-          f"{' and '.join(n for _, n, _ in heavy)} (budget {budget['raw_kb']} / {budget['gzip_kb']} KB)")
+    print(f"duel_page.py: /duel/ {len(found)} protocols, at most {raw // 1024} KB raw "
+          f"({' and '.join(s['name'] for s in raw_pair)}) / {gz // 1024} KB gzipped "
+          f"({' and '.join(s['name'] for s in gz_pair)}) (budget {budget['raw_kb']} / {budget['gzip_kb']} KB)")
     return report
 
 
@@ -207,7 +216,7 @@ def self_test() -> None:
         assert write(d, pins, line) is True
         with open(os.path.join(d, "duel", "size-report.json"), encoding="utf-8") as f:
             rep = json.load(f)
-        counted = {r["file"] for r in rep["files"]}
+        counted = {r["file"] for r in rep["files_raw"]} | {r["file"] for r in rep["files_gzip"]}
         assert {"duel/index.html", "duel/duel.js", "duel/iso.js", "ARA/ara.wasm", "AntHocNet/anthocnet.wasm"} <= counted, counted
         assert rep["gzip_bytes"] > 7000 and "duel/size-report.json" not in counted
         try:
@@ -237,6 +246,24 @@ def self_test() -> None:
             raise AssertionError("an engine.js that names no hash was accepted")
         except ValueError as e:
             assert "ARA/js/engine.js" in str(e), e
+    # The raw line is checked on the raw-heaviest pair, the gzip line on the gzip-heaviest: a module of zeros is big
+    # raw and small gzipped, so the two pairs differ, and each is the one its own line is held to.
+    with tempfile.TemporaryDirectory() as d:
+        for name, low, wasm in (("A", "a", os.urandom(3000)), ("B", "b", os.urandom(2500)), ("Z", "z", bytes(60000))):
+            os.makedirs(os.path.join(d, name, "js"))
+            with open(os.path.join(d, name, "js", "engine.js"), "w", encoding="utf-8") as fh:
+                fh.write(f"import createAntHocNet from '../{low}.js?v=abc123';")
+            with open(os.path.join(d, name, "js", "protocol.js"), "w", encoding="utf-8") as fh:
+                fh.write("export const PROTOCOL = {};")
+            with open(os.path.join(d, name, f"{low}.js"), "w", encoding="utf-8") as fh:
+                fh.write("x")
+            with open(os.path.join(d, name, f"{low}.wasm"), "wb") as fh:
+                fh.write(wasm)
+        assert write(d, {n: pin(n) for n in ("A", "B", "Z")}, {"raw_kb": 10**6, "gzip_kb": 10**6}) is True
+        with open(os.path.join(d, "duel", "size-report.json"), encoding="utf-8") as f:
+            rep = json.load(f)
+        assert rep["heaviest_pair_raw"] == ["Z", "A"] and rep["heaviest_pair_gzip"] == ["A", "B"], rep
+        assert rep["raw_bytes"] > rep["gzip_bytes"] and "Z/z.wasm" in {r["file"] for r in rep["files_raw"]}
     print("duel_page.py self-test: ok")
 
 

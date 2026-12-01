@@ -16,7 +16,7 @@ import { IsoRenderer } from './iso.js';
 // writes before it becomes a URL or an import; a protocol whose entry does not fit is left out.
 const NAME = /^[A-Za-z0-9-]{1,40}$/;
 const fits = (p) => p && NAME.test(p.name) && /^[\w.-]+\/[\w.-]+$/.test(p.repo) && /^[0-9a-f]{40}$/.test(p.commit)
-  && /^(-|v[\w.-]+)$/.test(p.tag) && p.module.startsWith(`../${p.name}/`) && /^\.\.\/[A-Za-z0-9-]+\/[a-z0-9-]+\.js\?v=[0-9a-f]+$/.test(p.module)
+  && /^(-|[\w.+-]{1,40})$/.test(p.tag) && p.module.startsWith(`../${p.name}/`) && /^\.\.\/[A-Za-z0-9-]+\/[a-z0-9-]+\.js\?v=[0-9a-f]+$/.test(p.module)
   && p.protocol === `../${p.name}/js/protocol.js` && p.page === `../${p.name}/`
   && (p.fidelity === `../${p.name}/docs/fidelity/` || p.fidelity === `https://github.com/${p.repo}/blob/${p.commit}/docs/fidelity.md`);
 const raw = await fetch('data.json').then((r) => r.json());
@@ -27,14 +27,14 @@ const DATA = {
 const Ev = { TxAnt: 1, TxData: 3, Deliver: 4, Drop: 5 };  // site/sim/include/arena_sim/world.h, the event log's kinds
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const byName = Object.fromEntries(DATA.protocols.map((p) => [p.name, p]));
+const byName = new Map(DATA.protocols.map((p) => [p.name, p]));  // a Map: '#a=constructor' is no entry
 
 // --- what is asked for: the URL's hash, else the first two protocols ------------
 function wanted() {
   const h = new URLSearchParams(location.hash.slice(1));
   const names = DATA.protocols.map((p) => p.name);
-  const a = byName[h.get('a')] ? h.get('a') : names[0];
-  let b = byName[h.get('b')] ? h.get('b') : names.find((n) => n !== a);
+  const a = byName.has(h.get('a')) ? h.get('a') : names[0];
+  let b = byName.has(h.get('b')) ? h.get('b') : names.find((n) => n !== a);
   if (b === a) b = names.find((n) => n !== a);
   const w = DATA.worlds.some((x) => x.id === h.get('w')) ? h.get('w') : DATA.worlds[0].id;
   const s = Math.max(1, Math.min(9999, Number.parseInt(h.get('s'), 10) || 1));
@@ -53,16 +53,19 @@ let loading = 0;
 
 const loaded = new Map();  // module URL -> { M, P }, each loaded once
 async function load(name) {
-  const p = byName[name];
+  const p = byName.get(name);
   if (!loaded.has(p.module)) {
-    loaded.set(p.module, Promise.all([import(p.module).then((m) => m.default()), import(p.protocol)])
-      .then(([M, mod]) => ({ M, P: mod.PROTOCOL })));
+    const pending = Promise.all([import(p.module).then((m) => m.default()), import(p.protocol)])
+      .then(([M, mod]) => ({ M, P: mod.PROTOCOL }));
+    // a failed load is not kept, so Restart tries again (only this attempt is evicted, never a newer one)
+    pending.catch(() => { if (loaded.get(p.module) === pending) loaded.delete(p.module); });
+    loaded.set(p.module, pending);
   }
   return loaded.get(p.module);
 }
 
 function describe(side, name) {
-  const p = byName[name];
+  const p = byName.get(name);
   const k = side.k;
   $(`duelName${k}`).textContent = p.name;
   const core = $(`duelCore${k}`);
@@ -76,19 +79,23 @@ function describe(side, name) {
     : new URL(`../${p.name}/docs/fidelity/`, location.href).href;
   fid.textContent = `${p.name}'s fidelity sheet`;
   $(`duelPlay${k}`).href = new URL(`../${p.name}/`, location.href).href;
-  $(`duelSeeds${k}`).href = new URL(`../${p.name}/experiment.html#w=${encodeURIComponent(state.w)}&seeds=1-20&t=120`, location.href).href;
-  $(`duelSeeds${k}`).textContent = `20 seeds on ${p.name}`;
+  // its own experiment page, at its form: a link there is a whole experiment (a tunable and a changed value), which a
+  // duel does not have; the paired cross-protocol comparison is #486
+  $(`duelSeeds${k}`).href = new URL(`../${p.name}/experiment.html`, location.href).href;
+  $(`duelSeeds${k}`).textContent = `20 seeds of ${p.name}`;
 }
 
 /** reset(), with a failure to load either core said on the page. */
 function restart() {
-  reset().catch((err) => { $('duelStatus').textContent = `The cores did not load: ${err}`; });
+  const my = loading + 1;  // the ticket reset() is about to take
+  reset().catch((err) => { if (my === loading) $('duelStatus').textContent = `The cores did not load: ${err}`; });
 }
 
 /** Both worlds afresh: the chosen protocols, one scenario, one seed. */
 async function reset() {
   const my = ++loading;
   $('duelStatus').textContent = 'Loading both cores…';
+  $('duelToggle').disabled = true;  // until both worlds are there
   const [A, B] = await Promise.all([load(state.a), load(state.b)]);
   if (my !== loading) return;  // a newer choice arrived while these loaded
   for (const side of sides) if (side.world) side.world.delete();
@@ -110,6 +117,7 @@ async function reset() {
   });
   selected = -1;
   fillDevices();
+  $('duelToggle').disabled = false;
   history.replaceState(null, '', `#a=${state.a}&b=${state.b}&w=${state.w}&s=${state.s}`);
   $('duelStatus').textContent = `${state.a} and ${state.b} on the same world, seed ${state.s}.`;
   score();
@@ -133,6 +141,7 @@ function updateToggle() {
 /** A device off (or on) in both worlds at the same simulated time. */
 function toggle(i) {
   const [a, b] = sides.map((s) => s.world);
+  if (!a || !b || $('duelToggle').disabled) return;
   const up = a.positions()[4 * i + 3] > 0;
   a.setNodeUp(i, !up);
   b.setNodeUp(i, !up);
