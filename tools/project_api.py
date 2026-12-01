@@ -27,12 +27,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_hub  # noqa: E402
 
 DEFAULT = "docs/api/Doxyfile"
-DOXYFILE = re.compile(r'^\s*doxyfile\s*=\s*"([^"]+)"', re.MULTILINE)
 
 
 def doxyfile(checkout: str) -> str | None:
@@ -41,10 +41,13 @@ def doxyfile(checkout: str) -> str | None:
     rel = DEFAULT
     toml = os.path.join(checkout, ".github", "org-sync.toml")
     if os.path.isfile(toml):
-        with open(toml, encoding="utf-8") as f:
-            m = DOXYFILE.search(f.read())
-        if m:
-            rel = m.group(1)
+        try:
+            with open(toml, "rb") as f:
+                rel = tomllib.load(f).get("doxyfile", DEFAULT)  # a top-level key, as org_sync.py reads it
+        except tomllib.TOMLDecodeError as e:
+            print(f"::warning::project_api.py: {toml}: {e}; looking for {DEFAULT}")
+        if not isinstance(rel, str):
+            return None
     root = os.path.realpath(checkout)
     path = os.path.realpath(os.path.join(root, rel))
     if not path.startswith(root + os.sep):
@@ -82,7 +85,9 @@ def dress(page: str, name: str) -> str:
              f'<li><a href="{root}{render_hub.PROJECTS}/{render_hub.E(name)}/">{render_hub.E(name)}</a></li>'
              '<li><span aria-current="page">API reference</span></li></ol></nav></div>')
     page = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "\n" + bar + "\n" + crumb + "\n", page, count=1)
-    return page.replace("</body>", f'<script type="module" src="{root}arena/shell.js"></script>\n</body>', 1)
+    # initBar() wires the bar's day/night button (initTheme) as the hub's pages do; loading shell.js alone does not
+    shell = f'<script type="module">import {{ initBar }} from "{root}arena/shell.js"; initBar();</script>\n'
+    return page.replace("</body>", shell + "</body>", 1)
 
 
 def build(name: str, checkout: str, tag: str, site: str) -> bool:
@@ -124,12 +129,24 @@ def self_test() -> None:
             f.write("PROJECT_NAME = p\n")
         assert doxyfile(repo) == DEFAULT
         with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
-            f.write('[repo]\ndoxyfile = "api/Doxyfile"\n')
+            f.write('doxyfile = "api/Doxyfile"\n[settings]\nhomepage = "x"\n')
         assert doxyfile(repo) is None, "the named Doxyfile is missing"
         os.makedirs(os.path.join(repo, "api"))
         with open(os.path.join(repo, "api", "Doxyfile"), "w") as f:
             f.write("PROJECT_NAME = p\n")
         assert doxyfile(repo) == "api/Doxyfile"
+        with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
+            f.write("doxyfile = 'api/Doxyfile'\n")  # TOML's literal string
+        assert doxyfile(repo) == "api/Doxyfile"
+        with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
+            f.write('[review]\ndoxyfile = "api/Doxyfile"\n')  # not the top-level key: the default
+        assert doxyfile(repo) == DEFAULT
+        with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
+            f.write('doxyfile = "api/Doxyfile\n')  # not TOML: a warning, the default
+        assert doxyfile(repo) == DEFAULT
+        with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
+            f.write("doxyfile = 3\n")
+        assert doxyfile(repo) is None, "a doxyfile that is not a path"
         with open(os.path.join(repo, ".github", "org-sync.toml"), "w") as f:
             f.write('doxyfile = "../outside/Doxyfile"\n')
         assert doxyfile(repo) is None, "a Doxyfile outside the checkout"
