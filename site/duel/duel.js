@@ -6,13 +6,24 @@
 // (/<Name>/<name>.js?v=<hash>, read off that page at build time by
 // tools/duel_page.py), with a World built from the same scenario and seed.
 // Every module carries the same simulator (site/sim, ADR-0002), so mobility
-// and offered traffic are the same on both sides (test/duel.test.mjs); only
+// and offered traffic are the same on both sides (test/duel-same-world.mjs); only
 // the routing core differs. Both worlds advance to the same simulated time on
 // every frame, and a device switched off or on is switched in both at the same
 // now(). The page renders and counts; it decides nothing (golden rule 10).
 import { IsoRenderer } from './iso.js';
 
-const DATA = JSON.parse(document.getElementById('duelData').textContent);
+// The page's facts (tools/duel_page.py writes data.json): every field is checked against the shape the build
+// writes before it becomes a URL or an import; a protocol whose entry does not fit is left out.
+const NAME = /^[A-Za-z0-9-]{1,40}$/;
+const fits = (p) => p && NAME.test(p.name) && /^[\w.-]+\/[\w.-]+$/.test(p.repo) && /^[0-9a-f]{40}$/.test(p.commit)
+  && /^(-|v[\w.-]+)$/.test(p.tag) && p.module.startsWith(`../${p.name}/`) && /^\.\.\/[A-Za-z0-9-]+\/[a-z0-9-]+\.js\?v=[0-9a-f]+$/.test(p.module)
+  && p.protocol === `../${p.name}/js/protocol.js` && p.page === `../${p.name}/`
+  && (p.fidelity === `../${p.name}/docs/fidelity/` || p.fidelity === `https://github.com/${p.repo}/blob/${p.commit}/docs/fidelity.md`);
+const raw = await fetch('data.json').then((r) => r.json());
+const DATA = {
+  protocols: (raw.protocols || []).filter(fits),
+  worlds: (raw.worlds || []).filter((w) => w && /^[\w-]{1,30}$/.test(w.id) && /^\w{1,20}$/.test(w.sprite) && typeof w.title === 'string'),
+};
 const Ev = { TxAnt: 1, TxData: 3, Deliver: 4, Drop: 5 };  // site/sim/include/arena_sim/world.h, the event log's kinds
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,15 +68,21 @@ function describe(side, name) {
   const core = $(`duelCore${k}`);
   core.textContent = '';
   const a = document.createElement('a');
-  a.href = `https://github.com/${p.repo}/tree/${p.commit}/core`;
+  a.href = new URL(`https://github.com/${p.repo}/tree/${p.commit}/core`).href;
   a.textContent = p.tag !== '-' ? `${p.tag} (${p.commit.slice(0, 12)})` : p.commit.slice(0, 12);
   core.append('core ', a);
   const fid = $(`duelFidelity${k}`);
-  fid.href = p.fidelity;
+  fid.href = p.fidelity.startsWith('https://') ? new URL(`https://github.com/${p.repo}/blob/${p.commit}/docs/fidelity.md`).href
+    : new URL(`../${p.name}/docs/fidelity/`, location.href).href;
   fid.textContent = `${p.name}'s fidelity sheet`;
-  $(`duelPlay${k}`).href = p.page;
-  $(`duelSeeds${k}`).href = `${p.page}experiment.html#w=${state.w}&seeds=1-20&t=120`;
+  $(`duelPlay${k}`).href = new URL(`../${p.name}/`, location.href).href;
+  $(`duelSeeds${k}`).href = new URL(`../${p.name}/experiment.html#w=${encodeURIComponent(state.w)}&seeds=1-20&t=120`, location.href).href;
   $(`duelSeeds${k}`).textContent = `20 seeds on ${p.name}`;
+}
+
+/** reset(), with a failure to load either core said on the page. */
+function restart() {
+  reset().catch((err) => { $('duelStatus').textContent = `The cores did not load: ${err}`; });
 }
 
 /** Both worlds afresh: the chosen protocols, one scenario, one seed. */
@@ -242,10 +259,10 @@ const choose = () => {
   const a = $('duelA').value, b = $('duelB').value;
   if (a === b) { $('duelStatus').textContent = 'Pick two different protocols.'; return; }
   state = { a, b, w: $('duelWorld').value, s: Math.max(1, Math.min(9999, Number.parseInt($('duelSeed').value, 10) || 1)) };
-  reset();
+  restart();
 };
 for (const id of ['duelA', 'duelB', 'duelWorld', 'duelSeed']) $(id).addEventListener('change', choose);
-$('duelRestart').addEventListener('click', () => reset());
+$('duelRestart').addEventListener('click', () => restart());
 $('duelDevice').addEventListener('change', updateToggle);
 $('duelToggle').addEventListener('click', () => toggle(Number($('duelDevice').value)));
 for (const b of document.querySelectorAll('[data-speed]')) {
@@ -254,8 +271,8 @@ for (const b of document.querySelectorAll('[data-speed]')) {
     for (const o of document.querySelectorAll('[data-speed]')) o.setAttribute('aria-pressed', String(o === b));
   });
 }
-addEventListener('hashchange', () => { state = wanted(); fillChoices(); reset(); });
+addEventListener('hashchange', () => { state = wanted(); fillChoices(); restart(); });
 
 fillChoices();
-reset().catch((err) => { $('duelStatus').textContent = `The cores did not load: ${err}`; });
+restart();
 requestAnimationFrame(frame);

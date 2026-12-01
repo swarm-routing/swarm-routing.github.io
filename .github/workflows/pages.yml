@@ -230,7 +230,7 @@ jobs:
           node site/termite/test/module.test.mjs build/termite/wasm build/termite/native/termite-web-trace
           node site/hopnet/test/module.test.mjs build/hopnet/wasm build/hopnet/native/hopnet-web-trace
           # Duel mode (#100): every module, one world and seed, gives both sides the same places and offered traffic.
-          node test/duel.test.mjs build/src/AntHocNet/web/build-wasm/anthocnet.js build/ara/wasm/ara.js \
+          node test/duel-same-world.mjs build/src/AntHocNet/web/build-wasm/anthocnet.js build/ara/wasm/ara.js \
             build/beeadhoc/wasm/beeadhoc.js build/termite/wasm/termite.js build/hopnet/wasm/hopnet.js
       - name: AntHocNet's web tests (quest parser, i18n, bench, experiment, levels, labs)
         if: steps.changes.outputs.docs-only != 'true'

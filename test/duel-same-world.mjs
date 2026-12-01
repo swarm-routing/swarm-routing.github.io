@@ -13,7 +13,7 @@
 // What differs, and is allowed to (the page says so): delivery, control traffic,
 // the individual channel losses and battery drain.
 //
-// Usage: node test/duel.test.mjs <module.js> <module.js> [<module.js> ...]
+// Usage: node test/duel-same-world.mjs <module.js> <module.js> [<module.js> ...]
 //        (the first is compared with each of the others)
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -21,7 +21,7 @@ import path from 'node:path';
 const NODE_DOWN = 10;  // Ev in the event log: [t, kind, node, peer, a, b, v]
 const files = process.argv.slice(2);
 if (files.length < 2) {
-  console.error('usage: duel.test.mjs <module.js> <module.js> [...]');
+  console.error('usage: duel-same-world.mjs <module.js> <module.js> [...]');
   process.exit(2);
 }
 const load = async (f) => (await import(pathToFileURL(path.resolve(f)).href)).default();

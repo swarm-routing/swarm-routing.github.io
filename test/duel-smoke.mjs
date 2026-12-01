@@ -19,17 +19,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const root = path.resolve(process.argv[2] || '');
-if (!process.argv[2] || !fs.existsSync(path.join(root, 'duel', 'index.html'))) {
+if (!process.argv[2]) {
   console.error('usage: duel-smoke.mjs <site-root>   (with duel/index.html)');
   process.exit(2);
 }
+const root = path.resolve(process.argv[2]);
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+  // a site path only: letters, digits, '.', '_', '-' and '/', never a '..' segment
+  if (!/^\/[\w./-]*$/.test(p) || p.split('/').includes('..')) { res.writeHead(404); res.end(); return; }
   if (p.endsWith('/')) p += 'index.html';
   const f = path.resolve(root, '.' + path.sep + p);
   if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
@@ -38,8 +40,12 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const base = `http://127.0.0.1:${server.address().port}/duel/`;
-const html = fs.readFileSync(path.join(root, 'duel', 'index.html'), 'utf8');
-const DATA = JSON.parse(html.match(/<script type="application\/json" id="duelData">(.*?)<\/script>/s)[1]);
+const got = await fetch(`${base}data.json`);  // what the page itself reads
+if (!got.ok) {
+  console.error(`duel-smoke.mjs: no duel/data.json under ${process.argv[2]} (HTTP ${got.status})`);
+  process.exit(2);
+}
+const DATA = await got.json();
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
 let failed = 0;
@@ -77,7 +83,7 @@ for (const scheme of ['light', 'dark']) {
   if (page.names.join() !== `${A.name},${B.name}`) bad.push(`sides ${page.names}`);
   [A, B].forEach((x, k) => {
     if (!page.cores[k].includes(x.commit.slice(0, 12))) bad.push(`${x.name}'s core commit not named: ${page.cores[k]}`);
-    if (page.fidelity[k] !== x.fidelity) bad.push(`${x.name}'s fidelity link ${page.fidelity[k]}`);
+    if (page.fidelity[k] !== new URL(x.fidelity, base).href) bad.push(`${x.name}'s fidelity link ${page.fidelity[k]}`);
   });
   // 2. Run, then switch a device off in both from the control bar.
   await p.locator('[data-speed="4"]').click();

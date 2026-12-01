@@ -89,8 +89,7 @@ def side(k: int) -> str:
 </section>"""
 
 
-def body(data: dict) -> str:
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+def body() -> str:
     return f"""<link rel="stylesheet" href="duel.css">
 <section class="duel-intro">
 <h1>Duel: two protocols, one world</h1>
@@ -121,7 +120,6 @@ the measured comparisons are the benchmarks.</p>
 {side(0)}
 {side(1)}
 </div>
-<script type="application/json" id="duelData">{blob}</script>
 <script type="module" src="duel.js"></script>"""
 
 
@@ -171,7 +169,10 @@ def write(out: str, pins: dict, budget: dict | None = None) -> bool:
     for name in ("duel.js", "duel.css"):
         shutil.copyfile(os.path.join(SRC, name), os.path.join(dest, name))
     shutil.copyfile(os.path.join(GAME, "js", "iso.js"), os.path.join(dest, "iso.js"))
-    html = render_hub.page(TITLE, DESC, "../", body({"protocols": found, "worlds": worlds()}), active="play", path="duel/",
+    # The page's facts as a file of its own: duel.js fetches it (no page text becomes a URL) and checks every field.
+    with open(os.path.join(dest, "data.json"), "w", encoding="utf-8") as f:
+        json.dump({"protocols": found, "worlds": worlds()}, f, separators=(",", ":"))
+    html = render_hub.page(TITLE, DESC, "../", body(), active="play", path="duel/",
                            ld={"@type": "WebPage", "name": TITLE, "description": DESC})
     with open(os.path.join(dest, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
@@ -222,7 +223,8 @@ def self_test() -> None:
         with open(os.path.join(d, "duel", "index.html"), encoding="utf-8") as f:
             html = f.read()
         assert html.count('class="ahn-bar"') == 1 and 'href="https://swarm-routing.github.io/duel/"' in html
-        data = json.loads(re.search(r'<script type="application/json" id="duelData">(.*?)</script>', html, re.S).group(1))
+        with open(os.path.join(d, "duel", "data.json"), encoding="utf-8") as f:
+            data = json.load(f)
         assert [p["name"] for p in data["protocols"]] == ["AntHocNet", "ARA"] and data["worlds"] == ws
         for k in (0, 1):
             assert all(f'id="duel{x}{k}"' in html for x in ("View", "Delivered", "Control", "Dropped", "Fidelity", "Core")), k
