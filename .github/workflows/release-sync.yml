@@ -157,25 +157,30 @@ jobs:
           # run first takes the pins the open bot/lock PR carries (any tag, a
           # pre-release too), then brings every entry to its latest release, not
           # only this release's: a bump that PR carries is never dropped (#459).
+          # The same for both locks: protocols.lock (the protocols the site builds) and
+          # projects.lock (the other C++ projects whose docs it publishes, #334).
           : > "$RUNNER_TEMP/lock.txt"
           open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:bot/lock&state=open" --jq length)
           if [ "$open" != 0 ]; then
             git fetch -q --depth=1 origin bot/lock
-            git show FETCH_HEAD:protocols.lock > "$RUNNER_TEMP/pending.lock"
-            python3 tools/lock.py carry "$RUNNER_TEMP/pending.lock" | tee -a "$RUNNER_TEMP/lock.txt"
           fi
-          if [ "$MODE" = weekly ]; then
-            python3 tools/lock.py bump --all | tee -a "$RUNNER_TEMP/lock.txt"
-          else
-            python3 tools/lock.py release "$REPO" "$TAG" | tee -a "$RUNNER_TEMP/lock.txt"
-          fi
+          for lf in protocols.lock projects.lock; do
+            if [ "$open" != 0 ] && git show "FETCH_HEAD:$lf" > "$RUNNER_TEMP/pending.lock" 2>/dev/null; then
+              python3 tools/lock.py --file "$lf" carry "$RUNNER_TEMP/pending.lock" | tee -a "$RUNNER_TEMP/lock.txt"
+            fi
+            if [ "$MODE" = weekly ]; then
+              python3 tools/lock.py --file "$lf" bump --all | tee -a "$RUNNER_TEMP/lock.txt"
+            else
+              python3 tools/lock.py --file "$lf" release "$REPO" "$TAG" | tee -a "$RUNNER_TEMP/lock.txt"
+            fi
+          done
           # one name per entry, at the tag it ends on
           moved=$(sed -n 's/^changed: //p' "$RUNNER_TEMP/lock.txt" | tac | awk '!seen[$1]++' | tac | paste -sd, - | sed 's/,/, /g')
           {
-            echo "\`tools/lock.py bump\` moved \`protocols.lock\` to a release, by [release sync](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) (#121, ADR-0001). The full gate (build, parity, crawls, smokes with axe) decides it."
+            echo "\`tools/lock.py\` moved \`protocols.lock\` and \`projects.lock\` to a release, by [release sync](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) (#121, ADR-0001). The full gate (build, parity, crawls, smokes with axe) decides it."
             echo; echo '```'; cat "$RUNNER_TEMP/lock.txt"; echo '```'; echo; echo "Part of #120."
           } > "$RUNNER_TEMP/lock.md"
-          tools/bot_pr.sh bot/lock "chore(lock): bump ${moved:-protocols} to the latest release" "$RUNNER_TEMP/lock.md" protocols.lock \
+          tools/bot_pr.sh bot/lock "chore(lock): bump ${moved:-protocols} to the latest release" "$RUNNER_TEMP/lock.md" protocols.lock projects.lock \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The [release-sync] ticket (#122)

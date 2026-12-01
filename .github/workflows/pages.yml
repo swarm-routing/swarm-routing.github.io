@@ -94,20 +94,23 @@ jobs:
         # (code scanning's cache-poisoning finding, #248 to #254). Every entry
         # is checked, not only AntHocNet's: tools/build-site.sh fetches the
         # other protocols at their pins and the steps below build and run them.
+        # projects.lock (#334) the same: the build checks those out too.
         run: |
-          for name in $(python3 tools/lock.py names); do
-            repo=$(python3 tools/lock.py "$name" repo)
-            commit=$(python3 tools/lock.py "$name" commit)
-            case "$commit" in
-              *[!0-9a-f]*|'') echo "::error::protocols.lock: $name commit '$commit' is not a hex SHA"; exit 1 ;;
-            esac
-            [ "${#commit}" -eq 40 ] || { echo "::error::protocols.lock: $name commit is not 40 characters"; exit 1; }
-            default=$(gh api "repos/$repo" --jq .default_branch)
-            status=$(gh api "repos/$repo/compare/$default...$commit" --jq .status)
-            case "$status" in
-              identical|behind) echo "$name: $commit is on $repo's $default" ;;
-              *) echo "::error::protocols.lock pins $name at $commit, which is not on $repo's $default ($status)"; exit 1 ;;
-            esac
+          for lf in protocols.lock projects.lock; do
+            for name in $(python3 tools/lock.py --file "$lf" names); do
+              repo=$(python3 tools/lock.py --file "$lf" "$name" repo)
+              commit=$(python3 tools/lock.py --file "$lf" "$name" commit)
+              case "$commit" in
+                *[!0-9a-f]*|'') echo "::error::$lf: $name commit '$commit' is not a hex SHA"; exit 1 ;;
+              esac
+              [ "${#commit}" -eq 40 ] || { echo "::error::$lf: $name commit is not 40 characters"; exit 1; }
+              default=$(gh api "repos/$repo" --jq .default_branch)
+              status=$(gh api "repos/$repo/compare/$default...$commit" --jq .status)
+              case "$status" in
+                identical|behind) echo "$name: $commit is on $repo's $default" ;;
+                *) echo "::error::$lf pins $name at $commit, which is not on $repo's $default ($status)"; exit 1 ;;
+              esac
+            done
           done
           echo "repo=$(python3 tools/lock.py AntHocNet repo)" >> "$GITHUB_OUTPUT"
           echo "commit=$(python3 tools/lock.py AntHocNet commit)" >> "$GITHUB_OUTPUT"
