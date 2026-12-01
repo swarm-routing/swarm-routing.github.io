@@ -176,7 +176,15 @@ struct DataPacket {
     int src = 0;         ///< source node
     int dst = 0;         ///< destination node
     double created = 0;  ///< when the source originated it (s)
-    int ttl = 0;         ///< hop limit left; the glue decrements it, as an IP forwarder does
+    /// Hop limit left. The glue decrements it on every data send, before the
+    /// frame goes out, and drops the packet (DropReason::Ttl) when it would
+    /// reach 0, as ns-3's forward callback does (Ipv4L3Protocol::IpForward,
+    /// src/internet/model/ipv4-l3-protocol.cc:1047 drop at TTL <= 1, :1059
+    /// decrement, ns-3.49). A retry after txFailed() sends the packet as the
+    /// failed frame left it, so it costs one more hop: the ns-3 adapters
+    /// resend through that same callback with the failed header and add
+    /// nothing back (#447, option A). Never restore the hop in one glue alone.
+    int ttl = 0;
 };
 
 /// What a frame is, to the radio and the log. The world reads nothing else.

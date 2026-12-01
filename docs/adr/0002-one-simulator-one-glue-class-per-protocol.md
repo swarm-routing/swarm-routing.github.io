@@ -249,6 +249,22 @@ before it on seeds 1, 2, 7 and 42 (item 6).
   world never reads it. AntHocNet's glue keeps in it what its adapter always
   kept with a packet between hops (when it was first queued, and the hop it
   came from, for re-injection after a MAC failure).
+- **A retry costs a hop** (#447, maintainer decision 2026-12-01, option A).
+  The glue decrements `DataPacket::ttl` on every data send and drops at the
+  limit, as ns-3's forward callback does: `Ipv4L3Protocol::IpForward` drops a
+  packet at TTL <= 1 and decrements the rest
+  (`src/internet/model/ipv4-l3-protocol.cc:1047`, `:1059` at ns-3.49, the
+  release the adapters build on). After `txFailed()` the frame comes back as
+  it failed, its decrement already taken, and a glue that retries sends it
+  again with that TTL: the retry costs one more hop, so a packet that fails
+  with one hop left is dropped (`Ttl`) instead of trying another neighbour.
+  That is what every ns-3 adapter does: AntHocNet's re-injects only above TTL
+  1 ("the retry costs one extra TTL decrement"), ARA's, Termite's and HOPNET's
+  resend through swarm-adapter-ns3's `ResendData`/`ForwardData` with the
+  failed header, which add nothing back. The game's traces follow the
+  adapters; a hop restored in one glue alone would let one protocol's packets
+  live longer than another's for a reason the site adds. BeeAdHoc does not
+  retry.
 - **Until the trace format changes** (item 6, its own PR), a control frame
   carries the two numbers the log prints for it (`logA`, `logB`: AntHocNet's
   ant type and direction). No world decision reads them.
