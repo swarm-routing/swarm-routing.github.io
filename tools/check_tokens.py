@@ -33,8 +33,8 @@ import time
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TOKENS = "site/anthocnet/shell/tokens.css"
-SHEET_DIRS = ("site/anthocnet/shell", "site/anthocnet/site/css", "site/hub")
-USE_DIRS = ("site/anthocnet/site", "site/hub")  # pages and scripts that name a token
+SHEET_DIRS = ("site/anthocnet/shell", "site/anthocnet/site/css", "site/hub", "site/duel")
+USE_DIRS = ("site/anthocnet/site", "site/hub", "site/duel")  # pages and scripts that name a token
 
 COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 DECL = re.compile(r"(?<![\w-])(--[\w-]+|[a-z-]+)\s*:\s*([^;{}]+?)\s*(?=[;}])")

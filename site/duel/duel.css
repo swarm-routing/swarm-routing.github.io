@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/* Duel mode (#100): two fields side by side, one control bar. Colours, radii and fonts are the site's tokens
+   (shell/tokens.css, #97); the fields' own colours are the renderer's, read from the same tokens. */
+.duel-intro { max-width: 72ch; }
+.duel-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0 4px;
+  padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.duel-bar label { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--ink-2); }
+.duel-bar select, .duel-bar input { font: inherit; color: var(--ink); background: var(--bg); padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); min-width: 7.5em; }
+.duel-bar input { width: 6em; min-width: 0; }
+.duel-bar .button { padding: 7px 12px; }
+.duel-bar .button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.duel-speed { display: inline-flex; gap: 4px; }
+.duel-clock { margin-left: auto; font-family: var(--mono); color: var(--ink-2); }
+.duel-status { min-height: 1.4em; color: var(--ink-2); margin: 6px 0 10px; }
+.duel-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.duel-side { min-width: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 10px; }
+.duel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.duel-head h2 { margin: 0; font-size: 1.25rem; }
+.duel-core { margin: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.duel-view { display: block; width: 100%; height: 360px; margin: 8px 0; border-radius: var(--r-md); background: var(--sky);
+  cursor: pointer; touch-action: manipulation; }
+.duel-score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.duel-score div { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: 6px 8px; }
+.duel-score dt { font-size: 0.8rem; color: var(--ink-2); }
+.duel-score dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.duel-links { margin: 8px 0 0; font-size: 0.9rem; }
+@media (max-width: 760px) {
+  .duel-fields { grid-template-columns: minmax(0, 1fr); }
+  .duel-view { height: 260px; }
+  .duel-clock { margin-left: 0; }
+}

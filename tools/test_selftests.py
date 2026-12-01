@@ -29,6 +29,7 @@ TOOLS = [
     "protocol_page.py",
     "project_api.py",
     "project_docs.py",
+    "duel_page.py",
     "check_tokens.py",
     "check_image_refs.py",
 ]
