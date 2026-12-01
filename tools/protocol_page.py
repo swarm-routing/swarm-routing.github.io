@@ -22,9 +22,14 @@ which it does once the pinned core can be read without changing it. The title an
 description are the protocol's own strings from i18n/en.json, so they are
 written once. Nothing here names a protocol but the argument.
 
+Last, it writes <out-dir>/size-report.json (as site-manifest.py does for
+/AntHocNet/) and stops the build when the page is over its own line in
+site/anthocnet/size-budget.json (ADR-0002 item 4).
+
 Usage:  protocol_page.py <Name> <module-dir> <out-dir>   write <out-dir> (emptied first)
         protocol_page.py --self-test
 """
+import gzip
 import hashlib
 import json
 import os
@@ -41,6 +46,7 @@ import render_hub  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL = os.path.join(ROOT, "site", "anthocnet", "site")
 ASSETS = os.path.join(ROOT, "site", "anthocnet", "shell")
+BUDGET = os.path.join(ROOT, "site", "anthocnet", "size-budget.json")  # data, one line per module (ADR-0002 item 4)
 # A block of the shell that is AntHocNet's; with a word after ONLY, one any protocol's page keeps when it
 # has that: "trails" is the module reporting routes (its inspect(), ADR-0002 item 7).
 ONLY = re.compile(r"[ \t]*<!--AHN-ONLY(?: (\w+))?-->\n?(.*?)<!--/AHN-ONLY-->\n", re.DOTALL)
@@ -189,6 +195,51 @@ def build(name: str, module: str, out: str) -> None:
         f.write(html)
     print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v}; "
           f"it has: {', '.join(sorted(has)) or 'no routes to show'})")
+    size_report(low, out)
+
+
+def size_report(low: str, out: str, budget: dict | None = None) -> dict:
+    """Write <out>/size-report.json and stop the build when the page is over its line in size-budget.json.
+
+    The same report as AntHocNet's site-manifest.py writes for /AntHocNet/ (ADR-0002 item 4, #431): every file
+    the page publishes counts, but a language other than English (listed under on_use): a viewer fetches it on
+    top of English when they pick it, or when their browser asks for it first, as /AntHocNet/'s shell also leaves
+    it out (#428). The page has no service worker, so the total is what a first visit in English can download
+    at most; the HTML is measured before stamp_build.py adds its build marker (a few dozen bytes per page)."""
+    if budget is None:
+        with open(BUDGET, encoding="utf-8") as f:
+            lines = json.load(f)["modules"]
+        if low not in lines:
+            sys.exit(f"protocol_page.py: {os.path.relpath(BUDGET, ROOT)} has no line for {low}")
+        budget = lines[low]
+    rows, later = [], []
+    for root, _, names in os.walk(out):
+        for n in sorted(names):
+            rel = os.path.relpath(os.path.join(root, n), out).replace(os.sep, "/")
+            if rel == "size-report.json":
+                continue
+            with open(os.path.join(root, n), "rb") as f:
+                data = f.read()
+            row = {"file": rel, "bytes": len(data), "gzip": len(gzip.compress(data, 9, mtime=0))}
+            (later if rel.startswith("i18n/") and rel != "i18n/en.json" else rows).append(row)
+    raw, gz = sum(r["bytes"] for r in rows), sum(r["gzip"] for r in rows)
+    report = {"files": len(rows), "raw_bytes": raw, "gzip_bytes": gz,
+              "budget_raw_kb": budget["raw_kb"], "budget_gzip_kb": budget["gzip_kb"],
+              "largest": sorted(rows, key=lambda r: (-r["bytes"], r["file"]))[:8],
+              "by_gzip": sorted(rows, key=lambda r: (-r["gzip"], r["file"])),
+              "on_use": sorted(later, key=lambda r: r["file"])}
+    with open(os.path.join(out, "size-report.json"), "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=1)
+    print(f"protocol_page.py: /{os.path.basename(os.path.normpath(out))}/ {len(rows)} files, {raw / 1024:.0f} KB raw / "
+          f"{gz / 1024:.0f} KB gzipped (budget {budget['raw_kb']} / {budget['gzip_kb']} KB)")
+    over = [f"raw {raw / 1024:.0f} KB > {budget['raw_kb']} KB"] if raw > budget["raw_kb"] * 1024 else []
+    over += [f"gzip {gz / 1024:.0f} KB > {budget['gzip_kb']} KB"] if gz > budget["gzip_kb"] * 1024 else []
+    if over:
+        top = "".join(f"\n  {r['bytes'] / 1024:7.1f} KB  {r['gzip'] / 1024:6.1f} KB gz  {r['file']}" for r in report["largest"])
+        sys.exit(f"protocol_page.py: the page is over its download budget ({low} in "
+                 f"{os.path.relpath(BUDGET, ROOT)}): {'; '.join(over)}{top}\n"
+                 "Shrink it, or raise its line in a commit that says why (#428: evidence first).")
+    return report
 
 
 def self_test() -> None:
@@ -277,6 +328,26 @@ def self_test() -> None:
         with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
             built = f.read()
         assert all(f'id="{i}"' in built for i in TRAILS), "a module that reports routes gets the trail controls"
+        # The size report (#431): English counts, another language is on use; over its line, the build stops.
+        with open(os.path.join(out, "size-report.json"), encoding="utf-8") as f:
+            report = json.load(f)
+        counted = {r["file"] for r in report["by_gzip"]}
+        assert {"index.html", "ara.wasm", "i18n/en.json"} <= counted and "size-report.json" not in counted, counted
+        assert report["on_use"] and all(r["file"].startswith("i18n/") and r["file"] != "i18n/en.json" for r in report["on_use"])
+        assert report["raw_bytes"] == sum(r["bytes"] for r in report["by_gzip"]) and report["files"] == len(counted)
+        for line, why in (({"raw_kb": 0, "gzip_kb": 10**6}, "raw"), ({"raw_kb": 10**6, "gzip_kb": 0}, "gzip")):
+            try:
+                size_report("ara", out, line)
+            except SystemExit as e:
+                assert "over its download budget" in str(e) and f"{why} " in str(e), e
+            else:
+                raise AssertionError(f"a page over its {why} line was accepted")
+        try:
+            size_report("nosuch", out)
+        except SystemExit as e:
+            assert "has no line for nosuch" in str(e), e
+        else:
+            raise AssertionError("a module with no line in size-budget.json was accepted")
         with open(glue, "w", encoding="utf-8") as f:
             f.write("throw new Error('ara.wasm would not load');\n")
         try:
@@ -285,6 +356,12 @@ def self_test() -> None:
             assert "did not load in Node" in str(e), e
         else:
             raise AssertionError("a module that does not load was accepted")
+    # Every protocol with a page has its own line, and AntHocNet's (site-manifest.py) is there too.
+    with open(BUDGET, encoding="utf-8") as f:
+        lines = json.load(f)["modules"]
+    pages = {d for d in os.listdir(os.path.join(ROOT, "site"))
+             if os.path.isfile(os.path.join(ROOT, "site", d, "site", "js", "protocol.js"))}
+    assert pages and pages | {"anthocnet"} <= set(lines), (pages, sorted(lines))
     print("protocol_page.py self-test: ok")
 
 

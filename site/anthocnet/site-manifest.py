@@ -7,7 +7,9 @@
 Lists the game shell (the game pages, their scripts, styles and icon, the
 top bar's assets, the versioned WASM core), writes that list and a build id
 into <site-out>/sw.js, writes <site-out>/size-report.json, and exits non-zero
-when the shell exceeds web/size-budget.json. web/build-site.sh runs it last.
+when the shell exceeds its line in web/size-budget.json (modules.anthocnet; the
+other protocol pages have lines of their own, checked by the site's
+tools/protocol_page.py). web/build-site.sh runs it last.
 
 The shell is what a first visit downloads: English is in it, every other
 language file (i18n/<lang>.json) is not. Those are listed apart (sw.js's
@@ -66,7 +68,7 @@ def main(out: str) -> int:
           .replace("__AHN_LAZY__", json.dumps([f.replace(os.sep, "/") for f in lazy])))
     Path(sw_path).write_text(sw, encoding="utf-8")
 
-    budget = json.loads(Path(HERE, "size-budget.json").read_text())
+    budget = json.loads(Path(HERE, "size-budget.json").read_text())["modules"]["anthocnet"]
     report = {"build": build, "files": len(rows), "raw_bytes": raw, "gzip_bytes": gz,
               "budget_raw_kb": budget["raw_kb"], "budget_gzip_kb": budget["gzip_kb"],
               "largest": sorted(rows, key=lambda r: -r["bytes"])[:8],
