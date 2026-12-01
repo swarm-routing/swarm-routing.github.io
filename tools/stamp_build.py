@@ -17,7 +17,8 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
     stamp_build.py live <base-url> <commit> [--wait SECONDS] [PATH ...]
                                                fetch the pages (default: the hub, the project index, the game,
                                                its docs and its API, and every other protocol's page, one per
-                                               protocols.lock entry, #433) until each carries the marker, or
+                                               protocols.lock entry, #433), and each PATH given besides (a
+                                               project's class docs, #334), until each carries the marker, or
                                                fail after SECONDS (default 900: Pages caches for 10 minutes)
     stamp_build.py --self-test
 Stdlib only.
@@ -49,6 +50,18 @@ def live_paths(lock: str | None = None) -> tuple[str, ...]:
 
     names = lockfile.read(lock) if lock else lockfile.read()
     return LIVE_PATHS + tuple(f"{n}/" for n in names if f"{n}/" not in LIVE_PATHS)
+
+
+def also(extra, lock: str | None = None) -> tuple[str, ...]:
+    """live_paths() and each extra path not already in it (#334: the class docs the build made). An extra path
+    is relative to the site, ends in "/" and climbs nowhere: it is joined to the live site's URL."""
+    paths = live_paths(lock)
+    for p in extra:
+        if not re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*/", p) or ".." in p.split("/"):
+            raise ValueError(f"not a site path: {p!r}")
+        if p not in paths:
+            paths += (p,)
+    return paths
 
 
 def pages(site: str) -> list[str]:
@@ -157,6 +170,15 @@ def self_test() -> None:
             stale = live(base, a, ("", "ARA/"), wait=0)
             assert len(stale) == 1 and stale[0] == f"{base}ARA/: marker {b}, expected {a}", stale
             assert all(p in live_paths() for p in ("ARA/", "BeeAdHoc/", "Termite/", "HOPNET/")), live_paths()
+            # the class docs the build made are checked besides the defaults, once each (#334)
+            assert also(("ARA/api/", "swarm-core/api/", "ARA/api/"), lock) == paths + ("ARA/api/", "swarm-core/api/")
+            assert also((), lock) == paths
+            for bad in ("../x/", "/x/", "x", "https://e.x/", "a/../b/", ""):
+                try:
+                    also((bad,), lock)
+                    raise AssertionError(bad)
+                except ValueError:
+                    pass
         finally:
             srv.shutdown()
     print("stamp_build.py self-test: ok")
@@ -176,7 +198,12 @@ def main(argv: list[str]) -> int:
             wait = 900.0
             if rest[:1] == ["--wait"] and len(rest) >= 2:
                 wait, rest = float(rest[1]), rest[2:]
-            errs = live(where if where.endswith("/") else where + "/", commit, tuple(rest) or live_paths(), wait)
+            try:
+                paths = also(rest)
+            except ValueError as e:
+                print(f"stamp_build.py live: {e}", file=sys.stderr)
+                return 2
+            errs = live(where if where.endswith("/") else where + "/", commit, paths, wait)
         else:
             print(__doc__, file=sys.stderr)
             return 2

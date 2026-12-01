@@ -37,6 +37,7 @@ jobs:
     outputs:
       core: ${{ steps.core.outputs.v }}
       modules: ${{ steps.core.outputs.modules }}
+      apis: ${{ steps.core.outputs.apis }}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -193,6 +194,13 @@ jobs:
             modules="$modules $n=$v"
           done
           echo "modules=${modules# }" >> "$GITHUB_OUTPUT"
+          # each pinned project's class docs this build made (#334; one with no Doxyfile at its pin has none):
+          # "/<name>/api/" paths for the live marker check. AntHocNet's own API is in stamp_build.py's list.
+          apis=""
+          for n in $(python3 tools/lock.py names) $(python3 tools/lock.py --file projects.lock names); do
+            [ "$n" != AntHocNet ] && [ -f "_site/$n/api/index.html" ] && apis="$apis $n/api/"
+          done
+          echo "apis=${apis# }" >> "$GITHUB_OUTPUT"
       - name: Native vs WASM decision-trace parity (golden rule 11)
         if: steps.changes.outputs.docs-only != 'true'
         working-directory: build/src/AntHocNet
@@ -330,12 +338,15 @@ jobs:
           persist-credentials: false
       # The pages must come from the commit this run deployed (#28): a copy of
       # /AntHocNet/ served by another Pages site once passed every check below.
+      # Also each project's class docs the build made (#334), with no edit here when a pin gains or loses one.
       - name: The live pages carry this build's marker
         env:
+          APIS: ${{ needs.build.outputs.apis }}
           URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           base="${URL:-https://swarm-routing.github.io/}"
-          python3 tools/stamp_build.py live "$base" "$GITHUB_SHA" --wait 900
+          # shellcheck disable=SC2086  # APIS is a space-separated list of paths, one word each
+          python3 tools/stamp_build.py live "$base" "$GITHUB_SHA" --wait 900 $APIS
       - name: Live smoke under /AntHocNet/
         env:
           CORE: ${{ needs.build.outputs.core }}
