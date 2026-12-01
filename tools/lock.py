@@ -47,7 +47,9 @@ import tempfile
 import urllib.error
 import urllib.request
 
-LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "protocols.lock")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOCK = os.path.join(ROOT, "protocols.lock")
+LOCKS = {"protocols.lock": LOCK, "projects.lock": os.path.join(ROOT, "projects.lock")}  # what --file names
 FIELDS = ("repo", "commit", "tag")
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9._-]*$")
 REPO = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
@@ -334,10 +336,21 @@ def self_test() -> None:
                 continue
             raise AssertionError(f"pin {args} accepted")
         assert read(other) == {"core": {"repo": "o/core", "commit": "c" * 40, "tag": "v2"}}, "a refused pin wrote the file"
+        # a last line with no newline: the new entry still goes on its own line, written through a checked copy
+        fake[("o/two", "v1")] = "d" * 40
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("core o/core " + "c" * 40 + " v2")
+        pin("two", "o/two", "v1", other, resolve)
+        assert sorted(read(other)) == ["core", "two"] and not os.path.exists(other + ".tmp"), open(other).read()
+        # --file takes this repository's two locks by name, nothing else; carry reads only a temp copy
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            assert main(["--file", other, "names"]) == 2 and main(["--file", "../protocols.lock", "names"]) == 2
+            assert main(["carry", os.path.join(ROOT, "protocols.lock")]) == 2
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            assert main(["--file", other, "names"]) == 0 and main(["--file", other, "core", "tag"]) == 0
-        assert out.getvalue().split() == ["core", "v2"], out.getvalue()
+            assert main(["--file", "projects.lock", "names"]) == 0 and main(["--file", "protocols.lock", "names"]) == 0
+        assert out.getvalue().split() == list(read(LOCKS["projects.lock"])) + list(read()), out.getvalue()
     names = list(read())  # the real file parses
     assert names and names[0] == "AntHocNet" and all(re.fullmatch(r"[A-Za-z0-9-]+", n) for n in names), names  # `names`: safe as shell words
     out = io.StringIO()
@@ -356,9 +369,21 @@ def pin(name: str, repo: str, tag: str, path: str = LOCK, resolve=ls_remote) -> 
     if name in entries:
         raise ValueError(f"{name} is pinned already ({entries[name]['tag']}): move it with bump")
     commit = resolve(repo, tag)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{name} {repo} {commit} {tag}\n")
-    read(path)
+    text = ""
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    if text and not text.endswith("\n"):
+        text += "\n"  # a last line without its newline would merge with the new one
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"{text}{name} {repo} {commit} {tag}\n")
+    try:
+        read(tmp)  # still valid before it replaces the file, as write() does
+    except ValueError:
+        os.remove(tmp)
+        raise
+    os.replace(tmp, path)
     print(f"{name}: {repo} {tag} {commit[:12]} (pinned)")
 
 
@@ -366,7 +391,11 @@ def main(argv: list[str]) -> int:
     # Any lock of this format: protocols.lock by default, projects.lock with --file (#334).
     path = LOCK
     if argv[:1] == ["--file"] and len(argv) >= 2:
-        path, argv = argv[1], argv[2:]
+        # Only this repository's own locks, by name: a command-line path never reaches a file elsewhere.
+        if argv[1] not in LOCKS:
+            print(f"lock.py: --file takes {' or '.join(LOCKS)}, not {argv[1]!r}", file=sys.stderr)
+            return 2
+        path, argv = LOCKS[argv[1]], argv[2:]
     name_of = os.path.basename(path)
     if argv == ["--self-test"]:
         self_test()
@@ -414,8 +443,14 @@ def main(argv: list[str]) -> int:
             print(f"changed: {name} {read(path)[name]['tag']}")
         return 0
     if argv[:1] == ["carry"] and len(argv) == 2:
+        # The pending lock is a copy release-sync.yml writes to the runner's temp directory (or a test's).
+        pending = os.path.realpath(argv[1])
+        temps = [os.path.realpath(d) for d in (tempfile.gettempdir(), os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())]
+        if not any(pending.startswith(t + os.sep) for t in temps):
+            print(f"lock.py carry: {argv[1]!r} is not under the temp directory", file=sys.stderr)
+            return 2
         try:
-            moved = carry(argv[1], path)
+            moved = carry(pending, path)
         except ValueError as e:
             print(f"lock.py carry: {e}; nothing written", file=sys.stderr)
             return 1

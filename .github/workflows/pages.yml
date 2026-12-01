@@ -97,7 +97,11 @@ jobs:
         # projects.lock (#334) the same: the build checks those out too.
         run: |
           for lf in protocols.lock projects.lock; do
-            for name in $(python3 tools/lock.py --file "$lf" names); do
+            # an assignment, so a missing or malformed lock fails the step (bash -e skips a failed
+            # substitution in a for-list); an empty one is an error too
+            names=$(python3 tools/lock.py --file "$lf" names)
+            [ -n "$names" ] || { echo "::error::$lf has no entries"; exit 1; }
+            for name in $names; do
               repo=$(python3 tools/lock.py --file "$lf" "$name" repo)
               commit=$(python3 tools/lock.py --file "$lf" "$name" commit)
               case "$commit" in
