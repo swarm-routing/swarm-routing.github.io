@@ -20,7 +20,9 @@ hides Material's header and maps its colours to the site's tokens); then each
 page gets the site's one top bar (render_hub.topbar), a breadcrumb and the shell
 (/arena/). A link out of docs/ (to ../core/x.h, say) cannot be served from the
 site, so it becomes the file on GitHub at the pinned commit; this file is also the
-mkdocs hook that does it (on_page_markdown).
+mkdocs hook that does it (on_page_markdown: inline links with or without a
+title or <angle brackets>, and reference definitions; fenced and inline code
+are left byte for byte).
 
 AntHocNet's /AntHocNet/docs/ is built by its own build-pages.sh and is not
 touched here.
@@ -44,7 +46,11 @@ THEME = os.path.join(ROOT, "site", "anthocnet", "shell", "mkdocs")
 SITE = "https://swarm-routing.github.io/"
 # the hook's inputs (mkdocs loads this file as a module; build() sets them for its run)
 ENV_REPO, ENV_REF = "PROJECT_DOCS_REPO", "PROJECT_DOCS_REF"
-LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+# Code, left as written: a fenced block (``` or ~~~, to its closing fence or the end), or an inline span.
+CODE = re.compile(r"^( {0,3})(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\2[`~]*[ \t]*$|\Z)|(`+)(?!`).+?(?<!`)\3(?!`)", re.M | re.S)
+# A link's destination: inline `](dest "title")` / `](<dest>)`, or a reference definition `[id]: dest "title"`.
+INLINE = re.compile(r"(\]\(\s*<?)([^)\s<>]+)(>?(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\))")
+REFDEF = re.compile(r"^( {0,3}\[[^\]\n]+\]:[ \t]*<?)([^\s<>]+)", re.M)
 
 
 def config(name: str, docs_dir: str) -> dict:
@@ -83,12 +89,25 @@ def outside(target: str, page: str, repo: str, ref: str) -> str:
     return f"https://github.com/{repo}/{kind}/{ref}/{in_repo}{slash}" + (f"#{frag}" if frag else "")
 
 
-def on_page_markdown(markdown: str, page, config, files) -> str:  # noqa: A002 (mkdocs's hook signature)
+def rewrite(markdown: str, page: str, repo: str, ref: str) -> str:
+    """Every link destination in `markdown` (the docs-relative file `page`) through outside(); code untouched."""
+    def links(text: str) -> str:
+        text = INLINE.sub(lambda m: m.group(1) + outside(m.group(2), page, repo, ref) + m.group(3), text)
+        return REFDEF.sub(lambda m: m.group(1) + outside(m.group(2), page, repo, ref), text)
+    out, at = [], 0
+    for m in CODE.finditer(markdown):
+        out += [links(markdown[at:m.start()]), m.group(0)]
+        at = m.end()
+    return "".join(out + [links(markdown[at:])])
+
+
+def on_page_markdown(markdown: str, page, config, files) -> str:
+    """mkdocs' hook, before mkdocs resolves links to its own pages: the destinations are still as written,
+    relative to the source file."""
     repo, ref = os.environ.get(ENV_REPO), os.environ.get(ENV_REF)
     if not repo or not ref:
         return markdown
-    src = page.file.src_uri
-    return LINK.sub(lambda m: m.group(1) + outside(m.group(2), src, repo, ref) + m.group(3), markdown)
+    return rewrite(markdown, page.file.src_uri, repo, ref)
 
 
 def dress(page: str, name: str, root: str) -> str:
@@ -159,7 +178,18 @@ def self_test() -> None:
     ):
         got = outside(target, page, r, t)
         assert got == want, (target, page, got)
-    md = "See [core](../core/x.h) and [map](README.md) and ![i](img.png)."
+    gh = "https://github.com/o/p/blob/v1/core/"
+    # every link form, in and out of docs/; code (fenced, inline) byte for byte
+    md = ("See [core](../core/x.h) and [titled](../core/t.h \"Header\") and [angle](<../core/a.h>) and [map](README.md)"
+          " and ![i](img.png) and `[code](../core/c.h)` and ``a `[x](../core/d.h)` b``.\n\n"
+          "[ref]: ../core/r.h \"Ref\"\n  [in]: fidelity.md\n\n"
+          "```md\n[fenced](../core/f.h)\n[fr]: ../core/g.h\n```\n\n"
+          "~~~~\n[tilde](../core/h.h)\n~~~~\nafter [z](../core/z.h)\n")
+    want = (f"See [core]({gh}x.h) and [titled]({gh}t.h \"Header\") and [angle](<{gh}a.h>) and [map](README.md)"
+            " and ![i](img.png) and `[code](../core/c.h)` and ``a `[x](../core/d.h)` b``.\n\n"
+            f"[ref]: {gh}r.h \"Ref\"\n  [in]: fidelity.md\n\n"
+            "```md\n[fenced](../core/f.h)\n[fr]: ../core/g.h\n```\n\n"
+            f"~~~~\n[tilde](../core/h.h)\n~~~~\nafter [z]({gh}z.h)\n")
     os.environ[ENV_REPO], os.environ[ENV_REF] = r, t
     try:
         class P:
@@ -168,7 +198,8 @@ def self_test() -> None:
         out = on_page_markdown(md, P, None, None)
     finally:
         del os.environ[ENV_REPO], os.environ[ENV_REF]
-    assert out == "See [core](https://github.com/o/p/blob/v1/core/x.h) and [map](README.md) and ![i](img.png).", out
+    assert out == want, out
+    assert rewrite("```\n[open](../core/o.h)\n", "README.md", r, t) == "```\n[open](../core/o.h)\n"  # an unclosed fence
     assert on_page_markdown(md, P, None, None) == md, "no repo, no rewrite"
     page = '<html><head><title>X</title></head><body dir="ltr"><div class="md-container"></div></body></html>'
     out = dress(page, "ARA", "../../../")
