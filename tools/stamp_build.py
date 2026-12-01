@@ -18,7 +18,8 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
                                                fetch the pages (default: the hub, the project index, the game,
                                                its docs and its API, and every other protocol's page, one per
                                                protocols.lock entry, #433), and each PATH given besides (a
-                                               project's class docs, #334), until each carries the marker, or
+                                               project's class docs or docs/, #334, #437), until each carries
+                                               the marker, or
                                                fail after SECONDS (default 900: Pages caches for 10 minutes)
     stamp_build.py --self-test
 Stdlib only.
