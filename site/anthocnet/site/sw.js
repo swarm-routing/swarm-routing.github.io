@@ -1,13 +1,16 @@
 // Offline play (#624). Precaches the game shell -- the two game pages, their
 // scripts and styles, the top bar's assets and the WASM core -- so after one
 // visit the game loads and runs with the network off. web/site-manifest.py
-// fills in the file list and the build id when the site is assembled.
+// fills in the file list and the build id when the site is assembled; the
+// site's tools/protocol_page.py does the same for each other protocol's page
+// (#436), with a cache name of its own (`<name>-game-`), since caches are
+// shared by every page of the origin and each worker deletes its own old ones.
 //
 // Shell pages, scripts and styles are network-first: online, a visit always
 // gets the deployed files (and refreshes the cache), so a deploy is never
 // hidden behind a stale copy; offline, the cached copy answers. The core
-// (anthocnet.js / .wasm) carries its content hash in the URL, so it is
-// cache-first. Everything else -- the docs, the API, search -- is not touched.
+// (anthocnet.js / .wasm, or a protocol's own module) carries its content hash
+// in the URL, so it is cache-first. Everything else -- the docs, the API, search -- is not touched.
 //
 // English is precached; every other language file (LAZY) is cached when a
 // viewer first uses it (js/i18n.js asks, below), so a first visit downloads
@@ -15,10 +18,13 @@
 const BUILD = '__AHN_BUILD__';
 const SHELL = __AHN_SHELL__;
 const LAZY = __AHN_LAZY__;
-const CACHE = `ahn-game-${BUILD}`;
+const PREFIX = '__AHN_CACHE__';
+const CACHE = `${PREFIX}${BUILD}`;
 const scope = new URL(self.registration.scope);
 const lazyPaths = new Set(LAZY.map((p) => new URL(p, scope).pathname));
 const shellPaths = new Set([...SHELL.map((p) => new URL(p, scope).pathname), ...lazyPaths]);
+// The core: every precached URL that carries its content hash (?v=).
+const corePaths = new Set(SHELL.filter((p) => p.includes('?v=')).map((p) => new URL(p, scope).pathname));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -27,7 +33,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
     .then(async (keys) => {
-      const old = keys.filter((k) => k.startsWith('ahn-game-') && k !== CACHE);
+      const old = keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE);
       // A language the viewer had kept stays kept: fetched anew for this build
       // before the old build's cache goes (a failure only loses the offline copy).
       const fresh = await caches.open(CACHE);
@@ -56,7 +62,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== scope.origin) return;
   const path = url.pathname === scope.pathname ? scope.pathname + 'index.html' : url.pathname;
   if (!shellPaths.has(path)) return;  // docs, API, search: the network, untouched
-  if (/anthocnet\.(js|wasm)$/.test(path) && url.search) {
+  if (corePaths.has(path) && url.search) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
     return;
   }

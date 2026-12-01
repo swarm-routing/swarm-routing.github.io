@@ -16,7 +16,10 @@
 //      trail controls and the inspector says why; once it can, the page has
 //      the overlays, a flow's strongest route and the routes table;
 //   4. axe finds nothing serious; on a phone the page never scrolls sideways;
-//   5. in Portuguese the page's own words are the protocol's too.
+//   5. in Portuguese the page's own words are the protocol's too;
+//   6. (served here, not live) offline (#436): after one visit its own service
+//      worker holds the page in its own cache (<name>-game-*), and with the
+//      network off the page reloads and a world still delivers.
 //
 // Usage: node test/protocol-smoke.mjs <assembled-site-root> <Name>   (tools/build-site.sh's output; ARA, BeeAdHoc)
 //        node test/protocol-smoke.mjs <live-site-url> <Name> [<module-hash>]   (pages.yml's live smoke, #433):
@@ -283,6 +286,35 @@ for (const scheme of ['light', 'dark']) {
   bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
   if (bad.length) fail(`${NAME} experiment (${scheme}): ${bad.join(' | ')}`);
   else console.log(`ok: ${NAME} experiment (${scheme}) — ${pick.key} = ${pick.value} on 20 seeds, its own core in the CSV, axe clean`);
+  await ctx.close();
+}
+
+// 7. Offline (#436): one visit, then the network off; the page reloads from its own worker's cache and delivers.
+if (!LIVE) {
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(base);
+  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  const cache = await p.evaluate(async (prefix) => {
+    const reg = await navigator.serviceWorker.ready;
+    for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100));
+    return reg.active ? (await caches.keys()).find((k) => k.startsWith(prefix)) || '' : '';
+  }, `${low}-game-`);
+  await ctx.setOffline(true);
+  let delivered = 0;
+  try {
+    await p.reload();
+    await p.locator('#hubPlay').waitFor({ state: 'attached', timeout: 15000 });
+    if (await p.locator('#hubPlay').isVisible()) await p.locator('#hubPlay').click();  // a return visit may skip the card
+    delivered = (await runTo(p, 'manet', 30)).delivered;
+  } catch (e) {
+    errors.push(e.message.split('\n')[0]);
+  }
+  if (!cache) fail(`${NAME} offline: no ${low}-game-* cache after the first visit`);
+  else if (!(delivered > 0) || errors.length) fail(`${NAME} offline: ${delivered} delivered with the network off ${errors.slice(0, 2).join(' | ')}`);
+  else console.log(`ok: ${NAME} offline — ${cache} cached; with the network off the page reloads and delivers (${delivered})`);
   await ctx.close();
 }
 
