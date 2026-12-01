@@ -141,6 +141,7 @@
       "results": "Measured results",
       "api": "API reference",
       "source": "Source on GitHub",
+      "duel": "Duel: two protocols, one world",
       "pipeline": "How it runs: the C++ core in WebAssembly",
       "note": "Nothing measured in this game is a benchmark number; the results pages are."
     },

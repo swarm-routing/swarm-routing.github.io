@@ -2352,6 +2352,10 @@ def main(argv) -> int:
     paths += [f"{name}/" for name in pins if name != "AntHocNet" and os.path.isfile(os.path.join(out, name, "index.html"))]
     # ... and its experiment page (#432).
     paths += [f"{name}/experiment.html" for name in pins if name != "AntHocNet" and os.path.isfile(os.path.join(out, name, "experiment.html"))]
+    # Duel mode (#100): two of those protocols on one world, when this build has two play pages or more.
+    import duel_page  # tools/duel_page.py, which renders through this module's page()
+    if duel_page.write(out, pins):
+        paths.append("duel/")
     # Each docs/ has mkdocs' own sitemap: AntHocNet's, and every other project's (tools/project_docs.py, #437).
     docmaps = [f"{p['id']}/docs/sitemap.xml" for p in data["projects"]]
     docmaps = [m for m in ["AntHocNet/docs/sitemap.xml"] + [m for m in docmaps if not m.startswith("AntHocNet/")]
