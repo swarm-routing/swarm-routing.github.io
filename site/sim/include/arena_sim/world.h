@@ -180,7 +180,8 @@ struct DataPacket {
     /// frame goes out, and drops the packet (DropReason::Ttl) when it would
     /// reach 0, as ns-3's forward callback does (Ipv4L3Protocol::IpForward,
     /// src/internet/model/ipv4-l3-protocol.cc:1047 drop at TTL <= 1, :1059
-    /// decrement, ns-3.49). A retry after txFailed() sends the packet as the
+    /// decrement, ns-3.49); the source's send decrements too, where ns-3 sends
+    /// the first hop at the full TTL (ADR-0002). A retry after txFailed() sends the packet as the
     /// failed frame left it, so it costs one more hop: the ns-3 adapters
     /// resend through that same callback with the failed header and add
     /// nothing back (#447, option A). Never restore the hop in one glue alone.
