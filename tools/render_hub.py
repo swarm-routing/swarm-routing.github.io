@@ -1381,7 +1381,8 @@ def pipeline_page(pins) -> str:
          "sha256), the protocol's mkdocs docs at docs/, its Doxygen API at api/, all under one top bar, plus the "
          "old-URL redirects. Then tools/render_hub.py writes the hub, every project space and this page, and "
          "tools/gtm.py puts the Google Tag Manager loader in every page's head, after the Google Consent Mode v2 "
-         "default: every storage type denied in the EEA, the UK and Switzerland (cookieless pings only), "
+         "default: ad_storage, ad_user_data, ad_personalization and analytics_storage denied in the EEA, the UK "
+         "and Switzerland (cookieless pings only), "
          "analytics storage granted elsewhere, advertising storage denied everywhere, no banner."), "web/build-pages.sh"),
         ("Prove", "site/anthocnet/test/parity.sh", ("The same sources are built natively and to WebAssembly; both "
          "run every built-in scenario for seeds 1, 2, 7 and 42 over 120 simulated seconds, and the decision traces "
