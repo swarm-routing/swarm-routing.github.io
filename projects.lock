@@ -5,5 +5,5 @@
 # Added with `tools/lock.py --file projects.lock pin`, moved by release sync
 # (release-sync.yml), never typed. The protocols' pins are protocols.lock's.
 swarm-core swarm-routing/swarm-core 0cdb853111fbbc00b8217ed0f67c82549ad197c7 v2.2.1
-swarm-adapter-ns3 swarm-routing/swarm-adapter-ns3 36d9d75eddbd2c8489bfaba822f7abd89163463a v2.2.2
+swarm-adapter-ns3 swarm-routing/swarm-adapter-ns3 81365392490ca5e796a718ce5abdbda8674fdc68 v2.2.3
 sim-tools swarm-routing/sim-tools 8c1a9b36d1aa4f20242b24b8692c69256b1f8564 v1.2.0
