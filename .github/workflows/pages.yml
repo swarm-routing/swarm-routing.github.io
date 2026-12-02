@@ -71,6 +71,7 @@ jobs:
           python3 tools/lock.py --self-test
           python3 tools/check_hub.py --self-test
           python3 tools/stamp_build.py --self-test
+          python3 tools/gtm.py --self-test
           python3 tools/hub_data.py --self-test
           python3 tools/images_data.py --self-test
           python3 tools/release_sync.py --self-test
@@ -370,6 +371,9 @@ jobs:
           base="${URL:-https://swarm-routing.github.io/}"
           # shellcheck disable=SC2086  # PAGES is a space-separated list of paths, one word each
           python3 tools/stamp_build.py live "$base" "$GITHUB_SHA" --wait 900 $PAGES
+          # Google Tag Manager on the same pages (#494), now that they are this build's.
+          # shellcheck disable=SC2086
+          python3 tools/gtm.py live "$base" $PAGES
       - name: Live smoke under /AntHocNet/
         env:
           CORE: ${{ needs.build.outputs.core }}

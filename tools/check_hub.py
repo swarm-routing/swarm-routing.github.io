@@ -23,6 +23,9 @@ AntHocNet's check-site.py crawls) and fail on what a visitor would hit:
   * no llms.txt or llms-full.txt at the root (tools/llms_txt.py, #234), one
     that does not open with its "# " title and "> " summary, or a link in it
     to this site (https://swarm-routing.github.io/...) that resolves to no file.
+  * a page, anywhere in the site (the game, docs and API included), without
+    exactly one Google Tag Manager loader for the site's container, or a
+    redirect with one (tools/gtm.py, #494).
 External links are not fetched. Stdlib only.
 
 Usage:  python3 tools/check_hub.py <site-dir>
@@ -42,6 +45,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gtm  # noqa: E402
 import lock  # noqa: E402
 
 
@@ -362,6 +366,16 @@ def generated(p: Page) -> list[str]:
 
 
 def self_test() -> None:
+    # Every page carries the GTM loader (#494): main() fails on a page tools/gtm.py has not tagged.
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "AntHocNet", "api"))
+        for rel in ("index.html", os.path.join("AntHocNet", "api", "index.html")):
+            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
+                f.write('<html lang="en"><head><title>t</title></head><main></main></html>')
+        assert len(gtm.missing(d)) == 2 and all("0 GTM loaders" in e for e in gtm.missing(d)), gtm.missing(d)
+        assert sum("GTM" in e for e in problems(d)) == 2, problems(d)
+        gtm.tag(d)
+        assert not any("GTM" in e for e in problems(d)), problems(d)
     # A page's own address: its directory for an index.html, its own file otherwise (#432).
     assert address("index.html") == SITE + "/" and address("ARA/index.html") == SITE + "/ARA/"
     assert address("ARA/experiment.html") == SITE + "/ARA/experiment.html", address("ARA/experiment.html")
@@ -509,6 +523,11 @@ def self_test() -> None:
     print("check_hub.py self-test: ok")
 
 
+def problems(site: str) -> list[str]:
+    """check() and the GTM loader on every page of the site (#494)."""
+    return check(site) + gtm.missing(site)
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         self_test()
@@ -516,7 +535,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 2
-    errs = check(argv[0])
+    errs = problems(argv[0])
     for e in errs:
         print(e, file=sys.stderr)
     print(f"check_hub.py: {'FAIL, ' + str(len(errs)) + ' problems' if errs else 'ok'}")

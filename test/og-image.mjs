@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
@@ -29,7 +30,7 @@ if (!site || !out || !fs.existsSync(path.join(site, 'index.html'))) {
   process.exit(2);
 }
 const W = 1200, H = 630;
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 try {
   const page = await browser.newPage({ colorScheme: 'light', viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(path.join(site, 'index.html')).href, { waitUntil: 'load' });

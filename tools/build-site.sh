@@ -127,6 +127,9 @@ python3 tools/check_image_refs.py
 python3 tools/render_hub.py "$OUT"
 # llms.txt and llms-full.txt (#234), from the same data; check_hub.py checks their links.
 python3 tools/llms_txt.py "$OUT"
+# Google Tag Manager (#494): the one loader, after <head> of every page the steps above wrote
+# (tools/gtm.py holds the container ID); check_hub.py fails on a page without it.
+python3 tools/gtm.py tag "$OUT"
 python3 tools/check_hub.py "$OUT"
 # The build marker (#28): every page says which commit of this repository it
 # was built from, so the live smoke can tell this deploy from a copy served

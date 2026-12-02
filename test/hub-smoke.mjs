@@ -42,6 +42,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'x.js'));
 const { chromium } = require('playwright-core');
@@ -92,7 +93,7 @@ for (const probe of [`/../${path.basename(ROOT)}-other/index.html`, '/%2e%2e/%2e
   const status = await new Promise((ok) => http.get({ host: '127.0.0.1', port: srv.address().port, path: probe }, (r) => { r.resume(); ok(r.statusCode); }).on('error', () => ok(0)));
   if (status !== 404) fail(`test server answered ${status} for ${probe}, expected 404`);
 }
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 
 async function open(url, scheme, viewport = { width: 1280, height: 900 }) {
   const page = await browser.newPage({ colorScheme: scheme, viewport });
@@ -495,6 +496,22 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     if (missing.length) fail(`${name}: no link to ${missing.map((p) => p.id).join(', ')}`);
     else console.log(`ok: ${name} — a title, a summary and all ${projects.length} project pages`);
   }
+}
+
+// Google Tag Manager (#494): the loader runs on the hub, and its request never leaves the smoke.
+{
+  const p = await browser.newPage();
+  const sent = [];
+  p.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) sent.push(r.url()); });
+  await p.goto(base);
+  const gtm = await p.evaluate(() => ({
+    pushed: (window.dataLayer || []).some((e) => e && e.event === 'gtm.js'),
+    src: [...document.scripts].map((s) => s.src).filter((s) => s.startsWith('data:')).length,
+  }));
+  if (!gtm.pushed || !gtm.src) fail(`gtm: the loader did not run on the hub: ${JSON.stringify(gtm)}`);
+  else if (sent.length) fail(`gtm: requests left the smoke: ${sent.join(', ')}`);
+  else console.log('ok: gtm — the loader ran on the hub, its script stubbed, no request left the smoke');
+  await p.close();
 }
 
 await browser.close();

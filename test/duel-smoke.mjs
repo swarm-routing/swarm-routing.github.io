@@ -22,6 +22,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 
 if (!process.argv[2]) {
   console.error('usage: duel-smoke.mjs <site-root>   (with duel/index.html)');
@@ -53,7 +54,7 @@ if (!got.ok) {
   process.exit(2);
 }
 const DATA = await got.json();
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 
 let failed = 0;
 const fail = (msg) => { failed++; console.log(`FAIL: ${msg}`); };

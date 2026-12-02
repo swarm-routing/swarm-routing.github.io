@@ -21,6 +21,7 @@ TOOLS = [
     "lock.py",
     "check_hub.py",
     "stamp_build.py",
+    "gtm.py",
     "hub_data.py",
     "images_data.py",
     "release_sync.py",
