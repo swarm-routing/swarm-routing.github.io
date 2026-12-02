@@ -35,7 +35,7 @@ docs/references.bib   the works this site relies on (the AntHocNet paper its gam
 tools/lock.py         reads/validates protocols.lock, `bump` moves an entry to a release (never backwards); tools/check_hub.py: crawls the hub pages and compares every page's top bar
 tools/check_tokens.py fails on a colour literal, a radius or a font stack outside shell/tokens.css, and on night blocks that differ (#97)
 tools/check_image_refs.py  fails on a container image named under site/ that data/images.json does not list (owner, package, tag; #386)
-tools/gtm.py          Google Tag Manager (#494): GTM_ID (GTM-TS42HT9N, the one place), Google's standard head snippet in every built page (build-site.sh, before check_hub.py, which requires it; none on a redirect); `live` checks the deployed pages; smokes stub its requests (site/anthocnet/test/no-tags.mjs)
+tools/gtm.py          Google Tag Manager (#494): GTM_ID (GTM-TS42HT9N, the one place), Google's standard head snippet in every built page, after the Consent Mode v2 default (#499: REGIONS, EEA+UK+CH, all denied; elsewhere analytics granted, ads denied; no banner) (build-site.sh, before check_hub.py, which requires it; none on a redirect); `live` checks the deployed pages; smokes stub its requests (site/anthocnet/test/no-tags.mjs)
 tools/stamp_build.py  the build marker (#28): stamps every page with the site commit; the live smoke requires it
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
 test/og-image.mjs     draws site/hub/og.png (the link-preview image) and icon-32.png from a built hub (#29); render_hub.py writes each page's head (canonical, Open Graph, icons, JSON-LD), /robots.txt, /sitemap.xml and /favicon.ico, and check_hub.py requires them

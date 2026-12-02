@@ -11,16 +11,26 @@ the project spaces, /references/, /images/, /pipeline/, /404.html, every play pa
 docs and API of every project), once, written by this pass; a redirect page (an old address,
 <meta http-equiv="refresh">) carries none, so a moved link counts one page view, not two.
 
+Google Consent Mode v2 (#499) comes first in the same block, before the loader: a `gtag('consent',
+'default', ...)` dataLayer push, so GTM reads it before any tag fires. In the EEA, the UK and Switzerland
+(REGIONS) `ad_storage`, `ad_user_data`, `ad_personalization` and `analytics_storage` are denied; elsewhere
+`analytics_storage` is granted and the `ad_*` types are still denied. There is no banner, so no
+`wait_for_update`: a visitor in REGIONS sends cookieless pings only, and no advertising storage is set
+anywhere.
+
 No `<noscript>` iframe: it only fires tags built for browsers without JavaScript, and Google Analytics
 tags need JavaScript; every page that matters here (the game, the duel, the diagrams) needs it too.
 
 Nothing here reaches the WebAssembly or a protocol's core (golden rule 10). The offline workers (#489)
 answer only their own origin's requests, so googletagmanager.com is never cached or intercepted.
 
-    gtm.py tag <site-dir>       add the loader to every page (replacing an older one, never doubling it)
-    gtm.py check <site-dir>     exit 1 unless every page but a redirect carries exactly one loader
+    gtm.py tag <site-dir>       add the consent default and the loader to every page (replacing an older
+                                block, never doubling it)
+    gtm.py check <site-dir>     exit 1 unless every page but a redirect carries exactly one loader, with
+                                the consent default before it
     gtm.py live <base-url> [PATH ...]
-                                fetch the live pages stamp_build.py checks (and each PATH) and require the loader
+                                fetch the live pages stamp_build.py checks (and each PATH) and require
+                                the consent default before the loader
     gtm.py --self-test
 Stdlib only.
 """
@@ -36,11 +46,20 @@ import urllib.request
 
 GTM_ID = "GTM-TS42HT9N"
 BEGIN, END = "<!-- Google Tag Manager -->", "<!-- End Google Tag Manager -->"
-SNIPPET = (f"{BEGIN}\n<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':\n"
+# The EEA (the EU's 27, Iceland, Liechtenstein, Norway), the UK and Switzerland, as ISO 3166-1 alpha-2.
+REGIONS = ("AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
+           "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "LI", "NO", "GB", "CH")
+ADS = "ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'"
+CONSENT = ("<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}\n"
+           f"gtag('consent','default',{{{ADS},analytics_storage:'denied',\n"
+           f"region:[{','.join(repr(r) for r in REGIONS)}]}});\n"
+           f"gtag('consent','default',{{{ADS},analytics_storage:'granted'}});</script>")
+LOADER = (f"<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':\n"
            "new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\n"
            "j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n"
            "'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n"
-           f"}})(window,document,'script','dataLayer','{GTM_ID}');</script>\n{END}")
+           f"}})(window,document,'script','dataLayer','{GTM_ID}');</script>")
+SNIPPET = f"{BEGIN}\n{CONSENT}\n{LOADER}\n{END}"
 BLOCK = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.DOTALL)
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 # The page's encoding declaration stays first: a browser looks for it in the first 1024 bytes.
@@ -74,8 +93,14 @@ def problem(text: str) -> str:
         return f"a redirect carries {n} GTM loaders, expected none" if n else ""
     if n != 1:
         return f"{n} GTM loaders, expected 1"
-    if f"'{GTM_ID}'" not in BLOCK.search(text).group(0):
+    block = BLOCK.search(text).group(0)
+    if f"'{GTM_ID}'" not in block:
         return f"its GTM loader is not {GTM_ID}"
+    consent, loader = text.find(CONSENT), text.find("googletagmanager.com/gtm.js")
+    if consent < 0 or text.count("gtag('consent','default'") != 2:
+        return "no consent mode default (or another one) with its GTM loader"
+    if loader < 0 or consent > loader:
+        return "its consent mode default does not come before the GTM loader"
     return ""
 
 
@@ -120,7 +145,21 @@ def live(base: str, paths) -> list[str]:
 
 
 def self_test() -> None:
-    assert SNIPPET.count(GTM_ID) == 1 and "event:'gtm.js'" in SNIPPET and "gtag(" not in SNIPPET
+    assert SNIPPET.count(GTM_ID) == 1 and "event:'gtm.js'" in LOADER and "gtag(" not in LOADER
+    # Consent Mode v2 (#499): denied in the 32 REGIONS, analytics granted elsewhere, ads denied everywhere.
+    assert len(set(REGIONS)) == 32 and "UK" not in REGIONS and SNIPPET.index(CONSENT) < SNIPPET.index(LOADER)
+    assert CONSENT.count("analytics_storage:'denied'") == 1 and CONSENT.count("analytics_storage:'granted'") == 1
+    assert CONSENT.count(ADS) == 2 and "wait_for_update" not in CONSENT and "'GB','CH']" in CONSENT
+    ok = f"<html><head>{SNIPPET}</head></html>"
+    assert problem(ok) == ""
+    assert problem(ok.replace(CONSENT, "")) == "no consent mode default (or another one) with its GTM loader"
+    assert problem(ok.replace(CONSENT + "\n" + LOADER, LOADER + "\n" + CONSENT)) == (
+        "its consent mode default does not come before the GTM loader")
+    assert problem(ok.replace("</head>", "<script>gtag('consent','default',{})</script></head>")) == (
+        "no consent mode default (or another one) with its GTM loader")
+    # #494's block (the loader alone) is caught, then replaced by this one
+    old = f"<html><head>{BEGIN}\n{LOADER}\n{END}</head></html>"
+    assert problem(old) and tagged(old) == ok
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "x"))
         files = {"index.html": "<!doctype html><html><head><title>t</title></head><body></body></html>",

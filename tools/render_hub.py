@@ -1380,7 +1380,9 @@ def pipeline_page(pins) -> str:
         ("Assemble", "site/anthocnet/build-pages.sh", ("The game with the module (cache-busted by the module's "
          "sha256), the protocol's mkdocs docs at docs/, its Doxygen API at api/, all under one top bar, plus the "
          "old-URL redirects. Then tools/render_hub.py writes the hub, every project space and this page, and "
-         "tools/gtm.py puts the Google Tag Manager loader in every page's head."), "web/build-pages.sh"),
+         "tools/gtm.py puts the Google Tag Manager loader in every page's head, after the Google Consent Mode v2 "
+         "default: every storage type denied in the EEA, the UK and Switzerland (cookieless pings only), "
+         "analytics storage granted elsewhere, advertising storage denied everywhere, no banner."), "web/build-pages.sh"),
         ("Prove", "site/anthocnet/test/parity.sh", ("The same sources are built natively and to WebAssembly; both "
          "run every built-in scenario for seeds 1, 2, 7 and 42 over 120 simulated seconds, and the decision traces "
          "must be byte-identical."), 'web/test/parity.sh 120 "1 2 7 42"'),
@@ -1391,8 +1393,8 @@ def pipeline_page(pins) -> str:
          "artifact and published. Pull requests run every step above and stop here."), ""),
         ("Verify", "site/anthocnet/test/live-smoke.mjs", ("After the deploy, the live site must serve the module this "
          "build made (its hash in engine.js), the game must deliver packets, the docs, API and 404 must carry the "
-         "top bar, the hub and every project space must answer 200, and the pages must carry the Google Tag "
-         "Manager loader. A failure opens a tracking issue."), ""),
+         "top bar, the hub and every project space must answer 200, and the pages must carry the consent mode "
+         "default before the Google Tag Manager loader. A failure opens a tracking issue."), ""),
     ]
     rows = "".join(f'<tr><th scope="row">{i}. {E(n)}<br><code>{E(f)}</code></th><td>{E(w)}</td>'
                    f'<td>{f"<code>{E(c)}</code>" if c else "—"}</td></tr>'
