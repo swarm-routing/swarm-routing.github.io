@@ -498,9 +498,21 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   }
 }
 
-// Google Tag Manager (#494): the loader ran on the pages above, and its request never left the smoke.
-if (browser.tagRequests) console.log(`ok: gtm — ${browser.tagRequests} tag requests, all answered locally`);
-else fail('gtm: no page requested the Google Tag Manager container');
+// Google Tag Manager (#494): the loader runs on the hub, and its request never leaves the smoke.
+{
+  const p = await browser.newPage();
+  const sent = [];
+  p.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) sent.push(r.url()); });
+  await p.goto(base);
+  const gtm = await p.evaluate(() => ({
+    pushed: (window.dataLayer || []).some((e) => e && e.event === 'gtm.js'),
+    src: [...document.scripts].map((s) => s.src).filter((s) => s.startsWith('data:')).length,
+  }));
+  if (!gtm.pushed || !gtm.src) fail(`gtm: the loader did not run on the hub: ${JSON.stringify(gtm)}`);
+  else if (sent.length) fail(`gtm: requests left the smoke: ${sent.join(', ')}`);
+  else console.log('ok: gtm — the loader ran on the hub, its script stubbed, no request left the smoke');
+  await p.close();
+}
 
 await browser.close();
 srv.close();
