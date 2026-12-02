@@ -42,6 +42,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'x.js'));
 const { chromium } = require('playwright-core');
@@ -92,7 +93,7 @@ for (const probe of [`/../${path.basename(ROOT)}-other/index.html`, '/%2e%2e/%2e
   const status = await new Promise((ok) => http.get({ host: '127.0.0.1', port: srv.address().port, path: probe }, (r) => { r.resume(); ok(r.statusCode); }).on('error', () => ok(0)));
   if (status !== 404) fail(`test server answered ${status} for ${probe}, expected 404`);
 }
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 
 async function open(url, scheme, viewport = { width: 1280, height: 900 }) {
   const page = await browser.newPage({ colorScheme: scheme, viewport });
@@ -496,6 +497,10 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     else console.log(`ok: ${name} — a title, a summary and all ${projects.length} project pages`);
   }
 }
+
+// Google Tag Manager (#494): the loader ran on the pages above, and its request never left the smoke.
+if (browser.tagRequests) console.log(`ok: gtm — ${browser.tagRequests} tag requests, all answered locally`);
+else fail('gtm: no page requested the Google Tag Manager container');
 
 await browser.close();
 srv.close();

@@ -29,6 +29,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { blockTags } from './no-tags.mjs';
 
 if (!process.argv[2]) { console.error('usage: smoke.mjs <site-root>'); process.exit(2); }
 const root = path.resolve(process.argv[2]);  // absolute, so a relative argument works everywhere below
@@ -58,7 +59,7 @@ const base = `http://127.0.0.1:${port}/`;
 // else whatever `playwright install chromium` put in Playwright's cache (CI).
 const preinstalled = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const executablePath = process.env.CHROMIUM || (fs.existsSync(preinstalled) ? preinstalled : undefined);
-const browser = await chromium.launch({ executablePath });
+const browser = blockTags(await chromium.launch({ executablePath }));  // no Google Tag Manager request leaves the smoke (#494)
 let failed = 0;
 const fail = (msg) => { console.log('FAIL: ' + msg); failed++; };
 

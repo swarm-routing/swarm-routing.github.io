@@ -32,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 
 const NAME = process.argv[3];
 if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usage: protocol-smoke.mjs <site-root> <Name>'); process.exit(2); }
@@ -90,7 +91,7 @@ if (LIVE) {
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
 }
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 
 let failed = 0;
 const fail = (msg) => { failed++; console.log(`FAIL: ${msg}`); };

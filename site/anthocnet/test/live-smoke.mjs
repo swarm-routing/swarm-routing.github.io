@@ -19,6 +19,7 @@
 // Needs: playwright-core resolvable from the working directory.
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { blockTags } from './no-tags.mjs';
 
 const base = process.argv[2];
 const want = process.argv[3];
@@ -42,7 +43,7 @@ if (want) {
   if (seen === want) console.log(`ok: live engine.js imports core ${want}`);
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const browser = blockTags(await chromium.launch({ executablePath: process.env.CHROMIUM || undefined }));  // no Google Tag Manager request leaves the smoke (#494)
 // Material loads mermaid from a CDN; a CDN hiccup is not this site's error.
 const own = (errors) => errors.filter((e) => !/^Invalid script: https?:\/\//.test(e));
 
