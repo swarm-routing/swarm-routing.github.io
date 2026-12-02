@@ -38,7 +38,12 @@ the compile, the proof and the deploy step by step:
 Analytics: every page but a redirect (an old address) loads Google Tag
 Manager (container `GTM-TS42HT9N`, set in [`tools/gtm.py`](tools/gtm.py),
 #494), which runs the site's Google Analytics tags; nothing of it reaches the WebAssembly, and the offline game
-never caches it.
+never caches it. Google Consent Mode v2 is on (#499): its default comes before the loader on every page. In
+the EEA, the UK and Switzerland `ad_storage`, `ad_user_data`, `ad_personalization` and
+`analytics_storage` are denied, so Google Analytics gets cookieless pings only
+(no cookie, no identifier kept between pages); elsewhere it sets its analytics cookies and counts page views
+and visits. Advertising storage, ad user data and ad personalisation are denied everywhere. There is no
+banner.
 Build: `tools/build-site.sh` (see [AGENTS.md](AGENTS.md)). Licence: GPL-2.0-only,
 `tools/` MIT OR GPL-2.0-only ([LICENSING.md](LICENSING.md)).
 

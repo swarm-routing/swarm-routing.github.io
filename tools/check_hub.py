@@ -24,8 +24,9 @@ AntHocNet's check-site.py crawls) and fail on what a visitor would hit:
     that does not open with its "# " title and "> " summary, or a link in it
     to this site (https://swarm-routing.github.io/...) that resolves to no file.
   * a page, anywhere in the site (the game, docs and API included), without
-    exactly one Google Tag Manager loader for the site's container, or a
-    redirect with one (tools/gtm.py, #494).
+    exactly one Google Tag Manager loader for the site's container, with
+    the Consent Mode v2 default before it, or a redirect with one
+    (tools/gtm.py, #494, #499).
 External links are not fetched. Stdlib only.
 
 Usage:  python3 tools/check_hub.py <site-dir>
@@ -376,6 +377,18 @@ def self_test() -> None:
         assert sum("GTM" in e for e in problems(d)) == 2, problems(d)
         gtm.tag(d)
         assert not any("GTM" in e for e in problems(d)), problems(d)
+        # ... with the consent mode default before the loader (#499): a page without it, or with it after, fails.
+        api = os.path.join(d, "AntHocNet", "api", "index.html")
+        with open(api, encoding="utf-8") as f:
+            text = f.read()
+        for bad, why in ((text.replace(gtm.CONSENT, ""), "no consent mode default"),
+                         (text.replace(gtm.CONSENT + "\n" + gtm.LOADER, gtm.LOADER + "\n" + gtm.CONSENT),
+                          "does not come before the GTM loader")):
+            with open(api, "w", encoding="utf-8") as f:
+                f.write(bad)
+            assert [e for e in problems(d) if "consent" in e] == [e for e in problems(d) if why in e] != [], problems(d)
+        gtm.tag(d)
+        assert not any("GTM" in e or "consent" in e for e in problems(d)), problems(d)
     # A page's own address: its directory for an index.html, its own file otherwise (#432).
     assert address("index.html") == SITE + "/" and address("ARA/index.html") == SITE + "/ARA/"
     assert address("ARA/experiment.html") == SITE + "/ARA/experiment.html", address("ARA/experiment.html")

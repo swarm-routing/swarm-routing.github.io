@@ -498,7 +498,8 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   }
 }
 
-// Google Tag Manager (#494): the loader runs on the hub, and its request never leaves the smoke.
+// Google Tag Manager (#494): the loader runs on the hub, after the consent mode default (#499),
+// and its request never leaves the smoke.
 {
   const p = await browser.newPage();
   const sent = [];
@@ -506,11 +507,14 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   await p.goto(base);
   const gtm = await p.evaluate(() => ({
     pushed: (window.dataLayer || []).some((e) => e && e.event === 'gtm.js'),
+    consent: (window.dataLayer || []).findIndex((e) => e && e[0] === 'consent' && e[1] === 'default'),
+    loader: (window.dataLayer || []).findIndex((e) => e && e.event === 'gtm.js'),
     src: [...document.scripts].map((s) => s.src).filter((s) => s.startsWith('data:')).length,
   }));
   if (!gtm.pushed || !gtm.src) fail(`gtm: the loader did not run on the hub: ${JSON.stringify(gtm)}`);
+  else if (gtm.consent < 0 || gtm.consent > gtm.loader) fail(`gtm: no consent default before the loader: ${JSON.stringify(gtm)}`);
   else if (sent.length) fail(`gtm: requests left the smoke: ${sent.join(', ')}`);
-  else console.log('ok: gtm — the loader ran on the hub, its script stubbed, no request left the smoke');
+  else console.log('ok: gtm — the consent default, then the loader ran on the hub, its script stubbed, no request left the smoke');
   await p.close();
 }
 
