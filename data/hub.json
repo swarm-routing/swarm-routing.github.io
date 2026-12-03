@@ -790,7 +790,7 @@
    "epics": [
     {
      "closed": null,
-     "completed": 4,
+     "completed": 5,
      "number": 3,
      "state": "open",
      "state_reason": null,
@@ -1238,8 +1238,8 @@
     }
    ],
    "release": {
-    "tag": "v2.2.3",
-    "url": "https://github.com/swarm-routing/swarm-adapter-ns3/releases/tag/v2.2.3"
+    "tag": "v2.2.4",
+    "url": "https://github.com/swarm-routing/swarm-adapter-ns3/releases/tag/v2.2.4"
    },
    "url": "https://github.com/swarm-routing/swarm-adapter-ns3"
   },
