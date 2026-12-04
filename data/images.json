@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-03",
+ "asOf": "2026-12-04",
  "notListed": [
   {
    "name": "ns3-dev-ci",
@@ -1191,13 +1191,54 @@
   {
    "about": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:e9f621697a6fc8340c4c87b524aa73420474cceb910d8bfac141b8f2a82e2740",
    "aboutFrom": "label",
-   "current": "v2.2.3",
+   "current": "v2.2.4",
    "guide": [
     "How release images are built",
     "https://github.com/swarm-routing/.github/blob/main/.github/workflows/reusable-ns3-image.yml"
    ],
    "image": "ghcr.io/swarm-routing/swarm-adapter-ns3",
    "images": [
+    {
+     "base": "ubuntu",
+     "created": "2026-12-03",
+     "description": "ns-3 3.49 (debug) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:a5607aefad7364c1d0147d4766020a4b6dcf960c98dbe98483bdad8e5bcbb2e8",
+     "digest": "sha256:10dc4882be8bcce52ccb5ffc51398db431a77bc0bb9baa548cca9a2c26a771f3",
+     "from": "sha256:a5607aefad7364c1d0147d4766020a4b6dcf960c98dbe98483bdad8e5bcbb2e8",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "8181a491cff4dbde8b0fdd7b11278fc022b0a172",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 752272751,
+     "tags": [
+      "v2.2.4-debug"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.4"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-03",
+     "description": "ns-3 3.49 (optimized) with swarm-core built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:e9f621697a6fc8340c4c87b524aa73420474cceb910d8bfac141b8f2a82e2740",
+     "digest": "sha256:363d667e2713bd0f79e1c42e20642842b9f81517374b3a77e7db57766aa5d6a7",
+     "from": "sha256:e9f621697a6fc8340c4c87b524aa73420474cceb910d8bfac141b8f2a82e2740",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "optimized",
+     "revision": "8181a491cff4dbde8b0fdd7b11278fc022b0a172",
+     "rolling": [
+      "latest",
+      "latest-optimized"
+     ],
+     "size": 294018251,
+     "tags": [
+      "v2.2.4-optimized"
+     ],
+     "title": "swarm-adapter-ns3",
+     "version": "v2.2.4"
+    },
     {
      "base": "ubuntu",
      "created": "2026-12-02",
@@ -1208,9 +1249,7 @@
      "pin": null,
      "profile": "debug",
      "revision": "81365392490ca5e796a718ce5abdbda8674fdc68",
-     "rolling": [
-      "latest-debug"
-     ],
+     "rolling": [],
      "size": 752266784,
      "tags": [
       "v2.2.3-debug"
@@ -1228,10 +1267,7 @@
      "pin": null,
      "profile": "optimized",
      "revision": "81365392490ca5e796a718ce5abdbda8674fdc68",
-     "rolling": [
-      "latest",
-      "latest-optimized"
-     ],
+     "rolling": [],
      "size": 294013792,
      "tags": [
       "v2.2.3-optimized"
