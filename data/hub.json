@@ -302,7 +302,7 @@
      "state": "open",
      "state_reason": null,
      "title": "[epic] Orchestrator: a reusable session task controller (coordinator + per-repository workers)",
-     "total": 8,
+     "total": 9,
      "url": "https://github.com/swarm-routing/.github/issues/1005"
     }
    ],
@@ -333,8 +333,8 @@
     }
    ],
    "release": {
-    "tag": "v0.5.0",
-    "url": "https://github.com/swarm-routing/ARA/releases/tag/v0.5.0"
+    "tag": "v1.0.0",
+    "url": "https://github.com/swarm-routing/ARA/releases/tag/v1.0.0"
    },
    "url": "https://github.com/swarm-routing/ARA"
   },
