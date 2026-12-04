@@ -809,7 +809,10 @@
      "url": "https://github.com/swarm-routing/BeeSensor/issues/40"
     }
    ],
-   "release": null,
+   "release": {
+    "tag": "v0.1.0",
+    "url": "https://github.com/swarm-routing/BeeSensor/releases/tag/v0.1.0"
+   },
    "url": "https://github.com/swarm-routing/BeeSensor"
   },
   "HOPNET": {
@@ -893,7 +896,10 @@
      "url": "https://github.com/swarm-routing/Q-Swarm/issues/38"
     }
    ],
-   "release": null,
+   "release": {
+    "tag": "v0.1.0",
+    "url": "https://github.com/swarm-routing/Q-Swarm/releases/tag/v0.1.0"
+   },
    "url": "https://github.com/swarm-routing/Q-Swarm"
   },
   "Termite": {
