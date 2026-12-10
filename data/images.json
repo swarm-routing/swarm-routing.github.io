@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-09",
+ "asOf": "2026-12-10",
  "notListed": [
   {
    "name": "ns3-dev-ci",
@@ -59,17 +59,17 @@
      "base": "ubuntu",
      "created": "2026-12-09",
      "description": "ns-3 3.49 default profile on ubuntu: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:ca985c8b74c802b9c3c67dda1cb24c1be15161249e4b9f3602eb27db795737d3",
+     "digest": "sha256:f43f0d9d2cb8864513dc02f8361dc41481938d9bf9c1879421f0b7e11f57f215",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-default-401c533",
+     "olderPins": 53,
+     "pin": "3.49-default-c0287ef",
      "profile": "default",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest",
       "latest-default"
      ],
-     "size": 613880639,
+     "size": 613885904,
      "tags": [
       "3.49",
       "3.49-default"
@@ -81,16 +81,16 @@
      "base": "ubuntu",
      "created": "2026-12-09",
      "description": "ns-3 3.49 debug profile on ubuntu, patched (NS3-005): a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:cf56ad25f5e1673dc5690d9dbd0f0372aef3ea797e63684b21ee3ab52cef375f",
+     "digest": "sha256:741d014ba6e640ad97a185ef3a770f1b447298184b7e37f09a42906a6fa2c07d",
      "from": null,
-     "olderPins": 10,
-     "pin": "3.49-debug-patched-401c533",
+     "olderPins": 12,
+     "pin": "3.49-debug-patched-c0287ef",
      "profile": "debug",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest-debug-patched"
      ],
-     "size": 740245065,
+     "size": 740242291,
      "tags": [
       "3.49-debug-patched"
      ],
@@ -101,16 +101,16 @@
      "base": "ubuntu",
      "created": "2026-12-09",
      "description": "ns-3 3.49 debug profile on ubuntu: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:cfcfa3efc88f18adcfe5658192ace040519c9431c9e66cd78edc73d3443b742f",
+     "digest": "sha256:97a25927451add4031ef45a9759060f526b0d6284a979c8ae7d2c3f3272944f5",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-debug-401c533",
+     "olderPins": 53,
+     "pin": "3.49-debug-c0287ef",
      "profile": "debug",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest-debug"
      ],
-     "size": 740233213,
+     "size": 740231754,
      "tags": [
       "3.49-debug"
      ],
@@ -120,37 +120,17 @@
     {
      "base": "ubuntu",
      "created": "2026-12-09",
-     "description": "ns-3 3.49 sanitized profile on ubuntu, patched (NS3-005): a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:c0a2510119ea177db109d7070b5a0f5e9a7b6c20a0937462aba3e9ecd8d1284a",
-     "from": null,
-     "olderPins": 10,
-     "pin": "3.49-sanitized-patched-401c533",
-     "profile": "sanitized",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
-     "rolling": [
-      "latest-sanitized-patched"
-     ],
-     "size": 1125948078,
-     "tags": [
-      "3.49-sanitized-patched"
-     ],
-     "title": "ns3-dev 3.49 sanitized-patched (ubuntu)",
-     "version": "3.49"
-    },
-    {
-     "base": "ubuntu",
-     "created": "2026-12-09",
      "description": "ns-3 3.49 sanitized profile on ubuntu: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:e6ac6f9b1d36817d1ef4c73abacb10f0e8a29327a5068802399e2ddd5e04898e",
+     "digest": "sha256:d807111350680cdf680c3792537b00fcfb5c0216078138b0b54396d01b520b5c",
      "from": null,
-     "olderPins": 57,
-     "pin": "3.49-sanitized-401c533",
+     "olderPins": 59,
+     "pin": "3.49-sanitized-c0287ef",
      "profile": "sanitized",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest-sanitized"
      ],
-     "size": 1125926294,
+     "size": 1125926244,
      "tags": [
       "3.49-sanitized"
      ],
@@ -160,17 +140,37 @@
     {
      "base": "ubuntu",
      "created": "2026-12-09",
-     "description": "ns-3 3.49 optimized profile on ubuntu: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:baa6f4e6c26a6dd46922e6289598ebf4496fc6c88b25c05c576ea7e6d9a849fe",
+     "description": "ns-3 3.49 sanitized profile on ubuntu, patched (NS3-005): a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:dcb91c9cf1b6649864ea0ea2fc5eb3c6a7268b9a282a7be422eef8a3d673861e",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-optimized-401c533",
+     "olderPins": 12,
+     "pin": "3.49-sanitized-patched-c0287ef",
+     "profile": "sanitized",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
+     "rolling": [
+      "latest-sanitized-patched"
+     ],
+     "size": 1125960313,
+     "tags": [
+      "3.49-sanitized-patched"
+     ],
+     "title": "ns3-dev 3.49 sanitized-patched (ubuntu)",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 optimized profile on ubuntu: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:07e6332093217db66896defe2c8ac3f9ef29782948cae1809573455ff166d6e8",
+     "from": null,
+     "olderPins": 53,
+     "pin": "3.49-optimized-c0287ef",
      "profile": "optimized",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest-optimized"
      ],
-     "size": 293130307,
+     "size": 293130243,
      "tags": [
       "3.49-optimized"
      ],
@@ -181,17 +181,14 @@
      "base": "debian",
      "created": "2026-12-09",
      "description": "ns-3 3.49 default profile on debian: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:ec0395fad16b054425c7e78d6f9238318b13c779e5100cde5e77ffbe4f255f43",
+     "digest": "sha256:4cb971eedf762d99f0527a525a769f5ad23906eb8e791fea65644231b8937d2e",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-debian-default-401c533",
+     "olderPins": 54,
+     "pin": "3.49-debian-default-5740ad8",
      "profile": "default",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
-     "rolling": [
-      "latest-debian",
-      "latest-debian-default"
-     ],
-     "size": 665745345,
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 665746092,
      "tags": [
       "3.49-debian",
       "3.49-debian-default"
@@ -202,17 +199,34 @@
     {
      "base": "debian",
      "created": "2026-12-09",
-     "description": "ns-3 3.49 debug profile on debian: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:90840f664fc07d9bd1c6444b7a19476fd582027db54b9ff030ae8418c7961de7",
+     "description": "ns-3 3.49 default profile on debian: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:7f3543d98267d4f10ea68c2b8aec3a1d96806a98389bea117730f2cd68fbe9ac",
      "from": null,
-     "olderPins": 50,
-     "pin": "3.49-debian-debug-401c533",
-     "profile": "debug",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "default",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
-      "latest-debian-debug"
+      "latest-debian",
+      "latest-debian-default"
      ],
-     "size": 810562526,
+     "size": 665746092,
+     "tags": [],
+     "title": "ns3-dev 3.49 default (debian)",
+     "version": "3.49"
+    },
+    {
+     "base": "debian",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 debug profile on debian: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:52c4975baa39a522b0d9917e66a84d117249bd2ef5bf9b15564597c1bc7829b5",
+     "from": null,
+     "olderPins": 53,
+     "pin": "3.49-debian-debug-5740ad8",
+     "profile": "debug",
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 810562415,
      "tags": [
       "3.49-debian-debug"
      ],
@@ -220,20 +234,35 @@
      "version": "3.49"
     },
     {
+     "base": "debian",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 debug profile on debian: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:abfe3d3d8b01dd9041cd44d5dcc67b0664983bda4938144c4da5c422282c41c4",
+     "from": null,
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
+     "rolling": [
+      "latest-debian-debug"
+     ],
+     "size": 810562415,
+     "tags": [],
+     "title": "ns3-dev 3.49 debug (debian)",
+     "version": "3.49"
+    },
+    {
      "base": "slim",
      "created": "2026-12-09",
      "description": "ns-3 3.49 default profile on slim: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:c8fe92f764cd753f04cb12cec0459255e4e3e2e4aabc2407a94f9341627b8048",
+     "digest": "sha256:53e846b03d0d3ed23160de13ac99dd1df9accb30cc4e514b3201eee251be8b23",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-slim-default-401c533",
+     "olderPins": 54,
+     "pin": "3.49-slim-default-5740ad8",
      "profile": "default",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
-     "rolling": [
-      "latest-slim",
-      "latest-slim-default"
-     ],
-     "size": 620387850,
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 620388226,
      "tags": [
       "3.49-slim",
       "3.49-slim-default"
@@ -244,17 +273,34 @@
     {
      "base": "slim",
      "created": "2026-12-09",
-     "description": "ns-3 3.49 debug profile on slim: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:5adb780338ff52edae2bcf636d8b451cdfae6c1ccb5a5d24260caad384ae34a8",
+     "description": "ns-3 3.49 default profile on slim: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:bfd50660f71244677f2653a1cfbcd448d1d36fd4ed14aef5a9583c27f87da323",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-slim-debug-401c533",
-     "profile": "debug",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "olderPins": 0,
+     "pin": null,
+     "profile": "default",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
-      "latest-slim-debug"
+      "latest-slim",
+      "latest-slim-default"
      ],
-     "size": 762058756,
+     "size": 620388226,
+     "tags": [],
+     "title": "ns3-dev 3.49 default (slim)",
+     "version": "3.49"
+    },
+    {
+     "base": "slim",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 debug profile on slim: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:3c7f7d16bea83e486387c926f4a1288704fa2facd4623b2a48b645fc6d5eee0e",
+     "from": null,
+     "olderPins": 54,
+     "pin": "3.49-slim-debug-5740ad8",
+     "profile": "debug",
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 762058591,
      "tags": [
       "3.49-slim-debug"
      ],
@@ -262,19 +308,53 @@
      "version": "3.49"
     },
     {
+     "base": "slim",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 debug profile on slim: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:40dc5bf4547db6af12f0a1afa8a7d33a621be9234459287be04637d9496c89f6",
+     "from": null,
+     "olderPins": 0,
+     "pin": null,
+     "profile": "debug",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
+     "rolling": [
+      "latest-slim-debug"
+     ],
+     "size": 762058591,
+     "tags": [],
+     "title": "ns3-dev 3.49 debug (slim)",
+     "version": "3.49"
+    },
+    {
      "base": "alpine",
      "created": "2026-12-09",
      "description": "ns-3 3.49 debug profile on alpine: a warm Ninja build for swarm-routing contrib modules",
-     "digest": "sha256:8bdf78bc305422aee3084c171d48e9c8f44f58aefa6d1d03b16a0134f3dd80ed",
+     "digest": "sha256:1e18c47f5a4b8c1fb610ecb918435836d7d1174583b1ef6c13b4a0fabeb352b4",
      "from": null,
-     "olderPins": 51,
-     "pin": "3.49-alpine-debug-401c533",
+     "olderPins": 0,
+     "pin": null,
      "profile": "debug",
-     "revision": "401c533e0856a8ca4ceb1b166e265e6b0103d1de",
+     "revision": "c0287ef3b1fb2d3a15635e6716d682ae1d9f3a0c",
      "rolling": [
       "latest-alpine-debug"
      ],
-     "size": 701805526,
+     "size": 701806137,
+     "tags": [],
+     "title": "ns3-dev 3.49 debug (alpine)",
+     "version": "3.49"
+    },
+    {
+     "base": "alpine",
+     "created": "2026-12-09",
+     "description": "ns-3 3.49 debug profile on alpine: a warm Ninja build for swarm-routing contrib modules",
+     "digest": "sha256:27840b0b4226a0b9ee8dc0abdc906cc51576e81ddab825c3408bea651586a890",
+     "from": null,
+     "olderPins": 54,
+     "pin": "3.49-alpine-debug-5740ad8",
+     "profile": "debug",
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 701806137,
      "tags": [
       "3.49-alpine-debug"
      ],
@@ -1674,18 +1754,18 @@
    "images": [
     {
      "base": null,
-     "created": "2026-12-09",
+     "created": "2026-12-10",
      "description": "swarm-routing CI tools: the org's Go pipeline tools (ci-tools <tool> [args...])",
-     "digest": "sha256:308641150ff0bb932e7ec48aed26c4ee7560813d4985947b5549810dad869edf",
+     "digest": "sha256:668973f77c785ec9f5b497e06f1ef8420333513843300978d0b267e16b10965e",
      "from": null,
-     "olderPins": 59,
-     "pin": "sha-aebb923",
+     "olderPins": 60,
+     "pin": "sha-d2fc92e",
      "profile": null,
-     "revision": "aebb9233ed22529216c8622cc5c14b4eb6b47742",
+     "revision": "d2fc92e99d9542795862452ac7760a54a4714286",
      "rolling": [
       "latest"
      ],
-     "size": 46782790,
+     "size": 46815633,
      "tags": [],
      "title": null,
      "version": null
