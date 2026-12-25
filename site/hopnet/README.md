@@ -68,7 +68,7 @@ together by `tools/protocol_page.py`.
 ```bash
 source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches HOPNET at the pin into build/src/HOPNET
-tools/protocol_parity.sh hopnet build/src/HOPNET 120 "1 2 7 42"
+FRAMES_GATE=1 tools/protocol_parity.sh hopnet build/src/HOPNET 120 "1 2 7 42"
 node site/hopnet/test/module.test.mjs build/hopnet/wasm build/hopnet/native/hopnet-web-trace
 # the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
 repo=$PWD; pw=$(mktemp -d)
@@ -77,8 +77,9 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
   && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" HOPNET)
 ```
 
-The decision trace is the gate. HOPNET's core calls no libm function of its
-own, but it selects next hops through swarm-core, whose power is rounded
-differently by glibc and Emscripten (swarm-routing/swarm-core#113, #400), so a
-difference in the frames' bytes is reported, not gating. At this pin the two
-builds agree on every frame's bytes on seeds 1, 2, 7 and 42.
+The two builds must agree on every frame's bytes (`FRAMES_GATE=1`), not only on
+what they decide (#400). HOPNET's core calls no libm function of its own, but
+it selects next hops through swarm-core, and v0.3.0 is built on swarm-core
+v2.1.1, before the fix for the power that glibc and Emscripten round
+differently (swarm-routing/swarm-core#113). The frames match all the same on
+seeds 1, 2, 7 and 42; a failure here at that pin points there first.

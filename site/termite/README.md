@@ -70,7 +70,7 @@ none, `site/js/protocol.js` says `noChance`, and the page's table has no
 ```bash
 source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches Termite at the pin into build/src/Termite
-KNOWN_ISSUE=swarm-routing/Termite#259 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
+FRAMES_GATE=1 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
 node site/termite/test/module.test.mjs build/termite/wasm build/termite/native/termite-web-trace
 # the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
 repo=$PWD; pw=$(mktemp -d)
@@ -79,12 +79,10 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
   && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite)
 ```
 
-The decision trace is the gate. Termite's core calls libm itself (`std::exp`
-for the decay, `std::pow` in eq. 4.3: swarm-routing/Termite#259), which glibc
-and Emscripten may round one unit in the last place apart, so a difference in
-the frames' bytes is reported, not gating (#400). At this pin the two builds
-agree on every frame's bytes on seeds 1, 2, 7 and 42: Termite's header carries
-no pheromone value.
+The two builds must agree on every frame's bytes (`FRAMES_GATE=1`), not only on
+what they decide (#400). Termite's header carries no pheromone value, so the
+frames cannot show two builds whose trails differ in the last place
+(swarm-routing/Termite#259); only a decision that flips would.
 
 ## What to expect of it on a quiet network
 

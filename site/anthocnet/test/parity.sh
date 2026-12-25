@@ -7,7 +7,7 @@
 # requires byte-identical traces (every ant and data transmission, reception,
 # route change, queue and drop, with simulated time). It then compares the
 # same runs with each frame's length and a hash of its bytes (--frames):
-# reported, and gating with FRAMES_GATE=1.
+# gating with FRAMES_GATE=1, as in this site's CI, and reported without it.
 #
 # Usage: web/test/parity.sh [seconds=120] [seeds="1 2 7 42"]
 # Needs: a native C++ toolchain, cmake, node, and an activated emsdk (emcmake).
@@ -58,10 +58,9 @@ for s in $SEEDS; do
     fi
     # The same runs with every frame's length and a hash of its bytes in the
     # trace (ADR-0002 item 3): the two builds must put the same bytes on the
-    # air, not only decide the same. Reported, not gating, until the pinned
-    # core computes its evaporation factor without libm's pow, whose last
-    # bit differs between glibc and Emscripten (swarm-routing.github.io#400);
-    # FRAMES_GATE=1 makes it a failure.
+    # air, not only decide the same. FRAMES_GATE=1 makes a difference a
+    # failure; the usual cause is a libm call in the core, whose last bit
+    # differs between glibc and Emscripten (swarm-routing.github.io#400).
     web/build/ahn-web-trace --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
     node web/build-wasm/ahn-web-trace.js --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
     if cmp -s "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt"; then
