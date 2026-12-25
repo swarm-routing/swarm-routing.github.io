@@ -432,7 +432,9 @@ public:
     /// so every existing world is unchanged.
     void setNodeRange(int node, double range);
     /// `node`'s radio range: its own, else the world range().
-    /// Give `node` a mobility model (Manhattan snaps it to an intersection).
+    /// Give `node` a mobility model, from now() on and from where it is now
+    /// (Manhattan snaps it to the nearest intersection; a Route starts at its
+    /// first waypoint, an Orbit where the orbit is at now()).
     void setMobility(int node, const Mobility& m);
     /// #575: inside the polygon `xy` (x0, y0, x1, y1, ...) and below `top`
     /// metres, radio range is scaled by `factor` (a canopy, rubble: a drone
@@ -557,6 +559,8 @@ private:
 
     // mobility
     void extendLegs(Node& n, double until) const;
+    /// End `node`'s trajectory at now(), keeping its past: events in flight may still read it.
+    void endLegsNow(int node);
     Vec3 positionAt(int node, double t) const;
     /// Velocity (m/s) of the leg covering t: zero when paused or pinned.
     Vec3 velocityAt(int node, double t) const;
