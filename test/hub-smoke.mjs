@@ -24,6 +24,9 @@
 //      package with its pull command, one table row per image with its digest
 //      and a copy button, the data's date; without the file, the page says the
 //      data is not available;
+//   4c. /leaderboard/ (data/leaderboard.json, tools/leaderboard.py): one row per
+//      comparison with its verdict and its run's manifest; without the file, the
+//      page says the results are not available;
 //   5. checks the generated fields (#104): every project page shows a status;
 //      one computed from data/hub.json links the GitHub issues it came from,
 //      shows the data's date and lists the repository's epics as its quests;
@@ -53,6 +56,8 @@ const hubFile = new URL('../data/hub.json', import.meta.url);
 const hubData = fs.existsSync(hubFile) ? JSON.parse(fs.readFileSync(hubFile)) : null;
 const imagesFile = new URL('../data/images.json', import.meta.url);
 const imagesData = fs.existsSync(imagesFile) ? JSON.parse(fs.readFileSync(imagesFile)) : null;
+const boardFile = new URL('../data/leaderboard.json', import.meta.url);
+const leaderboard = fs.existsSync(boardFile) ? JSON.parse(fs.readFileSync(boardFile)) : null;
 const TYPES = { '.html': 'text/html', '.txt': 'text/plain; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
 
@@ -113,7 +118,7 @@ async function axe(page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
 
-const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/'].concat(projects.map((p) => `projects/${p.id}/`));
+const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
@@ -347,7 +352,7 @@ for (const mode of ['stalled', 'blocked']) {
   release();
   await ctx.close();
 }
-for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'projects/sim-containers/', 'projects/AntHocNet/']) {
+for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'projects/sim-containers/', 'projects/AntHocNet/']) {
   const { page } = await open(u, 'light', { width: 320, height: 720 });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (over > 0) fail(`${u || '/'} at 320 px: ${over} px of horizontal page scroll`);
@@ -408,6 +413,23 @@ for (const u of docsPages) {
     if (digests.length !== rows || digests.some((d) => !/^ghcr\.io\/swarm-routing\/[\w.-]+@sha256:[0-9a-f]{64}$/.test(d))) fail(`images/: a row without its full digest to copy`);
     if (!failed) console.log(`ok: images — ${want.length} packages, ${rows} images, each with its digest, as of ${note}`);
   } else if (note !== 'none') fail('images/: no data/images.json, yet the page does not say the data is not available');
+  await page.close();
+}
+
+// /leaderboard/: what data/leaderboard.json says, one row per comparison, each with its run's manifest.
+{
+  const { page } = await open('leaderboard/', 'light');
+  const pin = await page.locator('[data-leaderboard]').getAttribute('data-leaderboard');
+  if (leaderboard) {
+    const words = await page.locator('.lb-t tbody td .img-sub code:not([title])').allTextContents();
+    const want = leaderboard.rows.map((r) => r.verdict);
+    const runs = await page.locator('.lb-t tbody td:last-child > a').evaluateAll((as) => as.map((a) => a.href));
+    const manifest = new RegExp(`^https://github\\.com/${leaderboard.repo}/blob/${leaderboard.commit}/runs/[\\w.-]+/manifest\\.json$`);
+    if (pin !== leaderboard.commit) fail(`leaderboard/: the data's commit is ${leaderboard.commit}, the page says ${pin}`);
+    if (words.filter((w) => /^PAIRED-/.test(w)).sort().join() !== want.sort().join()) fail(`leaderboard/: verdicts ${words}, expected ${want}`);
+    if (runs.length !== want.length || runs.some((h) => !manifest.test(h))) fail(`leaderboard/: a row without its run's manifest: ${runs}`);
+    if (!failed) console.log(`ok: leaderboard — ${want.length} rows, each with its verdict and its run's manifest, benchmarks at ${pin.slice(0, 7)}`);
+  } else if (pin !== 'none') fail('leaderboard/: no data/leaderboard.json, yet the page does not say the results are not available');
   await page.close();
 }
 

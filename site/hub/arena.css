@@ -214,6 +214,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 .img-t tbody th { font-weight: 400; min-width: 220px; }
 .img-t td { white-space: nowrap; }
 .img-n { text-align: right; }
+.lb-t td, .lb-t .img-n { text-align: left; }
+.lb-t td.img-n .img-sub, .lb-t td code { white-space: nowrap; }
+.lb-t td:last-child { min-width: 260px; }
 .img-old { margin: 10px 0; }
 .img-old summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .img-old summary .note { font-weight: 400; }
