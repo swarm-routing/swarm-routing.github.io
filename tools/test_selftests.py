@@ -24,6 +24,7 @@ TOOLS = [
     "gtm.py",
     "hub_data.py",
     "images_data.py",
+    "leaderboard.py",
     "release_sync.py",
     "render_hub.py",
     "llms_txt.py",

@@ -1006,7 +1006,7 @@
       "tagline": "Immutable, reproducible benchmark datasets: every number traceable to its image, commits and seeds.",
       "summary": [
         "benchmarks holds the org's evidence: the raw marker lines of every 20-seed run (`##CONFIG##`, `##RUN##`, `##PROV##`, …), the paired statistical verdicts recomputed from them, and a **manifest** for every run pinning the base `ns3-dev` image by tag and digest, the campaign image by digest, every module commit, the harness, the scenarios, the seeds and the exact commands. A validator (`tools/validate_run.py`) checks every run against the manifest schema on every PR. No manifest, no merge.",
-        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository; pre-org AntHocNet cells are kept apart as a frozen `legacy/` archive, imported from AntHocNet's release tags (ADR-0003). Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. A protocol's release starts a run of a **suite** (`suites/`), and `tools/verdicts.py` recomputes every run's paired verdict into `verdicts/` with sim-tools' pinned reader; the Colony Arena's leaderboard (site#12) will be regenerated from those verdicts by a script, never typed by hand."
+        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository; pre-org AntHocNet cells are kept apart as a frozen `legacy/` archive, imported from AntHocNet's release tags (ADR-0003). Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. A protocol's release starts a run of a **suite** (`suites/`), and `tools/verdicts.py` recomputes every run's paired verdict into `verdicts/` with sim-tools' pinned reader; the [leaderboard](/leaderboard/) is regenerated from those verdicts by a script, never typed by hand."
       ],
       "links": [
         [
@@ -1022,8 +1022,8 @@
           "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/docs/adr/0002-benchmarks-records-released-versions.md"
         ],
         [
-          "Leaderboard site#12",
-          "https://github.com/swarm-routing/swarm-routing.github.io/issues/12"
+          "Leaderboard",
+          "https://swarm-routing.github.io/leaderboard/"
         ]
       ],
       "facts": [

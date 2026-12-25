@@ -368,7 +368,7 @@ ORG_EDGES = [
     ("sim-tools", "sim-containers", "runs in"),
     ("sim-tools", "benchmarks", "verdicts"),
     ("AntHocNet", "site", "core/ → WASM"),
-    ("benchmarks", "site", "leaderboard (planned)"),  # site#12
+    ("benchmarks", "site", "leaderboard"),
     ("org-commons", "sim-containers", "CI images"),  # reusable-ns3-ci runs in ns3-dev
     ("swarm-mcp", "org-commons", "runs its scripts"),  # swarm-mcp AGENTS.md: each tool one .github script
     ("skills", "swarm-mcp", "bundles"),  # skills AGENTS.md (v0.35.0): .mcp.json runs swarm-mcp at swarm-mcp.lock's commit
@@ -401,8 +401,8 @@ def org_graph(did, highlight=None, caption=""):
             "swarm-routingd and swarm-adapter-omnet will use swarm-core's ports; vcpkg-registry ports swarm-core; "
             "swarm-adapter-ns3 and sim-tools build and run inside the sim-containers images, where swarm-web-ui will "
             "run scenarios too; sim-tools writes verdicts into benchmarks; ns3-upstream-report carries sim-tools' "
-            "register of ns-3 bugs upstream; the Colony Arena site builds AntHocNet's core to WebAssembly and will "
-            "render the benchmarks leaderboard; the .github repository's reusable CI runs inside the sim-containers "
+            "register of ns-3 bugs upstream; the Colony Arena site builds AntHocNet's core to WebAssembly and "
+            "renders the leaderboard from the benchmarks verdicts; the .github repository's reusable CI runs inside the sim-containers "
             "images; swarm-mcp, the org's MCP server, runs the .github repository's scripts, and the skills plugin bundles it.")
     d = Diagram(did, w, h, "The swarm-routing organisation: who depends on whom", desc, caption)
     bw, bh = 150, 52

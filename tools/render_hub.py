@@ -75,6 +75,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 HUB = os.path.join(ROOT, "site", "hub")
 DATA = os.path.join(ROOT, "data", "hub.json")
 IMAGES = os.path.join(ROOT, "data", "images.json")
+LEADERBOARD = os.path.join(ROOT, "data", "leaderboard.json")
 SHELL = os.path.join(ROOT, "site", "anthocnet", "shell")  # the site shell: read and copied, never imported (GPL-2.0-only)
 SHELL_ASSETS = ("tokens.css", "shell.css", "theme.js", "shell.js")
 E = html.escape
@@ -695,14 +696,14 @@ def project_diagrams(p, pins) -> list[str]:
             "bench-flow", "benchmarks: from a campaign to the leaderboard",
             "A campaign runs on the immutable optimized image with pinned protocol commits; the raw marker lines "
             "and a manifest land in runs; a script recomputes the paired verdicts; this site's CI regenerates "
-            "the leaderboard from those verdicts.",
+            "its leaderboard from those verdicts and fails on a hand edit.",
             "Every number on the leaderboard traces back to an image digest, protocol commits, a scenario and "
-            "its seeds. Dashed: planned (the leaderboard, site#12).",
+            "its seeds.",
             # benchmarks AGENTS.md: tools/verdicts.py writes verdicts/ from runs/, and CI fails on a drift
             [("campaign", ["ns3-dev:<ver>-", "optimized-<sha7>"], ""),
              ("runs/", ["marker lines", "manifest.json"], ""),
              ("verdicts/", ["recomputed", "by script"], "d-good"),
-             ("leaderboard", ["this site's CI", "(site#12)"], "d-planned")], bw=170, wrap=4))
+             ("leaderboard", ["regenerated in", "this site's CI"], "")], bw=170, wrap=4))
         out.append(manifest_classes())
     elif pid == "org-commons":
         out.append(dg.pipeline(
@@ -1306,6 +1307,7 @@ def hub(data, pins) -> str:
   <p class="cta"><a class="button primary" href="AntHocNet/">Play AntHocNet</a>
   <a class="button" href="#map">Explore the colony</a>
   <a class="button" href="AntHocNet/docs/">Read the docs</a>
+  <a class="button" href="leaderboard/">See the results</a>
   <a class="button" href="pipeline/">How it runs</a></p>
   <p class="note">The game runs AntHocNet's original C++ routing core, compiled to WebAssembly and checked
   byte for byte against the native build (<a href="pipeline/">the pipeline</a>).</p></div>
@@ -1339,7 +1341,7 @@ measure, compiled to WebAssembly (<a href="pipeline/">the pipeline</a>).</p></ar
 may use the dual parts, never the reverse.</p></article>
 <article><h3>3. Determinism, then pairing</h3><p>A fixed seed gives byte-identical output, natively and in
 WebAssembly. Comparisons pair runs by seed over at least twenty seeds, and a script, not a reader, makes the
-noise call.</p></article>
+noise call: <a href="leaderboard/">the leaderboard</a> shows each one with its run.</p></article>
 <article><h3>4. Pinned, never vendored</h3><p>This site builds each protocol from its own repository at the
 commit in <code>protocols.lock</code>; simulator images are tested by digest and published numbers pin an
 immutable tag.</p></article></div>
@@ -1685,6 +1687,103 @@ Each is read from a repository's <code>docs/references.bib</code> when this site
 <section class="reflist" aria-label="All references">{f'<ul class="sources refs">{items}</ul>' if works else '<p class="intro">No project lists a reference yet.</p>'}</section>
 """
     return page("References — Colony Arena", "Every work the swarm-routing projects cite, with its DOI link.", root, body, "refs", path="references/")
+
+
+# -- /leaderboard/: benchmarks' paired verdicts, from data/leaderboard.json (tools/leaderboard.py, #12) --
+def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
+    """data/leaderboard.json, or None when it is missing or unreadable (the page says so). Its content is
+    leaderboard.py --check's: the build regenerates it from the pinned benchmarks commit."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if not re.fullmatch(r"[0-9a-f]{40}", d["commit"]) or any(r["run"] not in d["runs"] for r in d["rows"]):
+            raise ValueError("no pinned commit, or a row without its run")
+        return d
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"render_hub.py: no leaderboard data ({path}: {e!r}); /leaderboard/ says it is not available", file=sys.stderr)
+        return None
+
+
+# benchmarks README "Verdicts": the reader's words, and what each says of the arm against the reference.
+VERDICT = {"PAIRED-IMPROVED": ("st-live", "better"), "PAIRED-WORSE": ("st-lock", "worse"),
+           "PAIRED-MIXED": ("st-build", "mixed"), "PAIRED-NOISE": ("st-lock", "no clear difference")}
+FAMILY = {"grid-rwp": "moving nodes (random waypoint)", "static-mesh": "nodes that stand still"}
+
+
+def leaderboard_page(lb, data) -> str:
+    root = "../"
+    crumbs = crumb(root, [("Leaderboard", None)])
+    title, desc = "Leaderboard — Colony Arena", ("Each routing protocol against the same reference on the same seeds: "
+                                                 "the paired verdicts of swarm-routing/benchmarks.")
+    if not lb:
+        return page(title, desc, root, f"""
+{crumbs}
+<section class="hero" aria-labelledby="lb-t"><div><h1 id="lb-t">Leaderboard</h1>
+<p class="note" data-leaderboard="none">Results not available: this build has no <code>data/leaderboard.json</code>
+(<code>tools/leaderboard.py</code> writes it). The verdicts are in
+<a href="{GH}/benchmarks/tree/main/verdicts">swarm-routing/benchmarks</a>.</p></div></section>
+""", "", path="leaderboard/")
+    src = f'https://github.com/{lb["repo"]}'
+    proj = {p["id"].replace("-", "").lower(): p for p in data["projects"] if p["kind"] == "protocol"}
+
+    def delta(m) -> str:
+        return (f'<td class="img-n"><strong>{m["delta"]:+.2f}</strong>'
+                f'<span class="img-sub">{m["ci95_lo"]:+.2f} to {m["ci95_hi"]:+.2f}</span></td>')
+
+    def row(r) -> str:
+        run, p = lb["runs"][r["run"]], proj.get(r["protocol"].replace("-", "").lower())
+        name = f'<a href="{root}{PROJECTS}/{E(p["id"])}/">{E(p["name"])}</a>' if p else E(r["protocol"].upper())
+        repo = next((m["repo"] for m in run["modules"] if m["commit"] == r["protocol_commit"]), None)
+        code = (f'commit <a href="https://github.com/{E(repo)}/commit/{E(r["protocol_commit"])}"><code>{E(r["protocol_commit"][:7])}</code></a>'
+                if repo else "ns-3's own model")
+        label = f'<span class="img-sub">{E(r["label"])}</span>' if r["label"] else ""
+        cls, words = VERDICT[r["verdict"]]
+        img = run["campaign_image"]["digest"]
+        return (f'<tr><th scope="row">{name}{label}</th>{"".join(delta(r["metrics"][m]) for m in ("pdr", "delay99", "nrl"))}'
+                f'<td><span class="chip {cls}">{E(words)}</span><span class="img-sub"><code>{E(r["verdict"])}</code></span></td>'
+                f'<td><a href="{src}/blob/{E(lb["commit"])}/runs/{E(r["run"])}/manifest.json">{E(r["run"])}</a>'
+                f'<span class="img-sub">{code} · ns-3 {E(r["ns3_version"])} · {plural(r["n"], "paired seed")} · '
+                f'image <code title="{E(img)}">{E(img[:19])}…</code></span></td></tr>')
+
+    out = []
+    for fam, ref in sorted({(r["family"], r["reference"]) for r in lb["rows"]}):
+        rows = sorted((r for r in lb["rows"] if (r["family"], r["reference"]) == (fam, ref)),
+                      key=lambda r: (-r["metrics"]["pdr"]["delta"], r["protocol"]))
+        cap = f"{fam}: each protocol minus {ref.upper()}"
+        what = f" <span class=\"region-k\">{E(FAMILY[fam])}</span>" if fam in FAMILY else ""
+        out.append(f"""<section class="img-pkg" aria-labelledby="{E(fam)}-{E(ref)}"><h2 id="{E(fam)}-{E(ref)}">{E(fam)}{what}</h2>
+<div class="table-scroll" tabindex="0" role="group" aria-label="{E(cap)}"><table class="tree lb-t"><caption class="sr">{E(cap)}</caption>
+<thead><tr><th scope="col">Protocol</th><th scope="col">Delivery, points<span class="img-sub">higher is better</span></th>
+<th scope="col">99th-percentile delay, ms<span class="img-sub">lower is better</span></th>
+<th scope="col">Routing load<span class="img-sub">lower is better</span></th>
+<th scope="col">Against {E(ref.upper())}</th><th scope="col">Run</th></tr></thead>
+<tbody>{"".join(row(r) for r in rows)}</tbody></table></div></section>""")
+    none = "" if out else '<p class="intro">No released run yet.</p>'
+    ran = {r["protocol"].replace("-", "").lower() for r in lb["rows"]}
+    absent = [p for k, p in proj.items() if k not in ran]
+    missing = (f"""<section aria-labelledby="lb-none"><h2 id="lb-none">No result yet</h2>
+<p class="intro">{", ".join(f'<a href="{root}{PROJECTS}/{E(p["id"])}/">{E(p["name"])}</a>' for p in absent)}: no recorded run
+compares {"it" if len(absent) == 1 else "them"} with the reference.</p></section>""" if absent else "")
+    body = f"""
+{crumbs}
+<section class="hero" aria-labelledby="lb-t"><div><p class="eyebrow">swarm-routing · {plural(len(lb["runs"]), "recorded run")}</p>
+<h1 id="lb-t">Leaderboard</h1>
+<p class="lede">How each protocol does against the same reference protocol, on the same seeds. Every number is the protocol
+minus the reference, averaged over the paired seeds, with its 95% interval below it.</p>
+<p class="note" data-leaderboard="{E(lb["commit"])}">Copied by <code>tools/leaderboard.py</code> from the verdicts of
+<a href="{src}/tree/{E(lb["commit"])}/verdicts">swarm-routing/benchmarks at <code>{E(lb["commit"][:7])}</code></a>, never typed.
+Each run links its manifest: the image, the commits, the scenario, the seeds and the commands that rebuild it.</p></div></section>
+<section aria-labelledby="lb-how"><h2 id="lb-how">How to read it</h2>
+<ul><li>A row is paired with the reference <strong>inside its own run</strong>. Two rows from different runs come from
+different builds, and sometimes different ns-3 releases, so the difference between them is not a measured result. Rows are listed by
+delivery.</li>
+<li>Delay counts <strong>delivered packets only</strong>: a protocol that loses many more packets can show a lower delay.</li>
+<li>Routing load is routing packets sent per data packet delivered.</li>
+<li>The verdict is the org's reader's, not a person's. A measure counts when its interval excludes zero: “better” means
+every measure that counts is better, “mixed” that some are better and some worse.</li></ul></section>
+{"".join(out)}{none}{missing}
+"""
+    return page(title, desc, root, body, "", path="leaderboard/")
 
 
 # -- /images/: the org's container images, from data/images.json (tools/images_data.py) --
@@ -2046,7 +2145,39 @@ references:
     assert "lastmod" not in sitemaps([""], [], None)["sitemap-hub.xml"] and sitemaps([""], [], None)["sitemap.xml"].count("<sitemap>") == 1
     self_test_status()
     self_test_images()
+    test_leaderboard_page()
     print("render_hub.py self-test: ok")
+
+
+def test_leaderboard_page() -> None:
+    """/leaderboard/ from data/leaderboard.json: every row with its verdict and its run's manifest; no file, no table."""
+    import tempfile
+    c, d = "c" * 40, "sha256:" + "d" * 64
+    ps = {"projects": [{"id": i, "name": i, "kind": "protocol"} for i in ("Ant", "Q-Bee", "New")]}
+
+    def r(proto, pdr, **kw):
+        m = {"delta": pdr, "ci95_lo": pdr - 1, "ci95_hi": pdr + 1, "p": None}
+        return {"family": "static-mesh", "protocol": proto, "reference": "aodv", "metrics": dict.fromkeys(("pdr", "delay99", "nrl"), m),
+                "n": 20, "verdict": "PAIRED-MIXED", "label": None, "protocol_commit": None, "ns3_version": "3.49", "run": "r1", **kw}
+    lb = {"repo": "o/b", "commit": c, "rows": [r("olsr", -3.0), r("ant", 2.5, protocol_commit="e" * 40, label="a <label>"),
+                                             r("qbee", 0.0, verdict="PAIRED-NOISE")],
+          "runs": {"r1": {"campaign_image": {"digest": d}, "modules": [{"repo": "o/Ant", "commit": "e" * 40}]}}}
+    out = leaderboard_page(lb, ps)
+    body = out.split("<tbody>")[1]
+    assert body.count('<tr><th scope="row">') == 3 and body.index("Ant</a>") < body.index("Q-Bee</a>") < body.index("OLSR"), out
+    assert "<strong>+2.50</strong>" in out and "+1.50 to +3.50" in out and "a &lt;label&gt;" in out, out
+    assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 3 and "ns-3's own model" in out, out
+    assert f'href="https://github.com/o/Ant/commit/{"e" * 40}"' in out and "no clear difference" in out and "20 paired seeds" in out, out
+    assert f'data-leaderboard="{c}"' in out and '../projects/New/">New</a>: no recorded run' in out, out
+    assert "No released run yet" in leaderboard_page({**lb, "rows": [], "runs": {}}, ps)
+    assert 'data-leaderboard="none"' in leaderboard_page(None, ps) and "<table" not in leaderboard_page(None, ps)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "leaderboard.json")
+        assert load_leaderboard(path) is None
+        for text, want in ((json.dumps(lb), lb), ("{", None), ("[]", None), (json.dumps({**lb, "runs": {}}), None)):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            assert load_leaderboard(path) == want, text
 
 
 def self_test_images() -> None:
@@ -2339,6 +2470,7 @@ def main(argv) -> int:
     write("arena", redirect(f"../{PROJECTS}/", "Projects — Colony Arena"))
     write("references", references_page(sink))
     write("images", images_page(load_images(), data))
+    write("leaderboard", leaderboard_page(load_leaderboard(), data))
     with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
         f.write(not_found(data))
     # The favicon, the link-preview image, robots.txt and the sitemaps (#29).
@@ -2350,7 +2482,7 @@ def main(argv) -> int:
         favicon = ico(f.read())
     with open(os.path.join(out, "favicon.ico"), "wb") as f:
         f.write(favicon)
-    paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/"]
+    paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/", "leaderboard/"]
     # AntHocNet's half, when this build has it: the game and the API reference here, its docs in mkdocs' own sitemap.
     paths += [rel for rel in ("AntHocNet/", "AntHocNet/api/") if os.path.isfile(os.path.join(out, rel, "index.html"))]
     # Every other pinned protocol's play page, when this build has it (tools/protocol_page.py writes it first).
@@ -2369,7 +2501,7 @@ def main(argv) -> int:
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(text)
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "
-          f"({len(sink)} works), the images page and {len(old)} redirects from old addresses in {out}")
+          f"({len(sink)} works), the images page, the leaderboard and {len(old)} redirects from old addresses in {out}")
     return 0
 
 
