@@ -1524,14 +1524,14 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
                       for t, h in p["sources"])
     figs = "".join(project_diagrams(p, pins)) or (
         '<p class="intro">No diagram of its own yet. Where it sits in the colony is drawn below.</p>')
-    others = [q for q in data["projects"] if q["id"] != pid]
-    nxt = "".join(f'<a href="{root}{PROJECTS}/{E(q["id"])}/">{E(q["name"])}</a>' for q in others)
+    menu, linked, ends = project_nav(p, data["projects"], root)
     # A project with a game: its page and the game point at each other from the
     # same place, the end of the breadcrumb row (the game's is in its index.html).
     game = next((href(h) for t, h in p["links"] if h == f"/{pid}/"), None)
     pair = f'<a class="ahn-pair" href="{E(game)}"><span aria-hidden="true">▶</span> Play the game</a>' if game else ""
     body = f"""
 {crumb(root, [("Projects", f"{root}{PROJECTS}/"), (p["name"], None)], pair)}
+{menu}
 <section class="hero proj {cls}" aria-labelledby="p-t">
   <svg class="hero-g" viewBox="-60 -60 120 100" aria-hidden="true">{glyph(p['glyph'])}</svg>
   <div><p class="eyebrow">{E(p['place'])} · {E(KIND[p['kind']])} · <a href="https://github.com/{E(p['repo'])}">{E(p['repo'])}</a></p>
@@ -1551,16 +1551,46 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
 <thead><tr><th scope="col">Path</th><th scope="col">What</th><th scope="col">Licence</th><th scope="col">State</th></tr></thead>
 <tbody>{tree}</tbody></table></div></section>
 <section aria-labelledby="c-t"><h2 id="c-t">Where it sits in the colony</h2>
-{dg.org_graph(f"{pid}-org", pid if pid in dg.ORG_NODES else None, f"{E(p['name'])} and its neighbours in the organisation.")}</section>
+{dg.org_graph(f"{pid}-org", pid if pid in dg.ORG_NODES else None, f"{E(p['name'])} and its neighbours in the organisation.")}{linked}</section>
 <section id="quests" aria-labelledby="q-t"><h2 id="q-t">Quests</h2>{quests}</section>
 {project_cite(p, pins, data)}{project_refs(p, pins, data, sink=sink)}<section aria-labelledby="r-t"><h2 id="r-t">Sources</h2><ul class="sources">{sources}</ul>
 <p class="note">The status and the quests come from the repository's issues and releases{" (" + E(data["hub"]["asOf"]) + ")" if when else ""}; the other
 facts on this page are kept by hand from its <code>AGENTS.md</code> (as of {E(data['asOf'])}).</p></section>
-<nav class="others" aria-label="Other places">{nxt}</nav>
+{ends}
 """
     return page(f"{p['name']} — Colony Arena", p["tagline"], root, body, "projects", path=f"{PROJECTS}/{pid}/",
                 ld={"@type": "SoftwareSourceCode", "name": p["name"], "description": p["tagline"],
                     "codeRepository": f"https://github.com/{p['repo']}"})
+
+
+def in_order(ps) -> list:
+    """The projects in the hub's order: region by region, as its cards are."""
+    return [p for n in REGIONS for p in ps if p["group"] == n]
+
+
+def project_nav(p, ps, root) -> tuple[str, str, str]:
+    """How a project page reaches the others (#31): the menu of every project, by region; the projects the
+    map's trails join it to; the previous and the next one in the hub's order. check_hub.py checks all three."""
+    def link(q, rel="", text=None):
+        here = ' aria-current="page"' if q is p else ""
+        return f'<a href="{root}{PROJECTS}/{E(q["id"])}/"{here}{rel}>{text or E(q["name"])}</a>'
+    menu = "".join(f'<li><span>{E(n)}</span><ul>{"".join(f"<li>{link(q)}</li>" for q in ps if q["group"] == n)}</ul></li>'
+                   for n in REGIONS if any(q["group"] == n for q in ps))
+    menu = (f'<details class="places"><summary>All {len(ps)} projects</summary>'
+            f'<nav aria-label="All projects"><ul>{menu}</ul></nav></details>')
+    near = {b if a == p["id"] else a for a, b in TRAILS if p["id"] in (a, b)}
+    linked = [link(q) for q in in_order(ps) if q["id"] in near]
+    if "site" in near:
+        linked.append(f'<a href="{root}">This site</a>')
+    linked = f'<nav class="others linked" aria-label="Connected to"><span>Connected to</span>{"".join(linked)}</nav>' if linked else ""
+    order = in_order(ps)
+    i = order.index(p)
+    ends = ""
+    if i:
+        ends += link(order[i - 1], ' rel="prev"', f'<span aria-hidden="true">←</span> Previous: {E(order[i - 1]["name"])}')
+    if i + 1 < len(order):
+        ends += link(order[i + 1], ' rel="next"', f'Next: {E(order[i + 1]["name"])} <span aria-hidden="true">→</span>')
+    return menu, linked, f'<nav class="others ends" aria-label="Previous and next project">{ends}</nav>'
 
 
 def group_cards(ps, root, h: str = "h2") -> str:
@@ -2146,7 +2176,22 @@ references:
     self_test_status()
     self_test_images()
     test_leaderboard_page()
+    test_project_nav()
     print("render_hub.py self-test: ok")
+
+
+def test_project_nav() -> None:
+    """#31: a page's menu holds every project, its links are the map's trails, the previous and next follow the hub's order."""
+    g = list(REGIONS)
+    ps = [{"id": i, "name": i, "group": n} for i, n in (("sim-tools", g[3]), ("ARA", g[0]), ("AntHocNet", g[0]), ("new", g[-1]))]
+    menu, linked, ends = project_nav(ps[2], ps, "../../")
+    assert menu.count("<a ") == 4 and menu.count('aria-current="page"') == 1 and '/AntHocNet/" aria-current="page"' in menu, menu
+    want = {b if a == "AntHocNet" else a for a, b in TRAILS if "AntHocNet" in (a, b)}
+    assert ("sim-tools" in want) == ("projects/sim-tools/" in linked) and "projects/ARA/" not in linked, linked
+    assert ("site" in want) == ('<a href="../../">This site</a>' in linked), linked
+    assert 'projects/ARA/" rel="prev"' in ends and 'projects/sim-tools/" rel="next"' in ends, ends
+    assert 'rel="prev"' not in project_nav(ps[1], ps, "")[2] and 'rel="next"' not in project_nav(ps[3], ps, "")[2]
+    assert project_nav(ps[3], ps, "")[1] == "", "no trail, no row"
 
 
 def test_leaderboard_page() -> None:

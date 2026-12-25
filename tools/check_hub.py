@@ -219,6 +219,7 @@ def check(site: str) -> list[str]:
     if not pages:
         errs.append("no pages found")
     errs += check_llms(site, skip)
+    errs += check_places(site)
     errs += check_sitemap(site, skip, listed)
     # One top bar (#97): every page's, and AntHocNet's when that half is built.
     home = os.path.join(site, "index.html")
@@ -248,6 +249,50 @@ def check(site: str) -> list[str]:
 
 SITE = "https://swarm-routing.github.io"
 MD_LINK = re.compile(r"\]\((https?://[^)\s]*)\)")
+
+
+NAV = re.compile(r'<nav[^>]* aria-label="(All projects|Connected to|Previous and next project)">(.*?)</nav>', re.DOTALL)
+PLACE = re.compile(r'<a href="\.\./\.\./projects/([^"/]+)/"([^>]*)>')
+
+
+def check_places(site: str) -> list[str]:
+    """The project pages reach each other (#31): each one's menu links every project and marks itself, "Connected
+    to" goes both ways, and previous/next make one chain through all of them."""
+    navs: dict[str, dict[str, list]] = {}
+    top = os.path.join(site, "projects")
+    for name in sorted(os.listdir(top)) if os.path.isdir(top) else []:
+        page = os.path.join(top, name, "index.html")
+        if os.path.isfile(page):
+            with open(page, encoding="utf-8") as f:
+                text = f.read()
+            if 'http-equiv="refresh"' not in text:  # a renamed project's old address
+                navs[name] = {label: PLACE.findall(body) for label, body in NAV.findall(text)}
+    errs = []
+    after: dict[str, str] = {}
+    for name, nav in navs.items():
+        rel = f"projects/{name}/index.html"
+        menu = nav.get("All projects", [])
+        if sorted(n for n, _ in menu) != sorted(navs):
+            errs.append(f"{rel}: its menu links {len(menu)} projects, the site has {len(navs)}")
+        if [n for n, a in menu if "aria-current" in a] != [name]:
+            errs.append(f"{rel}: its menu does not mark this page as the current one")
+        for n, _ in nav.get("Connected to", []):
+            if name not in [m for m, _ in navs.get(n, {}).get("Connected to", [])]:
+                errs.append(f"{rel}: connected to {n}, which is not connected to it")
+        for n, a in nav.get("Previous and next project", []):
+            if 'rel="next"' in a:
+                after[name] = n
+            elif (name, "next") not in [(m, "next" if 'rel="next"' in b else "") for m, b in navs.get(n, {}).get("Previous and next project", [])]:
+                errs.append(f"{rel}: its previous project is {n}, whose next one is another")
+    first = [n for n in navs if n not in after.values()]
+    seen: list[str] = []
+    at = first[0] if len(first) == 1 else None
+    while at in navs and at not in seen:
+        seen.append(at)
+        at = after.get(at)
+    if navs and len(seen) != len(navs):
+        errs.append(f"projects/: previous/next do not make one chain through the {len(navs)} projects (it reaches {len(seen)})")
+    return errs
 
 
 def check_llms(site: str, skip: str) -> list[str]:
@@ -366,7 +411,32 @@ def generated(p: Page) -> list[str]:
     return errs
 
 
+def test_places() -> None:
+    def page(name, menu, near, prev, nxt):
+        a = lambda n, x="": f'<a href="../../projects/{n}/"{x}>{n}</a>'  # noqa: E731
+        m = "".join(a(n, ' aria-current="page"' if n == name else "") for n in menu)
+        ends = (a(prev, ' rel="prev"') if prev else "") + (a(nxt, ' rel="next"') if nxt else "")
+        return (f'<nav aria-label="All projects">{m}</nav><nav class="x" aria-label="Connected to">{"".join(map(a, near))}</nav>'
+                f'<nav aria-label="Previous and next project">{ends}</nav>')
+    good = {"A": ("ABC", "B", "", "B"), "B": ("ABC", "A", "A", "C"), "C": ("ABC", "", "B", "")}
+    cases = [({}, None), ({"A": ("AB", "B", "", "B")}, "its menu links 2 projects"), ({"B": ("ABC", "", "A", "C")}, "not connected to it"),
+             ({"B": ("ABC", "A", "A", "")}, "one chain"), ({"C": ("ABC", "", "A", "")}, "whose next one is another"),
+             ({"C": ("ABC", "", "B", "A")}, "one chain")]
+    for change, why in cases:
+        with tempfile.TemporaryDirectory() as d:
+            for name, args in {**good, **change}.items():
+                os.makedirs(os.path.join(d, "projects", name))
+                with open(os.path.join(d, "projects", name, "index.html"), "w", encoding="utf-8") as f:
+                    f.write(page(name, *args))
+            os.makedirs(os.path.join(d, "projects", "old"))
+            with open(os.path.join(d, "projects", "old", "index.html"), "w", encoding="utf-8") as f:
+                f.write('<meta http-equiv="refresh" content="0; url=../A/">')
+            got = check_places(d)
+            assert (not got) if why is None else any(why in e for e in got), (why, got)
+
+
 def self_test() -> None:
+    test_places()
     # Every page carries the GTM loader (#494): main() fails on a page tools/gtm.py has not tagged.
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "AntHocNet", "api"))

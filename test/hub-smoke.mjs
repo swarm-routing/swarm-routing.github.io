@@ -359,6 +359,20 @@ for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leader
   else console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll`);
   await page.close();
 }
+// The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and
+// no sideways scroll at 320 px while it is open.
+for (const scheme of ['light', 'dark']) {
+  const u = 'projects/ARA/';
+  const { page } = await open(u, scheme, { width: 320, height: 720 });
+  await page.locator('.places > summary').focus();
+  await page.keyboard.press('Enter');
+  const shown = await page.locator('.places nav a:visible').count();
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const bad = (await axe(page)).map((v) => v.id);
+  if (shown !== projects.length || over > 0 || bad.length) fail(`${u} (${scheme}) at 320 px: the project menu shows ${shown} of ${projects.length}, ${over} px of sideways scroll, axe: ${bad}`);
+  else console.log(`ok: ${u} (${scheme}) at 320 px — Enter opens the menu of all ${shown} projects, axe clean, no sideways scroll`);
+  await page.close();
+}
 // The docs on a phone (#478): every built /<name>/docs/ (AntHocNet's and each project's, #437), its index and its
 // fidelity sheet where there is one (the widest tables), never scroll sideways; a wide table scrolls in its own box.
 // Found over HTTP, as a visitor would: each project's /<id>/docs/ and its fidelity sheet, where served.
