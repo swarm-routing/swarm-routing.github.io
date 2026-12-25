@@ -101,10 +101,12 @@ def clip(cx, cy, w, h, tx, ty):
 
 
 # -- UML package diagram ---------------------------------------------------
-def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=34):
+def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=34, gutters=None):
     """pkgs: list of dicts {key, name, rows, stereo, col, row, planned}.
     deps: (from_key, to_key, label, kind) where kind is 'use' (dashed, open
-    head, UML «use») or 'flow' (solid, filled head)."""
+    head, UML «use») or 'flow' (solid, filled head).
+    gutters: {(from_key, to_key): col}: that edge runs up or down the gap right
+    of column col, where a straight one would pass behind other packages."""
     rows = max(p["row"] for p in pkgs) + 1
     w = cols * cw + (cols + 1) * gap
     h = rows * ch + (rows + 1) * gap + 10
@@ -119,12 +121,18 @@ def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=
         ax, ay, aw, ah = pos[a]
         bx, by, bw, bh = pos[b]
         acx, acy, bcx, bcy = ax + aw / 2, ay + ah / 2, bx + bw / 2, by + bh / 2
+        style = ("d-dash", "o") if kind == "use" else ("", "h")
+        if (a, b) in (gutters or {}):
+            gx = gap / 2 + (gutters[(a, b)] + 1) * (cw + gap)
+            s = 1 if by > ay else -1  # down or up
+            y1, y2 = acy + s * ah / 2, bcy - s * bh / 2
+            x1, x2 = (min(max(gx, x + 20), x + wd - 20) for x, wd in ((ax, aw), (bx, bw)))
+            d.edge([(x1, y1), (gx, y1 + s * gap / 2), (gx, y2 - s * gap / 2), (x2, y2)], style[0], label, style[1],
+                   gx + 24, y1 + s * gap / 2 + 4)
+            continue
         p1 = clip(acx, acy, aw, ah, bcx, bcy)
         p2 = clip(bcx, bcy, bw, bh, acx, acy)
-        if kind == "use":
-            d.edge([p1, p2], "d-dash", label, "o")
-        else:
-            d.edge([p1, p2], "", label, "h")
+        d.edge([p1, p2], style[0], label, style[1])
     for p in pkgs:
         x, y, pw, ph = pos[p["key"]]
         d.package(x, y, pw, ph, p["name"], p.get("rows", ()), p.get("stereo"),

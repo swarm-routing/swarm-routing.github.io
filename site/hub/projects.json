@@ -379,7 +379,8 @@
         ["docs/fidelity.md", "the fidelity sheet: dissertation section → implementation, parameters with sources, deviations and repo choices, the anchor of record", "GPL-2.0-only", "present"],
         ["docs/", "observer.md (what the core reports), install.md, architecture.md, configuration.md, roadmap.md (the release ladder), references.bib, adr/, rcapa/", "GPL-2.0-only", "present"],
         ["results/cells/", "the raw cells of the anchor run and of the run on AntHocNet's former arm, with their readings", "GPL-2.0-only", "present"],
-        ["tools/bench/", "the scripted readings of the runs and the campaign plans", "MIT OR GPL-2.0-only", "present"],
+        ["tools/bench/*.py", "the scripted readings of the runs", "MIT OR GPL-2.0-only", "present"],
+        ["tools/bench/", "the campaign plans", "GPL-2.0-only", "present"],
         ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
         ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"],
         ["Makefile", "the org's standard targets: build, test, lint, format, check", "GPL-2.0-only", "present"]

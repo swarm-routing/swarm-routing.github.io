@@ -785,7 +785,7 @@ def repos_section(data) -> str:
     pos = {"swarm-core": (2, 0),
            "swarm-adapter-ns3": (1, 1), "swarm-routingd": (2, 1), "swarm-adapter-omnet": (3, 1),
            "AntHocNet": (0, 2), "ARA": (1, 2), "BeeAdHoc": (2, 2), "Termite": (3, 2), "HOPNET": (4, 2),
-           "POSANT": (1, 3), "BeeSensor": (2, 3), "Q-Swarm": (3, 3),
+           "BeeSensor": (1, 3), "POSANT": (2, 3), "Q-Swarm": (3, 3),
            "sim-tools": (0, 4), "sim-containers": (1, 4), "benchmarks": (2, 4), "vcpkg-registry": (3, 4), ".github": (4, 4),
            "swarm-routing.github.io": (0, 5), "swarm-web-ui": (1, 5), "ns3-upstream-report": (2, 5),
            "skills": (3, 5), "swarm-mcp": (4, 5)}
@@ -813,7 +813,7 @@ def repos_section(data) -> str:
         "org-pkg", "The public repositories in the four layers",
         f"UML package diagram of the organisation's {len(rs)} public repositories in the ROADMAP's four layers, top to bottom: "
         "1, the core, swarm-core; 2, the runtimes and adapters, swarm-adapter-ns3, swarm-routingd and swarm-adapter-omnet; "
-        "3, the protocols, AntHocNet, ARA, BeeAdHoc, Termite and HOPNET and below them POSANT, BeeSensor and Q-Swarm; 4, the infrastructure and "
+        "3, the protocols, AntHocNet, ARA, BeeAdHoc, Termite and HOPNET and below them BeeSensor, POSANT and Q-Swarm; 4, the infrastructure and "
         "tooling, sim-tools, sim-containers, benchmarks, vcpkg-registry, .github, this site, swarm-web-ui and "
         "ns3-upstream-report, and in it the AI repositories, " + " and ".join(ai) + ". Arrows show the main dependencies: the protocols with an ns-3 module use swarm-core through swarm-adapter-ns3, "
         "which builds on swarm-core's release (its core/ extracted there in phase 1), and register as arms in the bench (AntHocNet runs its benchmarks on it); "
@@ -823,7 +823,7 @@ def repos_section(data) -> str:
         "Package diagram (UML) of every public repository by the ROADMAP's four layers; the stereotype is its layer, "
         "or «AI» for the AI repositories in layer 4. "
         "Dashed outlines: planned (no release and no epic in progress) or deferred (ROADMAP decision 23). Highlighted: this site.",
-        pk, deps, cols=5, cw=200, ch=140, gap=30)
+        pk, deps, cols=5, cw=200, ch=140, gap=30, gutters={("BeeSensor", "swarm-adapter-ns3"): 1})
     rows = []
     for layer in LAYERS:  # within a layer, its ungrouped repositories first, then each group's
         for r in sorted([r for r in rs if r["layer"] == layer], key=lambda r: GROUPS.index(r["group"]) + 1 if r.get("group") else 0):
