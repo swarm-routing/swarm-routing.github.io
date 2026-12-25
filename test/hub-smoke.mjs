@@ -338,7 +338,7 @@ for (const mode of ['stalled', 'blocked']) {
   const ph = await ctx.newPage();
   let release;
   const held = new Promise((r) => { release = r; });
-  await ph.route('**/shell.js', async (r) => { if (mode === 'blocked') return r.abort(); await held; return r.continue(); });
+  await ph.route('**/shell.js?v=*', async (r) => { if (mode === 'blocked') return r.abort(); await held; return r.continue(); });
   await ph.goto(base, { waitUntil: 'commit' });
   await ph.waitForSelector('#ahn-menu', { state: 'visible' });
   const places = ph.locator('.ahn-bar .ahn-top[data-top="refs"]');
@@ -352,11 +352,13 @@ for (const mode of ['stalled', 'blocked']) {
   release();
   await ctx.close();
 }
-for (const u of ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'projects/sim-containers/', 'projects/AntHocNet/']) {
+for (const u of urls) {
   const { page } = await open(u, 'light', { width: 320, height: 720 });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (over > 0) fail(`${u || '/'} at 320 px: ${over} px of horizontal page scroll`);
-  else console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll`);
+  const bar = await page.locator('.ahn-bar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar} px tall, expected at most 64 (#30)`);
+  if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${bar} px`);
   await page.close();
 }
 // The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and
