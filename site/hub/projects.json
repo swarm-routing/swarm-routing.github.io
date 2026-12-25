@@ -188,7 +188,7 @@
         "After discovery there are no maintenance ants: **data packets themselves reinforce** the pheromone of the links they use, and pheromone **evaporates** over time, so unused routes fade. Duplicate packets are detected by sequence number to stop loops, and a broken link makes the node try another next hop before reporting a route error upstream.",
         "Here ARA is a standalone protocol on the org's hexagonal pattern: a fresh simulator-agnostic `core/` on `swarm-core` and the ns-3 module `ara`, which replaces AntHocNet's `ara` comparator arm. The core implements route discovery, data reinforcement, and duplicate errors with route-failure backtracking (§3.2–3.3), reported through swarm-core's router observer; the adapter carries them out.",
         "Of the three comparator gates it clears two: the fidelity sheet, which sources each parameter from the paper or marks it a repository choice, and the per-PR delivery smoke. The third, an anchor reproducing a paper's trend against AODV, **misses** twice: the 2002 paper's (three pre-registered runs, v0.2.0) and the 2003 version's (v0.3.0, every 2003 mechanism its core has switched on; the MAC-Tap, absent, is a recorded deviation), each read in a written infeasibility verdict with its raw cells in the repository, so ARA's delivery numbers are not presented as a reproduction of either paper.",
-        "**The ant header's wire format and the API are frozen** since v1.0.0: `docs/wire-format.md` describes every byte, `docs/api-surface.txt` records the public surface of `core/` and of the ns-3 module, a required check fails a change to it without a breaking mark, and `docs/api-policy.md` says how an item is retired. The header reserves no room for authentication: a secured profile would be a new version byte and a new major."
+        "**The ant header's wire format and the API are frozen**: `docs/wire-format.md` describes every byte, `docs/api-surface.txt` records the public surface of `core/` and of the ns-3 module, a required check fails a change to it without a breaking mark, and `docs/api-policy.md` says how an item is retired. The header reserves no room for authentication: a secured profile would be a new version byte and a new major."
       ],
       "links": [
         ["Play in the browser", "/ARA/"],
@@ -205,7 +205,7 @@
         ["Promotes", "AntHocNet's ara comparator arm (GPL-2.0-only)"],
         ["Licence split", "core/ written fresh (dual); ns3/ may reuse the arm"],
         ["Gates", "fidelity sheet and delivery smoke cleared; anchor missed for the 2002 and the 2003 version (written infeasibility verdicts)"],
-        ["API", "wire format and API frozen since v1.0.0 (docs/api-policy.md)"]
+        ["API", "wire format and API frozen (docs/api-policy.md)"]
       ],
       "tree": [
         ["core/", "simulator-agnostic algorithm + unit tests (no ns-3 headers): ants, trails, data reinforcement, backtracking; installs as the CMake package ara-core, on swarm-core's vcpkg port", "MIT OR GPL-2.0-only", "present"],
