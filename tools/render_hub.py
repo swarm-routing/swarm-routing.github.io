@@ -659,7 +659,7 @@ def project_diagrams(p, pins) -> list[str]:
              {"key": "py", "name": "python/ns3_tool", "stereo": "MIT OR GPL-2.0-only", "col": 0, "row": 1,
               "rows": ["bench_parse, stats_util", "pool_runs, sweep_summary", "native / comparator views"]},
              {"key": "tests", "name": "python/tests", "stereo": "MIT OR GPL-2.0-only", "col": 1, "row": 1,
-              "rows": ["self-tests", "13 AntHocNet cells", "byte-identical output"]},
+              "rows": ["self-tests", "14 AntHocNet cells", "byte-identical output"]},
              {"key": "img", "name": "ns3-dev image", "stereo": "sim-containers", "col": 2, "row": 1,
               "rows": ["latest-debug", "latest-sanitized"], "cls": "d-ext"}],
             [("arms", "rb", "registers", "flow"), ("probe", "rb", "«use»", "use"), ("py", "rb", "parses lines", "use"),
@@ -697,11 +697,11 @@ def project_diagrams(p, pins) -> list[str]:
             "and a manifest land in runs; a script recomputes the paired verdicts; this site's CI regenerates "
             "the leaderboard from those verdicts.",
             "Every number on the leaderboard traces back to an image digest, protocol commits, a scenario and "
-            "its seeds. Dashed: planned (the verdicts; the leaderboard, site#12).",
-            # benchmarks v0.1.0 AGENTS.md: the format, its validator and a first run are in; verdicts/ is planned
+            "its seeds. Dashed: planned (the leaderboard, site#12).",
+            # benchmarks AGENTS.md: tools/verdicts.py writes verdicts/ from runs/, and CI fails on a drift
             [("campaign", ["ns3-dev:<ver>-", "optimized-<sha7>"], ""),
              ("runs/", ["marker lines", "manifest.json"], ""),
-             ("verdicts/", ["recomputed", "by script"], "d-planned d-good"),
+             ("verdicts/", ["recomputed", "by script"], "d-good"),
              ("leaderboard", ["this site's CI", "(site#12)"], "d-planned")], bw=170, wrap=4))
         out.append(manifest_classes())
     elif pid == "org-commons":
@@ -709,7 +709,7 @@ def project_diagrams(p, pins) -> list[str]:
             "commons-flow", "The org commons: how a rule reaches every repository",
             "A template change in swarm-routing/.github is rendered by org-sync into each repository; the "
             "org-sync check in each repository's CI turns red on drift until it applies the change; reusable "
-            "workflows are called at main by every repository.",
+            "workflows are called by every repository at the commit its org-sync lock pins (ADR-0004).",
             "One source of truth, checked in every repository's CI.",
             [("templates/", ["AGENTS/CLAUDE sections", "badges, SECURITY"], ""),
              ("org-sync apply", ["per repository", "(org-repo skill)"], ""),
