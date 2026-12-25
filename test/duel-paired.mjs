@@ -11,6 +11,7 @@
 //      under its header.
 //
 // Usage: node test/duel-paired.mjs <built-site>/duel <module.js> <module.js> [...]
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -20,8 +21,14 @@ if (!duel || files.length < 2) {
   process.exit(2);
 }
 const P = await import(pathToFileURL(path.resolve(duel, 'paired.js')).href);
-const mods = await Promise.all(files.map(async (f) => (await import(pathToFileURL(path.resolve(f)).href)).default()));
 const name = (i) => path.basename(files[i], '.js');
+// Each module with its protocol.js, from the entry the built page itself reads.
+const listed = JSON.parse(fs.readFileSync(path.resolve(duel, 'data.json'), 'utf8')).protocols;
+const mods = await Promise.all(files.map(async (f, i) => {
+  const { protocol } = listed.find((p) => p.name.toLowerCase() === name(i));
+  const { PROTOCOL } = await import(pathToFileURL(path.resolve(duel, protocol)).href);
+  return { M: await (await import(pathToFileURL(path.resolve(f)).href)).default(), antKind: PROTOCOL.antKind };
+}));
 const SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
 const WORLD = 'manet', TIME = 60;
 

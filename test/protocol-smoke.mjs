@@ -39,6 +39,9 @@ if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usa
 const low = NAME.toLowerCase();
 // What this protocol's page must say: site/<name>/test/page.mjs.
 const { PAGE } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', low, 'test', 'page.mjs')).href);
+// The core's commit its experiment page must name: the pin in protocols.lock (#110).
+const pin = fs.readFileSync(new URL('../protocols.lock', import.meta.url), 'utf8').split('\n').map((l) => l.split(' ')).find((f) => f[0] === NAME);
+const CORE = `# core: ${pin?.[1]}@${pin?.[2]}`;
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -273,7 +276,7 @@ for (const scheme of ['light', 'dark']) {
     if (done && (typeof csv !== 'string' || !csv)) bad.push('a finished experiment exported no CSV');
     const text = typeof csv === 'string' ? csv : '';
     if (done) {
-      for (const need of [`# ${NAME} experiment mode`, `# core: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
+      for (const need of [`# ${NAME} experiment mode`, CORE, `# core module: ${low}.js?v=`, `# parameter: ${pick.key}; default`, '# seeds: 1-20 (20)', `# reproduce: ${link}`]) {
         if (!text.includes(need)) bad.push(`CSV header lacks "${need}"`);
       }
       if (/anthocnet/i.test(text)) bad.push('the CSV names AntHocNet');

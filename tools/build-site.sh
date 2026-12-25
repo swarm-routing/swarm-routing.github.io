@@ -138,5 +138,7 @@ python3 tools/check_hub.py "$OUT"
 build=${SITE_BUILD:-$(git rev-parse HEAD)}
 python3 tools/stamp_build.py stamp "$OUT" "$build"
 python3 tools/stamp_build.py check "$OUT" "$build"
+# Each protocol's experiment page names the commit its core was built from (#110).
+python3 tools/stamp_build.py pins "$OUT"
 touch "$OUT/.nojekyll"
 echo "site assembled in $OUT ($(du -sh "$OUT" | cut -f1))"

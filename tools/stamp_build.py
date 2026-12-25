@@ -14,6 +14,9 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
 
     stamp_build.py stamp <site-dir> <commit>   write the marker into every .html (replacing an older one)
     stamp_build.py check <site-dir> <commit>   exit 1 unless every .html carries exactly that marker
+    stamp_build.py pins <site-dir>             write into each protocol's experiment page the commit its core was
+                                               built from, as protocols.lock pins it (#110):
+                                               <meta name="swarm-core-pin" content="<repo>@<commit> <tag or ->">
     stamp_build.py live <base-url> <commit> [--wait SECONDS] [PATH ...]
                                                fetch the pages (default: the hub, the project index, the game,
                                                its docs and its API, and every other protocol's page, one per
@@ -38,6 +41,7 @@ import urllib.request
 
 NAME = "swarm-site-build"
 MARK = re.compile(r'<meta name="swarm-site-build" content="([^"]*)">')
+PIN = re.compile(r'<meta name="swarm-core-pin" content="[^"]*">')
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 SHA = re.compile(r"[0-9a-f]{40}")
 LIVE_PATHS = ("", "projects/", "AntHocNet/", "AntHocNet/docs/", "AntHocNet/api/")
@@ -97,6 +101,29 @@ def check(site: str, commit: str) -> list[str]:
             errs.append(f"{os.path.relpath(path, site)}: marker {found or 'missing'}, expected {commit}")
     if not pages(site):
         errs.append("no pages found")
+    return errs
+
+
+def pins(site: str, lock: str | None = None) -> list[str]:
+    """Write each protocol's pin into its experiment page, which puts it in the CSV and the shared link
+    (site/anthocnet/site/js/experiment.js); return the problems. A protocol this build has no page for is skipped."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lock as lockfile  # tools/lock.py, stdlib only
+
+    errs = []
+    for name, pin in (lockfile.read(lock) if lock else lockfile.read()).items():
+        path = os.path.join(site, name, "experiment.html")
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = PIN.sub("", f.read())
+        tag = f'<meta name="swarm-core-pin" content="{pin["repo"]}@{pin["commit"]} {pin["tag"]}">'
+        new = HEAD.sub(lambda m, tag=tag: m.group(0) + tag, text, count=1)
+        if new == text:
+            errs.append(f"{name}/experiment.html: no <head> to carry the pin")
+            continue
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new)
     return errs
 
 
@@ -170,6 +197,17 @@ def self_test() -> None:
                 f.write(f'<html><head><meta name="{NAME}" content="{b}"></head></html>')
             stale = live(base, a, ("", "ARA/"), wait=0)
             assert len(stale) == 1 and stale[0] == f"{base}ARA/: marker {b}, expected {a}", stale
+            # each protocol's experiment page names its pin, written once; one this build lacks is skipped (#110)
+            exp = os.path.join(d, "ARA", "experiment.html")
+            with open(exp, "w", encoding="utf-8") as f:
+                f.write("<html><head><title>x</title></head></html>")
+            assert pins(d, lock) == [] and pins(d, lock) == []
+            with open(exp, encoding="utf-8") as f:
+                got = f.read()
+            assert got == f'<html><head><meta name="swarm-core-pin" content="o/ARA@{a} v1"><title>x</title></head></html>', got
+            with open(exp, "w", encoding="utf-8") as f:
+                f.write("<p>no head</p>")
+            assert pins(d, lock) == ["ARA/experiment.html: no <head> to carry the pin"]
             assert all(p in live_paths() for p in ("ARA/", "BeeAdHoc/", "Termite/", "HOPNET/")), live_paths()
             # the class docs the build made are checked besides the defaults, once each (#334)
             assert also(("ARA/api/", "swarm-core/api/", "ARA/api/"), lock) == paths + ("ARA/api/", "swarm-core/api/")
@@ -189,6 +227,12 @@ def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         self_test()
         return 0
+    if len(argv) == 2 and argv[0] == "pins":
+        errs = pins(argv[1])
+        for e in errs:
+            print(e, file=sys.stderr)
+        print(f"stamp_build.py pins: {'FAIL' if errs else 'ok'}")
+        return 1 if errs else 0
     if len(argv) >= 3 and argv[0] in ("stamp", "check", "live") and SHA.fullmatch(argv[2]):
         cmd, where, commit, rest = argv[0], argv[1], argv[2], argv[3:]
         if cmd == "stamp" and not rest:

@@ -86,21 +86,22 @@ export function verdict(s, higherIsBetter) {
 export const METRICS = [
   { key: 'pdr', csv: 'delivery_pct', unit: 'pp', up: true },
   { key: 'delay', csv: 'delay_ms', unit: 'ms', up: false },
-  { key: 'ants', csv: 'ants_per_delivered', unit: '', up: false },
+  { key: 'ants', csv: 'route_ants_per_delivered', unit: '', up: false },  // hellos not counted (#112): they follow no traffic
 ];
 /** One run's metric; null where it does not exist (nothing sent or delivered). */
 export function metric(cell, key) {
   if (!cell) return null;
   if (key === 'pdr') return cell.sent ? (100 * cell.got) / cell.sent : null;
   if (key === 'delay') return cell.got ? cell.delayMs : null;
-  return cell.got ? cell.ants / cell.got : null;
+  return cell.got ? cell.routeAnts / cell.got : null;
 }
 
 // --- one run -------------------------------------------------------------------------
 /** A World on `seed` with `config` set, advanced to `time` in `step` slices
  *  (the event log is drained each slice so it does not grow); `each(w)` runs
- *  after every slice. Returns the core's counters. */
-export function runWorld(M, worldId, seed, config, time, step = 5, each = null) {
+ *  after every slice. `antKind` is the protocol's (js/protocol.js): it says
+ *  which control types are hellos. Returns the core's counters. */
+export function runWorld(M, worldId, seed, config, time, antKind, step = 5, each = null) {
   const w = new M.World(seed, worldId);
   try {
     for (const [k, v] of Object.entries(config)) setTunable(w, k, v);
@@ -111,7 +112,10 @@ export function runWorld(M, worldId, seed, config, time, step = 5, each = null) 
     w.drainEvents();
     if (each) each(w);
     const s = totals(w);
-    return { sent: s.sent, got: s.got, delayMs: s.delayMs, ants: w.antTransmissions() };
+    const byType = w.antTransmissionsByType();
+    let hellos = 0;
+    for (let i = 0; i < byType.length; i += 2) if (antKind(byType[i]) === 'hello') hellos += byType[i + 1];
+    return { sent: s.sent, got: s.got, delayMs: s.delayMs, hellos, routeAnts: w.antTransmissions() - hellos };
   } finally {
     w.delete();
   }
@@ -177,8 +181,16 @@ export function checkSpec(spec, meta, worldIds) {
   return { world: spec.world, param: f.key, values, seeds: [a, b], time };
 }
 
-/** The experiment as a URL fragment; `core` is the core's version, so whoever
- *  opens the link is told when their page runs another core. */
+/** The core's commit as the build wrote it into the page (tools/stamp_build.py
+ *  pins, from protocols.lock): "<repo>@<40-char commit> <tag or ->" as
+ *  { id, tag }, or null when the page has none (a build outside the site's). */
+export function readPin(text) {
+  const m = /^([\w.-]+\/[\w.-]+@[0-9a-f]{40}) (\S+)$/.exec(text || '');
+  return m ? { id: m[1], tag: m[2] === '-' ? '' : m[2] } : null;
+}
+
+/** The experiment as a URL fragment; `core` is the core's commit (readPin's id),
+ *  so whoever opens the link is told when their page runs another core. */
 export function toHash(spec, core) {
   return `#w=${spec.world}&p=${spec.param}&v=${spec.values.join(',')}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.time}${core ? `&core=${core}` : ''}`;
 }
@@ -199,9 +211,10 @@ const cellText = (x) => (x == null ? '' : String(x));
 
 /**
  * One row per arm (the default, then each value) and seed. `cells[arm][k]` is
- * runWorld's result for arm (0 = default) and the k-th seed. `info`: { core,
- * build, caveat } -- the core's version, the site build and the world's
- * teaching-radio line, in English so the file is the same for every reader.
+ * runWorld's result for arm (0 = default) and the k-th seed. `info`: { pin,
+ * core, build, caveat } -- the core's commit (readPin), its module's hash, the
+ * site build and the world's teaching-radio line, in English so the file is
+ * the same for every reader.
  * Numbers are written as JavaScript prints them (shortest form that reads back
  * exactly), so the same runs give the same bytes.
  */
@@ -214,13 +227,16 @@ export function toCsv(spec, meta, cells, info) {
     `# world: ${spec.world}`,
     `# parameter: ${f.key}${f.attr ? ` (ns-3 attribute ${f.attr})` : ''}; default ${Number(f.default)}; values ${spec.values.join(' ')}`,
     `# seeds: ${spec.seeds[0]}-${spec.seeds[1]} (${seeds.length}); simulated time: ${spec.time} s`, // i18n-ok: a file header, the same in every language
-    `# core: ${module}.js?v=${info.core || 'unversioned'} (the WebAssembly build of ${name}'s core/ this page loaded)`, // i18n-ok: a file header, the same in every language
-    `# site build: ${info.build || 'unstamped'} (commit of swarm-routing/swarm-routing.github.io; its protocols.lock names the core's commit)`, // i18n-ok: a file header, the same in every language
+    info.pin ? `# core: ${[info.pin.id, info.pin.tag && `(${info.pin.tag})`].filter(Boolean).join(' ')}, the commit protocols.lock pins` // i18n-ok: a file header, the same in every language
+      : '# core: commit unknown (this build does not name the commit it was made from)', // i18n-ok: a file header, the same in every language
+    `# core module: ${module}.js?v=${info.core || 'unversioned'} (a hash of the WebAssembly build of ${name}'s core/ this page loaded, not a commit)`, // i18n-ok: a file header, the same in every language
+    `# site build: ${info.build || 'unstamped'} (commit of swarm-routing/swarm-routing.github.io)`, // i18n-ok: a file header, the same in every language
     `# this world, as the page says it: ${info.caveat}`, // i18n-ok: a file header, the same in every language
     '# A result here is a hypothesis to test in ns-3, not a number to publish.', // i18n-ok: a file header, the same in every language
-    `# reproduce: experiment.html${toHash(spec, info.core)}`,
+    `# reproduce: experiment.html${toHash(spec, info.pin?.id)}`,
+    `# hello_tx: hello transmissions; route_ant_tx: every other ant transmission; ${METRICS[2].csv}: route_ant_tx / delivered`, // i18n-ok: a file header, the same in every language
     '# d_* columns: this row minus the default arm on the same seed; empty where a metric does not exist (nothing delivered)', // i18n-ok: a file header, the same in every language
-    `arm,parameter,value,seed,sent,delivered,ant_tx,${METRICS.map((m) => m.csv).join(',')},${METRICS.map((m) => 'd_' + m.csv).join(',')}`,
+    `arm,parameter,value,seed,sent,delivered,hello_tx,route_ant_tx,${METRICS.map((m) => m.csv).join(',')},${METRICS.map((m) => 'd_' + m.csv).join(',')}`,
   ];
   [Number(f.default), ...spec.values].forEach((value, arm) => {
     seeds.forEach((seed, k) => {
@@ -229,7 +245,7 @@ export function toCsv(spec, meta, cells, info) {
       const own = METRICS.map((m) => metric(c, m.key));
       const base = METRICS.map((m) => metric(cells[0][k], m.key));
       const d = own.map((x, i) => (arm === 0 || x == null || base[i] == null ? null : x - base[i]));
-      lines.push([arm === 0 ? 'default' : 'changed', f.key, value, seed, c.sent, c.got, c.ants, ...own, ...d].map(cellText).join(','));
+      lines.push([arm === 0 ? 'default' : 'changed', f.key, value, seed, c.sent, c.got, c.hellos, c.routeAnts, ...own, ...d].map(cellText).join(','));
     });
   });
   return lines.join('\n') + '\n';

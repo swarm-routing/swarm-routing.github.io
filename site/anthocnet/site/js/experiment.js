@@ -12,7 +12,7 @@ import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
 import { sceneFrom, buildKit, zip } from './kit.js';
 import {
-  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv,
+  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue,
 } from './experiment-lib.js';
 
@@ -51,7 +51,9 @@ try {
     if (!meta.fields.length) meta = null;
   }
 } catch { /* reported below */ }
-// The page's module and its version: the file and the hash the build puts on engine.js's import.
+// The core's commit, from protocols.lock at build time (#110); null on a build that names none.
+const pin = readPin(document.querySelector('meta[name="swarm-core-pin"]')?.content);
+// The page's module and its build: the file and the hash the build puts on engine.js's import.
 const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url)).then((r) => r.text())
   .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : [PROTOCOL.id, '']; })
   .catch(() => [PROTOCOL.id, '']);  // no version, but never another protocol's module: its id is its module's name
@@ -185,7 +187,7 @@ function start(s) {
     row.append(Object.assign(document.createElement('span'), { textContent: v === null ? t('experiment.armDefault') : shown(f, v) }), grid);
     return row;
   }));
-  const hash = toHash(s, core);
+  const hash = toHash(s, pin?.id);
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('expLink').textContent = location.href;
   $('expCopy').disabled = false;
@@ -249,7 +251,7 @@ function download(name, type, data) {
 /** The finished experiment's CSV (also what the smoke compares between runs). */
 function csv() {
   const caveat = english?.world?.[spec.world]?.honest || worldById(spec.world).honest;
-  return toCsv(spec, meta, cells, { core, build, caveat, name: PROTOCOL.name, module: modFile });
+  return toCsv(spec, meta, cells, { pin, core, build, caveat, name: PROTOCOL.name, module: modFile });
 }
 
 // --- the result: chart, table ------------------------------------------------------------
@@ -426,13 +428,14 @@ if (!meta) {
   const open = () => {
     const from = fromHash(location.hash, meta, worldIds);
     if (!from) return false;
-    $('expCoreNote').hidden = !(from.core && core && from.core !== core);
-    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: core });
+    // A link made before #110 carries the module's hash: the same hash is the same core.
+    $('expCoreNote').hidden = !from.core || from.core === pin?.id || from.core === core;
+    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
     fillForm(from.spec);
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, core)) open(); });
+  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id)) open(); });
   if (!open()) {
     if (location.hash.length > 1) say(t('experiment.badLink'));
     form.values = suggest(fieldOf(meta, form.param));

@@ -1543,6 +1543,7 @@
     "failed": "O experimento não pôde rodar: {err}",
     "badLink": "Este link não traz um experimento completo; monte um abaixo.",
     "otherCore": "Este link foi feito com o núcleo {theirs}; esta página roda o núcleo {ours}, então os números podem diferir dos que o autor viu.",
+    "noPin": "de um commit desconhecido",
     "bounds": "O núcleo aceita de {min} a {max}.",
     "honest": "Um resultado daqui é uma hipótese para testar no ns-3, não um número para publicar.",
     "result": "Resultado",
@@ -1550,7 +1551,7 @@
     "metrics": {
       "pdr": "Taxa de entrega",
       "delay": "Atraso",
-      "ants": "Formigas por pacote"
+      "ants": "Formigas por pacote entregue, sem contar os hellos"
     },
     "empty": "Ainda não há experimento. Escolha um parâmetro e seus valores e rode: cada valor e o padrão jogam as mesmas sementes.",
     "subUp": "{metric}, com a mudança menos o padrão, pareada por semente. Acima da linha tracejada é melhor.",

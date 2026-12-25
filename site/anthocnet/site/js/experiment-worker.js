@@ -8,13 +8,14 @@
 import { engine } from './engine.js';
 import { KitRecorder, SAMPLE_STEP } from './kit.js';
 import { runWorld, seedList, configOf } from './experiment-lib.js';
+import { PROTOCOL } from './protocol.js';
 
 async function run({ id, spec }) {
   const M = await engine();
   const t0 = performance.now();
   seedList(spec).forEach((seed, k) => {
     [null, ...spec.values].forEach((value, arm) => {
-      const cell = runWorld(M, spec.world, seed, value === null ? {} : configOf(spec, value), spec.time);
+      const cell = runWorld(M, spec.world, seed, value === null ? {} : configOf(spec, value), spec.time, PROTOCOL.antKind);
       self.postMessage({ type: 'cell', id, arm, k, cell });
     });
   });
@@ -28,7 +29,7 @@ async function kit({ id, spec, value }) {
   const rec = new KitRecorder();
   let snap = null;
   const seed = spec.seeds[0];
-  runWorld(M, spec.world, seed, configOf(spec, value), spec.time, SAMPLE_STEP, (w) => {
+  runWorld(M, spec.world, seed, configOf(spec, value), spec.time, PROTOCOL.antKind, SAMPLE_STEP, (w) => {
     rec.tick(w);
     snap = {
       channel: w.channel(), areaX: w.areaX(), areaY: w.areaY(), areaZ: w.areaZ(), range: w.range(),

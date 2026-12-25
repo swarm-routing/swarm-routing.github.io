@@ -327,6 +327,10 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
 //     the ns-3 command carries the chosen value; axe clean, day and night.
 {
   const link = 'experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=30';
+  // The core's commit is the pin in protocols.lock (#110). AntHocNet's own CI has no lock and stamps no page: the CSV says so.
+  const lock = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../protocols.lock');
+  const pin = fs.existsSync(lock) && fs.readFileSync(lock, 'utf8').match(/^AntHocNet (\S+) ([0-9a-f]{40}) (\S+)$/m);
+  const CORE = pin ? `# core: ${pin[1]}@${pin[2]}${pin[3] === '-' ? '' : ` (${pin[3]})`}, ` : '# core: commit unknown';
   let first = null;
   for (const scheme of ['light', 'dark']) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
@@ -364,7 +368,7 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
       if ((lo <= 0 && hi >= 0) !== r[7].endsWith('within noise')) problems.push(`verdict "${r[7]}" for [${r[5]}, ${r[6]}]`);
     }
     if (dots !== 40 || verdicts < 4) problems.push(`chart: ${dots} dots, ${verdicts} verdict lines`);
-    for (const need of ['# world: manet', '# seeds: 1-20 (20)', '# core: anthocnet.js?v=', '# site build: ', 'Teaching radio', '# reproduce: experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=30']) {
+    for (const need of ['# world: manet', '# seeds: 1-20 (20)', CORE, '# core module: anthocnet.js?v=', '# site build: ', 'Teaching radio', '# reproduce: experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=30']) {
       if (!csv || !csv.includes(need)) problems.push(`CSV header lacks "${need}"`);
     }
     if (csv && csv.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 60) problems.push('CSV does not have 60 rows');
