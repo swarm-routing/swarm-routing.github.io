@@ -53,6 +53,7 @@ Stdlib only.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import http.client
 import json
@@ -1223,18 +1224,25 @@ def sitemaps(paths, others, day) -> dict:
             "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n"}
 
 
+def asset(name: str) -> str:
+    """A file of /arena/ under the hash of its content, so a new page never runs with a cached old style sheet or
+    script (#34; the game's module has the same `?v=`). check_hub.py compares each hash with the file."""
+    with open(os.path.join(HUB if name.startswith("arena.") else SHELL, name), "rb") as f:
+        return f"{name}?v={hashlib.sha256(f.read()).hexdigest()[:12]}"
+
+
 def page(title: str, desc: str, root: str, body: str, active: str = "", path: str | None = None, ld: dict | None = None) -> str:
     """A page of the hub. `path` is its address under the site root ("" the hub, "pipeline/"): None is a
     page with no address of its own. `ld` is its JSON-LD (schema.org), without @context and url."""
     head = seo(title, desc, root, path, ld)
-    head += "".join(f'<link rel="stylesheet" href="{root}arena/{c}">\n' for c in ("tokens.css", "shell.css", "arena.css"))
+    head += "".join(f'<link rel="stylesheet" href="{root}arena/{asset(c)}">\n' for c in ("tokens.css", "shell.css", "arena.css"))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title>
 <meta name="description" content="{E(desc)}">
 <meta name="color-scheme" content="light dark">
-{head}<script src="{root}arena/theme.js"></script>
+{head}<script src="{root}arena/{asset("theme.js")}"></script>
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 {topbar(root, active)}
@@ -1247,8 +1255,8 @@ rewritten (<a href="{root}pipeline/">how it is compiled and deployed</a>).
 <p>Built by <a href="https://github.com/danieljoppi">Daniel Joppi</a>, reviving a 2008 NS-2 college project with AI
 assistance, with tests, determinism checks and paired benchmarks as the safeguard:
 <a href="{GH}#why-this-exists">why this exists</a>.</p></footer>
-<script src="{root}arena/arena.js" defer></script>
-<script type="module">import {{ initBar }} from "{root or "./"}arena/shell.js"; initBar();</script>
+<script src="{root}arena/{asset("arena.js")}" defer></script>
+<script type="module">import {{ initBar }} from "{root or "./"}arena/{asset("shell.js")}"; initBar();</script>
 </body></html>
 """
 
@@ -2139,7 +2147,7 @@ references:
                                  "org-commons": "org-commons", "sim-tools": "sim-tools"}, names
     lost = not_found(nf)
     for want in ('<meta name="robots" content="noindex">', 'id="nf-hint" hidden', '"ara":"ARA"', 'href="/projects/"',
-                 'href="/arena/tokens.css"', 'class="ahn-brand" href="/"', 'data-top="play" href="/AntHocNet/"',
+                 f'href="/arena/{asset("tokens.css")}"', 'class="ahn-brand" href="/"', 'data-top="play" href="/AntHocNet/"',
                  'href="/arena/icon.svg"'):
         assert want in lost, want
     assert 'rel="canonical"' not in lost and "og:" not in lost, lost  # no address of its own
