@@ -217,14 +217,14 @@ jobs:
           done
           if [ -f _site/duel/index.html ]; then pages="$pages duel/ duel/compare/"; fi   # Duel mode (#100), its comparison (#486)
           echo "pages=${pages# }" >> "$GITHUB_OUTPUT"
-      - name: Native vs WASM parity, decisions and frame bytes (golden rule 11)
+      - name: Native vs WASM decision-trace parity (golden rule 11)
         if: steps.changes.outputs.docs-only != 'true'
         working-directory: build/src/AntHocNet
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42"
           node web/test/xray.test.mjs
-      - name: "The other protocols: native vs WASM parity, decisions and frame bytes (ADR-0002)"
+      - name: "ARA and BeeAdHoc: native vs WASM decision-trace parity (ADR-0002)"
         if: steps.changes.outputs.docs-only != 'true'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
