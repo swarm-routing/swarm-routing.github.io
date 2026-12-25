@@ -10,7 +10,7 @@ import { PROTOCOL } from './protocol.js';
 import { engine } from './engine.js';
 import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
-import { sceneFrom, buildKit, zip } from './kit.js';
+import { sceneFrom, pairedScript, buildPairedKit, zip } from './kit.js';
 import {
   METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue,
@@ -70,7 +70,9 @@ let spec = null;        // the experiment on screen (running or finished)
 let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
 let done = 0, running = false, runId = 0, tookMs = 0;
 let M = 0;              // the metric shown
-let worker = null, kit = null;
+let worker = null;
+// The scenes recorded for the kit, by seed, and whether the whole kit was asked for.
+let snaps = new Map(), kitAsked = false;
 
 const shown = (f, v) => (f.kind === 'bool' ? t(v ? 'bench.on' : 'bench.off')
   : `${num(v, Number.isInteger(v) ? 0 : Math.min(4, String(v).split('.')[1]?.length || 0))}${f.kind === 'time' ? ' s' : ''}`);
@@ -136,7 +138,7 @@ const say = (text) => { $('expStatus').textContent = text; };
 function newWorker() {
   worker = new Worker(new URL('./experiment-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
-    if (data.type === 'kit') { if (data.id === runId) gotKit(data); return; }
+    if (data.type === 'kit') { if (data.id === runId) gotScene(data); return; }
     if (data.id !== runId) return;
     if (data.type === 'cell') {
       if (!Number.isInteger(data.arm) || !Number.isInteger(data.k) || !cells[data.arm] || data.k < 0 || data.k >= cells[data.arm].length) return;
@@ -156,7 +158,8 @@ function newWorker() {
 // rejected, so the next run or kit starts a fresh one.
 function failed(err) {
   if (worker) worker.terminate();
-  worker = null; running = false;
+  worker = null; running = false; kitAsked = false;
+  if (KIT && snaps.size) $('expKit').disabled = false;
   renderRun(); say(t('experiment.failed', { err }));
 }
 
@@ -174,7 +177,7 @@ function progressText() {
 function start(s) {
   stop();
   if (!worker) newWorker();
-  spec = s; kit = null; done = 0; running = true; runId++;
+  spec = s; snaps = new Map(); kitAsked = false; done = 0; running = true; runId++;
   const seeds = seedList(s), f = fieldOf(meta, s.param);
   cells = [null, ...s.values].map(() => new Array(seeds.length).fill(null));
   $('expProgress').replaceChildren(...[null, ...s.values].map((v) => {
@@ -196,6 +199,7 @@ function start(s) {
     $('expTake').replaceChildren(...s.values.map((v) => Object.assign(document.createElement('option'), { value: v, textContent: `${f.key} = ${shown(f, v)}` })));
     for (const id of ['expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true;
     $('expCmd').firstChild.textContent = t('experiment.noCmd');
+    $('expKitSay').textContent = '';
   }
   renderRun(); progressText(); draw();
   worker.postMessage({ type: 'run', id: runId, spec: s });
@@ -214,29 +218,66 @@ function finished() {
   $('expCsv').disabled = false;
   if (!KIT) return;
   $('expTake').disabled = false;
-  askKit();
+  askScenes([spec.seeds[0]]);
 }
 
-// --- the ns-3 kit for one value (kit.js) ----------------------------------------------
-function askKit() {
-  kit = null;
-  $('expKit').disabled = true; $('expCmdCopy').disabled = true;
+// --- the ns-3 kit: the default and one value on every seed (kit.js) ----------------------
+// The first seed's scene gives the commands; the other seeds are recorded when the kit is
+// asked for, since each is a whole run of the world.
+function askScenes(seeds) {
   if (!worker) newWorker();
-  worker.postMessage({ type: 'kit', id: runId, spec, value: Number($('expTake').value) });
+  worker.postMessage({ type: 'kit', id: runId, spec, seeds });
 }
 
-function gotKit({ value, seed, snap }) {
-  if (value !== Number($('expTake').value)) return;
-  const f = fieldOf(meta, spec.param), w = worldById(spec.world);
+/** What the ns-3 run changes, for the value chosen. */
+function kitChange() {
+  const f = fieldOf(meta, spec.param), value = Number($('expTake').value);
+  return { f, value, x: {
+    time: spec.time, seeds: seedList(spec), attrs: ns3Line(meta, { [f.key]: benchValue(f, value) }),
+    param: f.key, value: shown(f, value), base: shown(f, Number(f.default)),
+  } };
+}
+
+function sceneOf(seed) {
+  const w = worldById(spec.world), snap = snaps.get(seed);
   // sceneFrom reads a World; here it reads the Worker's copy of the same getters.
   const facade = Object.fromEntries(Object.keys(snap).map((k) => [k, () => snap[k]]));
-  kit = buildKit(sceneFrom(facade, { samples: snap.samples }, {
-    worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, results: w.results,
-    ranges: spec.world === 'town', attrs: ns3Line(meta, { [f.key]: benchValue(f, value) }),
-  }));
-  kit.name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seed${seed}-ns3`;
-  $('expCmd').firstChild.textContent = kit.command.replace(/\$KIT\//g, '');
-  $('expKit').disabled = false; $('expCmdCopy').disabled = false;
+  const { f, value } = kitChange();
+  return sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
+}
+
+const kitScript = () => pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
+
+function showScript() {
+  $('expCmd').firstChild.textContent = kitScript();
+  $('expKit').disabled = kitAsked; $('expCmdCopy').disabled = false;
+}
+
+function gotScene({ seed, snap }) {
+  snaps.set(seed, snap);
+  if (snaps.size === 1) showScript();
+  if (!kitAsked) return;
+  const total = seedList(spec).length;
+  $('expKitSay').textContent = t('experiment.kitRecording', { done: snaps.size, total });
+  if (snaps.size === total) saveKit();
+}
+
+function askKit() {
+  const missing = seedList(spec).filter((s) => !snaps.has(s));
+  if (!missing.length) { saveKit(); return; }
+  kitAsked = true;
+  $('expKit').disabled = true;
+  askScenes(missing);
+}
+
+function saveKit() {
+  const { f, value, x } = kitChange();
+  const name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seeds${spec.seeds[0]}-${spec.seeds[1]}-ns3`;
+  const bytes = zip(buildPairedKit(x.seeds.map(sceneOf), x).files, name);
+  kitAsked = false;
+  $('expKit').disabled = false;
+  $('expKitSay').textContent = t('experiment.kitSaved', { file: `${name}.zip`, mb: num(bytes.length / 1e6, 1) });
+  download(`${name}.zip`, 'application/zip', bytes);
 }
 
 function download(name, type, data) {
@@ -407,15 +448,15 @@ if (!meta) {
     if (s) start(s);
     else say(t('experiment.invalid', LIMITS));
   });
-  if (KIT) $('expTake').addEventListener('change', askKit);
+  if (KIT) $('expTake').addEventListener('change', () => { if (snaps.size) showScript(); });
   const copy = async (text, ok) => {
     try { await navigator.clipboard.writeText(text); $('expKeepSay').textContent = t(ok); } catch { $('expKeepSay').textContent = text; }
   };
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
   $('expCsv').addEventListener('click', () => download(`${modFile}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
   if (KIT) {
-    $('expCmdCopy').addEventListener('click', () => copy(kit.command.replace(/\$KIT\//g, ''), 'kit.copied'));
-    $('expKit').addEventListener('click', () => download(`${kit.name}.zip`, 'application/zip', zip(kit.files, kit.name)));
+    $('expCmdCopy').addEventListener('click', () => copy(kitScript(), 'kit.copied'));
+    $('expKit').addEventListener('click', askKit);
   }
   // The protocol the page runs: its own name, from js/protocol.js.
   $('expProto').replaceChildren(new Option(PROTOCOL.name));

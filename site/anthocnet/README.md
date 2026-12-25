@@ -324,8 +324,16 @@ world, the seeds, the core's commit, its `anthocnet.js?v=` hash, the site
 build and the world's teaching-radio line). The commit is the pin in the site's
 `protocols.lock`: `tools/build-site.sh` writes it into the page
 (`tools/stamp_build.py pins`, the `swarm-core-pin` meta tag). A build made
-without that step, as AntHocNet's own CI makes, says "commit unknown". The ns-3 command and kit for a chosen value are
-`kit.js`'s, from the first seed's scene.
+without that step, as AntHocNet's own CI makes, says "commit unknown".
+
+The ns-3 kit for a chosen value is the same comparison (`kit.js`,
+`buildPairedKit`): the default and the value on every seed of the experiment,
+each seed's own scene in `run-<n>/`, and a `run.sh` that runs both arms seed
+by seed (`--firstRun=<n> --runs=1`) and ends with `ns3-tool compare`, the
+paired verdict. The scene does not depend on the `Config` (the test checks
+it), so both arms replay the same files; they are recorded when the kit is
+asked for, about 6 MB for 20 seeds of 120 s. The satellite world has no
+trace: `leo-walker` runs the same seeds itself.
 
 `web/test/experiment.test.mjs` holds it: the mean and interval equal
 `stats_util.py`'s on fixed data sets (committed numbers produced by running

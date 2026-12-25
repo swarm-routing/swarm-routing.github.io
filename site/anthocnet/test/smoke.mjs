@@ -298,6 +298,13 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.close();
 }
 
+/** The names in a (stored) zip, from its local headers. */
+function zipNames(file) {
+  const bytes = fs.readFileSync(file), names = [];
+  for (let i = bytes.indexOf('PK\x03\x04'); i >= 0; i = bytes.indexOf('PK\x03\x04', i + 4)) names.push(bytes.subarray(i + 30, i + 30 + bytes.readUInt16LE(i + 26)).toString());
+  return names;
+}
+
 // 2e. Take it to ns-3 (#640): after a few seconds of a world, "Export to
 //     ns-3" downloads a zip holding the four kit files, built in the page.
 {
@@ -307,11 +314,7 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.waitForTimeout(4000);
   const [download] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('#kitExport').click()]);
   const file = await download.path();
-  const bytes = fs.readFileSync(file);
-  const names = [];
-  for (let i = 0; i + 30 < bytes.length; i++) {
-    if (bytes.readUInt32LE(i) === 0x04034b50) names.push(bytes.subarray(i + 30, i + 30 + bytes.readUInt16LE(i + 26)).toString());
-  }
+  const names = zipNames(file);
   const want = ['mobility.ns_movements', 'flows.txt', 'run.sh', 'README.md'];
   const ok = want.every((n) => names.some((x) => x.endsWith('/' + n)));
   if (!ok || !download.suggestedFilename().endsWith('.zip')) fail(`export: ${download.suggestedFilename()} holds ${names.join(', ')}`);
@@ -374,7 +377,12 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
     if (csv && csv.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 60) problems.push('CSV does not have 60 rows');
     if (first !== null && csv !== first) problems.push('the same link gave a different CSV the second time');
     first = first ?? csv;
-    if (!cmd.includes('--ns3::anthocnet::RoutingProtocol::HelloInterval=500ms')) problems.push(`ns-3 command "${cmd.trim()}"`);
+    // The ns-3 kit is the same comparison (#111): both arms, every seed's scene.
+    for (const need of ['seq 1 20', 'arm default ""', 'arm changed "--ns3::anthocnet::RoutingProtocol::HelloInterval=500ms"', 'ns3-tool compare']) if (!cmd.includes(need)) problems.push(`the ns-3 commands lack "${need}"`);
+    const [kit] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.locator('#expKit').click()]);
+    const inKit = zipNames(await kit.path());
+    const lost = ['run.sh', 'README.md', ...Array.from({ length: 20 }, (_, k) => [`run-${k + 1}/mobility.ns_movements`, `run-${k + 1}/flows.txt`]).flat()].filter((n) => !inKit.some((x) => x.endsWith('/' + n)));
+    if (lost.length) problems.push(`the ns-3 kit ${kit.suggestedFilename()} lacks ${lost.join(', ')}`);
     await p.addScriptTag({ content: axeSource });
     const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
       .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
