@@ -569,7 +569,9 @@ SEQ = {
 def project_diagrams(p, pins) -> list[str]:
     pid = p["id"]
     out = []
-    if p["kind"] == "protocol" and pid in SEQ:  # a protocol with no code and no fidelity sheet yet gets no mechanism drawn
+    if p["kind"] == "protocol" and pid not in SEQ:  # its mechanism is not drawn; its packages come from the tree
+        out.append(protocol_pkgs(pid, pid.lower(), pid in pins, p.get("tree", ())))
+    elif p["kind"] == "protocol":
         live = pid in pins  # drawn from the code this site builds at its pin, else from the paper
         s = SEQ[pid]
         out.append(dg.sequence(
@@ -796,8 +798,8 @@ def repos_section(data) -> str:
                    "rows": [x.split(" (")[0] for x in r["packages"][:3]],
                    "planned": r.get("deferred") or r["gen"]["status"] == "planned",
                    "cls": "d-hl" if r["repo"] == SITE_REPO else ""})
-    deps = [(p, "swarm-adapter-ns3", "«use»", "use") for p in ("ARA", "BeeAdHoc", "Termite", "HOPNET")] + [
-        (p, "sim-tools", "arm", "use") for p in ("ARA", "BeeAdHoc", "Termite", "HOPNET")] + [
+    deps = [(p, "swarm-adapter-ns3", "«use»", "use") for p in ("ARA", "BeeAdHoc", "Termite", "HOPNET", "BeeSensor")] + [
+        (p, "sim-tools", "arm", "use") for p in ("ARA", "BeeAdHoc", "Termite", "HOPNET", "BeeSensor")] + [
         ("AntHocNet", "sim-tools", "bench", "use"), ("swarm-adapter-ns3", "sim-containers", "builds in", "use"),
         ("sim-tools", "sim-containers", "runs in", "use"), ("sim-tools", "benchmarks", "verdicts", "flow"),
         ("swarm-routing.github.io", "AntHocNet", "builds core/", "use"), ("skills", ".github", "drives org-sync", "use"),
@@ -811,9 +813,9 @@ def repos_section(data) -> str:
         "org-pkg", "The public repositories in the four layers",
         f"UML package diagram of the organisation's {len(rs)} public repositories in the ROADMAP's four layers, top to bottom: "
         "1, the core, swarm-core; 2, the runtimes and adapters, swarm-adapter-ns3, swarm-routingd and swarm-adapter-omnet; "
-        "3, the protocols, the five released ones and below them POSANT, BeeSensor and Q-Swarm; 4, the infrastructure and "
+        "3, the protocols, AntHocNet, ARA, BeeAdHoc, Termite and HOPNET and below them POSANT, BeeSensor and Q-Swarm; 4, the infrastructure and "
         "tooling, sim-tools, sim-containers, benchmarks, vcpkg-registry, .github, this site, swarm-web-ui and "
-        "ns3-upstream-report, and in it the AI repositories, " + " and ".join(ai) + ". Arrows show the main dependencies: the protocols use swarm-core through swarm-adapter-ns3, "
+        "ns3-upstream-report, and in it the AI repositories, " + " and ".join(ai) + ". Arrows show the main dependencies: the protocols with an ns-3 module use swarm-core through swarm-adapter-ns3, "
         "which builds on swarm-core's release (its core/ extracted there in phase 1), and register as arms in the bench (AntHocNet runs its benchmarks on it); "
         "the bench and the adapter run in the ns3-dev images; the bench writes verdicts into benchmarks; the vcpkg registry "
         "ports swarm-core's core; the Linux daemon and the OMNeT++ adapter will use swarm-core; this site builds AntHocNet's "
