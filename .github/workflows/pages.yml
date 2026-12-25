@@ -265,6 +265,7 @@ jobs:
           cd "$RUNNER_TEMP/pw"
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright-core install --with-deps chromium
+          node "$GITHUB_WORKSPACE/site/anthocnet/test/open-page.test.mjs"   # the live smokes reopen a page only after a server fault (#493)
           node "$GITHUB_WORKSPACE/site/anthocnet/test/smoke.mjs" "$GITHUB_WORKSPACE/_site/AntHocNet"
           node "$GITHUB_WORKSPACE/site/anthocnet/test/ants.test.mjs" "$GITHUB_WORKSPACE/_site/AntHocNet"   # the map draws the ants the core logs (#94)
           node "$GITHUB_WORKSPACE/test/hub-smoke.mjs" "$GITHUB_WORKSPACE/_site"

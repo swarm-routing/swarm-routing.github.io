@@ -8,7 +8,8 @@
 //   1. opens the game, runs it at full speed and requires the HUD's delivered
 //      counter to leave zero, with no page error (three attempts a minute
 //      apart, logging what each failed one saw);
-//   2. opens a docs page, an API page and the Workshop: top bar, no page error;
+//   2. opens a docs page, an API page and the Workshop: top bar, no page error
+//      (opened again, and logged, when the CDN answered one of its files with a 5xx: #493);
 //   3. opens a URL that does not exist: HTTP 404, and the 404 page carries the
 //      site's top bar: its Play link under the base path, its brand at the
 //      site's root (the Colony Arena hub, #97).
@@ -20,6 +21,7 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { blockTags } from './no-tags.mjs';
+import { openPage } from './open-page.mjs';
 
 const base = process.argv[2];
 const want = process.argv[3];
@@ -96,9 +98,8 @@ for (const [name, url] of [
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  const r = await p.goto(base + url, { waitUntil: 'load' });
-  const bar = await p.locator('.ahn-bar').isVisible().catch(() => false);
-  const problems = [...(r && r.ok() ? [] : [`HTTP ${r ? r.status() : '?'}`]), ...(bar ? [] : ['no top bar']), ...own(errors).map((e) => 'page error: ' + e)];
+  const { response: r, ready: bar, faults } = await openPage(p, base + url, '.ahn-bar', { attempts: 3, before: () => { errors.length = 0; } });
+  const problems = [...(r && r.ok() ? [] : [`HTTP ${r ? r.status() : '?'}`]), ...(bar ? [] : ['no top bar']), ...own(errors).map((e) => 'page error: ' + e), ...faults];
   if (problems.length) fail(`${name} (${url}): ${problems.join(' | ')}`);
   else console.log(`ok: ${name} — top bar, no page errors`);
   await p.close();
