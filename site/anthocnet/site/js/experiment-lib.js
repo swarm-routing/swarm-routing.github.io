@@ -10,6 +10,9 @@
 import { totals, RANGE } from './bench.js';
 import { setTunable } from './tunables.js';
 
+/** As engine.js's BUILD: the page and its Worker each load this file, and must have the same one. */
+export const BUILD = '';
+
 // --- statistics: swarm-routing/ns3-tools python/ns3_tool/stats_util.py -------------
 // t_{0.975, df}: the same table, anchors and 1/df interpolation as _T975,
 // _T975_ANCHORS and _T975_INF there. Change them there and here together.
