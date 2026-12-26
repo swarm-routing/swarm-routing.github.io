@@ -34,8 +34,8 @@ export const STEPS = [
     status(d) {
       if (!d) return ['todo', t('quest.tree.note.todo')];
       if (d.ns3 === 'unknown' || d.contrib === 'missing') return ['fail', t('quest.tree.note.notTree')];
-      if (!supported(d.ns3)) return ['warn', t('quest.tree.note.untested', { v: d.ns3 })];
       if (d.contrib !== 'writable') return ['fail', t('quest.tree.note.readonly')];
+      if (!supported(d.ns3)) return ['warn', t('quest.tree.note.untested', { v: d.ns3 })];
       return ['ok', t('quest.tree.note.ok', { v: d.ns3 })];
     },
   },

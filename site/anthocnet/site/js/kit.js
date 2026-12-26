@@ -162,6 +162,9 @@ const MAX_RUN = 0xffffffff;
 const CELL_AWK = `'/^##RUN## /{print; n++; for (i = 4; i <= 8; i++) s[i] += $i}
     END{if (!n) exit 1; printf "##BENCH## anthocnet"; for (i = 4; i <= 8; i++) printf " %.2f", s[i] / n; print ""}'`;
 
+/** How the paired kit's run.sh is run, in the kit's folder: what the page copies. */
+export const PAIRED_RUN = 'NS3DIR=/path/to/ns-3 bash run.sh'; // i18n-ok: a shell command
+
 /**
  * run.sh for a whole experiment (#111): the default arm and the changed one, each on
  * every seed's own scene, then the paired verdict. `scene` is any seed's (they differ
@@ -180,9 +183,11 @@ export function pairedScript(scene, x) {
   return [
     '#!/usr/bin/env bash', // i18n-ok: a shell script
     `# ${scene.title}: the default and the changed value on seeds ${x.seeds[0]}-${x.seeds[n - 1]} (${n}), as ns-3 runs ${first}-${last}, paired.`, // i18n-ok: a shell script
-    '# Usage: NS3DIR=/path/to/ns-3 bash run.sh   (AntHocNet in contrib/; see README.md)', // i18n-ok: a shell script
+    `# Usage: ${PAIRED_RUN}   (AntHocNet in contrib/; see README.md)`, // i18n-ok: a shell script
     'set -euo pipefail', // i18n-ok: a shell script
-    'KIT=$(cd "$(dirname "$0")" && pwd)',
+    '# Only as the kit\'s own file: pasted into a shell it would take the current folder for the kit.', // i18n-ok: a shell script
+    '[ -f "${BASH_SOURCE[0]:-}" ] || { echo "Run the kit\'s file, in its folder: bash run.sh" >&2; exit 1; }', // i18n-ok: a shell script
+    'KIT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)',
     'cd "${NS3DIR:?set NS3DIR to your ns-3 tree}"',
     'mkdir -p "$KIT/out"',
     '# An earlier run\'s results go first: a run that stops halfway never leaves a pair from two runs.', // i18n-ok: a shell script

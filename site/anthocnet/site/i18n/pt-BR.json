@@ -1612,7 +1612,7 @@
     "take": "Valor a levar",
     "cmdLabel": "Os comandos do ns-3",
     "noCmd": "Rode um experimento: os comandos para um valor aparecem aqui.",
-    "cmdCopy": "Copiar os comandos",
+    "cmdCopy": "Copiar o comando que roda o kit",
     "kit": "Baixar o kit",
     "ns3Note": "O kit faz a mesma comparação no rádio e no MAC do ns-3: o padrão e o valor escolhido em todas as sementes do experimento, cada semente com a sua cena (onde cada nó esteve, e os fluxos), e depois o veredito pareado. É lá que um resultado vira medição.",
     "kitRecording": "Gravando as cenas: {done} de {total} sementes.",

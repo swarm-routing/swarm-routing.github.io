@@ -219,6 +219,13 @@ echo "anthocnet 1.0 1.0 1.0 1.0 1.0"
     let stopped = false;
     try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch { stopped = true; }
     check(`a run that stops halfway leaves no earlier arm to compare with (${what})`, stopped && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && !fs.existsSync(path.join(dir, 'kit/out/changed.txt')));
+    // Its text pasted into a shell has no folder of its own: it must touch nothing where the shell stands.
+    const here = path.join(dir, 'elsewhere'), kept = path.join(here, 'out/default.txt');
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.writeFileSync(kept, 'theirs');
+    let refused = '';
+    try { execFileSync('bash', [], { cwd: here, input: files['run.sh'], encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { refused = e.stderr; }
+    check(`run.sh pasted into a shell refuses and deletes nothing (${what})`, /bash run\.sh/.test(refused) && fs.readdirSync(path.dirname(kept)).join() === 'default.txt' && fs.readFileSync(kept, 'utf8') === 'theirs', refused);
     const readme = files['README.md'];
     check(`and says whether the page's scenes are replayed (${what})`, readme.includes('No scene of the page is replayed') === (world === 'satellite')
       && readme.includes(`ns-3 runs ${first}–${first + list.length - 1}`));
