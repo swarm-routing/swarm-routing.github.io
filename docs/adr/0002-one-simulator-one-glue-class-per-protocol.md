@@ -606,3 +606,13 @@ changed). Every protocol's build reads `../sim` from its own directory:
 - **Nothing a run prints changed:** AntHocNet's traces equal the baseline on
   seeds 1, 2, 7 and 42, and the other protocols' parity passes in its CI
   form.
+
+**The byte gate (item 6), 2026-12-25.** `pages.yml` runs both parity scripts
+with `FRAMES_GATE=1` for all five protocols, so the steps above that say the
+frames are "reported, not gating" describe the time before this. At the pins
+(AntHocNet v2.10.0, ARA v1.0.0, BeeAdHoc v0.4.0, Termite v0.2.0, HOPNET
+v0.3.0) each frame's length and 32-bit FNV-1a hash match on seeds 1, 2, 7 and
+42 over 120 s (#400, #501): a digest, so two different frames could in
+principle share one. HOPNET v0.3.0 is still on swarm-core v2.1.1, before the fix of
+swarm-routing/swarm-core#113. The decision trace stays beside the frames: it
+prints what the protocol decoded, which reads better when a run fails.
