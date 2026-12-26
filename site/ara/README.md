@@ -75,19 +75,12 @@ module says so (`trails`), and `tools/protocol_page.py` keeps the trail
 controls when it does. Against a core without them (v0.3.0) the same sources
 build a page with no trail controls, and both tests pass in that form too.
 
-## What is not here yet
-
-- **The byte gate.** `tools/protocol_parity.sh` compares each frame's length and hash too,
-  and reports it; it gates (`FRAMES_GATE=1`) once ARA is pinned at a release
-  on a swarm-core whose `evaporationFactor` no longer calls libm's `pow`
-  (swarm-routing/swarm-core#113, #400).
-
 ## Run it
 
 ```bash
 source /path/to/emsdk/emsdk_env.sh    # emsdk 4.0.10; the build's other needs: docs/development.md
 tools/build-site.sh build/site        # fetches ARA at the pin into build/src/ARA
-tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
+FRAMES_GATE=1 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
 node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
 # the page, in Chromium: the pinned browser tools go into a directory of their own, as in CI
 repo=$PWD; pw=$(mktemp -d)

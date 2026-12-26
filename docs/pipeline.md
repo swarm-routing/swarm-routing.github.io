@@ -56,15 +56,24 @@ twice, natively and with `emcmake`, then:
   transmission, reception, route change, queue and drop, with its simulated
   time. The native and WebAssembly traces must be byte-identical;
 - runs the same again with `--frames`, where each frame prints its length and
-  an FNV-1a hash of its bytes in place of what the protocol decoded from it
-  (ADR-0002 item 3), so the builds agree only if every byte on the air is the
-  same. **This comparison is reported and does not gate yet:** at the pinned
-  AntHocNet the two builds decide the same but hold pheromone values one unit
-  in the last place apart, because the core's evaporation factor is a libm
-  `pow`, which glibc and Emscripten round differently (#400). It becomes the
-  gate (`FRAMES_GATE=1`) when the pin carries the core's fix;
+  a 32-bit FNV-1a hash of its bytes in place of what the protocol decoded from
+  it (ADR-0002 item 3). This comparison gates too (`FRAMES_GATE=1` in
+  `pages.yml`): a frame whose length or hash differs fails the run. It compares
+  a digest, not the bytes: two different frames of one length could in
+  principle share a hash. It is the stricter of the two. AntHocNet
+  v2.9.0 passed the first and failed this one, its pheromone values one unit
+  in the last place apart, because the core's evaporation factor was a libm
+  `pow`, which glibc and Emscripten round differently (#400); v2.10.0 carries
+  the fix;
 - requires every scenario to deliver traffic, because a trace that delivers
   nothing proves nothing.
+
+`tools/protocol_parity.sh` does the same for ARA, BeeAdHoc, Termite and HOPNET,
+decisions and frame hashes both gating, with two differences: there are no
+feature checks, and every scenario must deliver on some seed of the run rather
+than on each. A frame shows a differing value only if the frame carries it, so
+for a protocol whose header holds no pheromone value the frame gate checks what
+is on the air, not the values each node keeps.
 
 The comparison is only possible because the browser simulation is
 deterministic (golden rule 11):
@@ -99,7 +108,7 @@ every gate before anything is published.
 | 3 | Overlay | `tools/build-site.sh` | `site/anthocnet/` is laid over the checkout as its `web/`. |
 | 4 | Compile | `site/anthocnet/CMakeLists.txt`, via `web/build-site.sh` | `emcmake cmake` and `cmake --build --target anthocnet` produce `anthocnet.wasm` and `anthocnet.js` (section 1). |
 | 5 | Assemble | `site/anthocnet/build-pages.sh`, then `tools/render_hub.py` | The game with the module, cache-busted by its hash, and the offline manifest; the protocol's mkdocs docs at `docs/` (`mkdocs build --strict`); its Doxygen API at `api/`; all under one top bar (`shell/inject.py`); plus the old-URL redirects. All of it goes to `/AntHocNet/`. Then the hub, every `/arena/<id>/` space and `/pipeline/` are rendered, with the site's one `/404.html` (#32: it offers the project page a mistyped address meant, and AntHocNet's places for an address under `/AntHocNet/`). Last, `tools/gtm.py` puts the Google Tag Manager loader (container `GTM-TS42HT9N`, its one constant) high in the `<head>` of every page, the game, docs and API included; a redirect page carries none (#494). Google Consent Mode v2 is on (#499): the same block sets the consent default before the loader, `ad_storage`, `ad_user_data`, `ad_personalization` and `analytics_storage` denied in the EEA, the UK and Switzerland (cookieless pings only), `analytics_storage` granted elsewhere (Google Analytics' cookies, page views and visits), the `ad_*` types denied everywhere; no banner, no `wait_for_update`. |
-| 6 | Prove | `site/anthocnet/test/parity.sh 120 "1 2 7 42"`, `test/xray.test.mjs` | Native and WebAssembly are byte-identical (section 2), and the native codec decodes the page's ant bytes to the same fields. |
+| 6 | Prove | `FRAMES_GATE=1 site/anthocnet/test/parity.sh 120 "1 2 7 42"`, `test/xray.test.mjs` | Native and WebAssembly write byte-identical decision traces and the same length and hash for every frame (section 2), and the native codec decodes the page's ant bytes to the same fields. |
 | 7 | Check | `pages.yml` | AntHocNet's web tests: quest parser, translations, Nest coverage (strict here), tuning bench, campaign levels and labs. Both crawls: AntHocNet's `check-site.py` and this repo's `check_hub.py` check every link, asset and anchor, and `check_hub.py` that every page carries the site's one top bar; `check_hub.py` also that every page carries exactly one Google Tag Manager loader with the consent mode default before it (`tools/gtm.py`); `check_tokens.py` that no style sheet defines a colour, radius or font outside `shell/tokens.css`. Both browser smokes run with axe in day and night: `site/anthocnet/test/smoke.mjs` and `test/hub-smoke.mjs`. No smoke reaches Google: `site/anthocnet/test/no-tags.mjs` points the tag's script at an empty `data:` script before any page loads, so no request is made. The core coverage badge data is written to `/AntHocNet/badges/coverage.json` (report-only). |
 | 8 | Deploy | `actions/upload-pages-artifact`, `actions/deploy-pages` | On `main` only: the assembled tree is the Pages artifact (retention 3 days) and is published. Pull requests run steps 1–7 and stop. |
 | 9 | Verify | `site/anthocnet/test/live-smoke.mjs`, `pages.yml` `live-smoke` | The live `engine.js` must import the module this build made; the game must deliver; the docs, API, Workshop and 404 must carry the top bar. The hub, `/pipeline/` and every project space must answer 200, and `tools/gtm.py live` requires the consent mode default and then the Google Tag Manager loader on the live pages the build marker is checked on. A failure opens, or comments on, one tracking issue. |
@@ -114,7 +123,7 @@ and Node 22; `AGENTS.md` "Build & verify" has the full list:
 
 ```bash
 tools/build-site.sh build/site                       # steps 2-5: fetch the pin, overlay, compile, assemble
-(cd build/src/AntHocNet && web/test/parity.sh 120 "1 2 7 42")   # step 6
+(cd build/src/AntHocNet && FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42")   # step 6
 python3 tools/lock.py --self-test && python3 tools/check_hub.py --self-test
 SKIP_ANTHOCNET=1 tools/build-site.sh build/hub       # the hub, the project spaces and /pipeline/ only (python3 alone)
 ```
