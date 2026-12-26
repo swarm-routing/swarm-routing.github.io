@@ -26,9 +26,10 @@ python3 web/shell/inject.py game "$OUT"
 # both URLs with the WASM's content hash, so a deploy can never serve a cached
 # old core to new JavaScript (GitHub Pages caches for 10 minutes).
 v=$(sha256sum "$OUT/anthocnet.wasm" | cut -c1-12)
-sed -i "s#'../anthocnet.js'#'../anthocnet.js?v=$v'#" "$OUT/js/engine.js"
-sed -i "s#anthocnet.wasm#anthocnet.wasm?v=$v#g" "$OUT/anthocnet.js"
-grep -q "anthocnet.js?v=$v" "$OUT/js/engine.js" || { echo "cache-bust: engine.js import not rewritten" >&2; exit 1; }
+sed -i "s#'\.\./anthocnet\.js'#'../anthocnet.js?v=$v'#" "$OUT/js/engine.js"
+sed -i "s#anthocnet\.wasm#anthocnet.wasm?v=$v#g" "$OUT/anthocnet.js"
+grep -qF "anthocnet.js?v=$v" "$OUT/js/engine.js" || { echo "cache-bust: engine.js import not rewritten" >&2; exit 1; }
+grep -qF "anthocnet.wasm?v=$v" "$OUT/anthocnet.js" || { echo "cache-bust: anthocnet.js's .wasm address not rewritten" >&2; exit 1; }
 # Offline shell + download budget (#624): fills sw.js's precache list and
 # build id, writes size-report.json, fails over web/size-budget.json.
 python3 web/site-manifest.py "$OUT"

@@ -243,6 +243,11 @@ def check(site: str) -> list[str]:
                 errs.append(f"{rel}: canonical is {p.rel.get('canonical')!r}, expected {url}")
             if not p.meta.get("description"):
                 errs.append(f"{rel}: no meta description")
+            # AntHocNet's own check leaves its links to the site's other pages (/pipeline/, /duel/) unread (#113).
+            for link in p.links:
+                f, _ = target(site, page, link) if link.startswith("/") else (None, "")
+                if f is not None and not not_built(site, f) and not os.path.isfile(f):
+                    errs.append(f"{rel}: {link} -> missing {os.path.relpath(f, site)}")
     return errs
 
 

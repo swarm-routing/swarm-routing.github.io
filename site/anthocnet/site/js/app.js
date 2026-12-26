@@ -707,14 +707,16 @@ view.addEventListener('pointerdown', (ev) => {
     news(t('app.news.built', { n }), true);
     return;
   }
-  if (tool === 'flow') {
-    if (i < 0) return;
-    if (pendingFlowSrc < 0) { pendingFlowSrc = i; selectNode(i); toast(t('app.toast.source', { n: i })); return; }
-    if (i === pendingFlowSrc) { toast(t('app.toast.sameNode')); return; }
-    addFlow(pendingFlowSrc, i);
-    pendingFlowSrc = -1;
-  }
+  if (tool === 'flow' && i >= 0) pickFlowEnd(i);
 });
+
+/** The Flow tool on node `i`, clicked or by Enter on the selected node: the first is the source, the next the destination. */
+function pickFlowEnd(i) {
+  if (pendingFlowSrc < 0) { pendingFlowSrc = i; selectNode(i); toast(t('app.toast.source', { n: i })); return; }
+  if (i === pendingFlowSrc) { toast(t('app.toast.sameNode')); return; }
+  addFlow(pendingFlowSrc, i);
+  pendingFlowSrc = -1;
+}
 
 view.addEventListener('pointermove', (ev) => {
   const w = playground.world;
@@ -785,7 +787,7 @@ mapEl.addEventListener('keydown', (ev) => {
     w.moveNode(i, Math.max(0, Math.min(R.meta.areaX, pos[4 * i] + step[0] * d)),
       Math.max(0, Math.min(R.meta.areaY, pos[4 * i + 1] + step[1] * d)), pos[4 * i + 2]);
   } else if (step) R.pan(-step[0] * 40, -step[1] * 40);
-  else if (ev.key === 'Enter' && i >= 0 && playground.tool === 'flow') view.dispatchEvent(new PointerEvent('pointerdown'));
+  else if (ev.key === 'Enter' && i >= 0 && playground.tool === 'flow') pickFlowEnd(i);
   else return;
   ev.preventDefault();
 });

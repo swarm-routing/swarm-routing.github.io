@@ -4,9 +4,11 @@
 /**
  * ahn-web-features (#582): checks the link rules of the scenario features the
  * chapter 6-8 worlds use -- jamming zones (still and moving), scripted node
- * events and the Mixed ground/air/space channel -- on tiny hand-built worlds.
+ * events and the Mixed ground/air/space channel -- on tiny hand-built worlds,
+ * and where a node given a mobility model mid-run starts (#18).
  * parity.sh runs it natively and in WASM; it exits non-zero on a failure.
  */
+#include <cmath>
 #include <cstdio>
 
 #include "ahn_web/sim.h"
@@ -102,6 +104,50 @@ int main() {
         CHECK(w.linkUp(g, h) && w.linkUp(g, r) && w.linkUp(h, r),
               "ground and air link by the disk rule");
         CHECK(w.channel() == ChannelKind::Mixed, "channel is Mixed");
+    }
+    {  // #18: a mobility model given while the world runs starts here and now
+        World w(1);
+        w.setArea(1000, 1000, 300);
+        w.setDiskChannel(300);
+        int still = w.addNode(500, 500, 0);
+        w.start();
+        w.advanceTo(60);
+        auto apart = [](const Vec3& a, const Vec3& b) {
+            const double x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+            return std::sqrt(x * x + y * y + z * z);
+        };
+        Mobility drone;
+        drone.kind = MobilityKind::GaussMarkov;
+        drone.gmMeanSpeed = 20;
+        drone.threeD = true;
+        const Vec3 placed{100, 200, 150};
+        int d = w.addNode(placed.x, placed.y, placed.z);
+        w.setMobility(d, drone);
+        CHECK(apart(w.position(d), placed) == 0, "a drone placed at 60 s starts where it was put");
+        w.advanceTo(61);
+        const double flown = apart(w.position(d), placed);
+        CHECK(flown > 0 && flown < 60, "one second later it has flown one second");
+        w.moveNode(still, 300, 700, 0);
+        Mobility walk;
+        walk.kind = MobilityKind::RandomWaypoint;
+        walk.speedMin = 1;
+        walk.speedMax = 2;
+        w.setMobility(still, walk);
+        CHECK(apart(w.position(still), Vec3{300, 700, 0}) == 0,
+              "a moved node walks from where it was moved to");
+        w.advanceTo(63);
+        const double walked = apart(w.position(still), Vec3{300, 700, 0});
+        CHECK(walked > 0 && walked <= 4.001, "two seconds later it has walked two seconds");
+        const Vec3 before = w.position(still);
+        w.setMobility(still, drone);
+        CHECK(apart(w.position(still), before) == 0, "a walking node changes model where it is");
+        Mobility orbit;
+        orbit.kind = MobilityKind::Orbit;
+        orbit.orbitRadius = 400;
+        orbit.orbitRate = 0.05;
+        w.setMobility(d, orbit);
+        CHECK(apart(w.position(d), orbitPosition(orbit, Vec3{500, 500, 0}, w.now())) == 0,
+              "an orbit given mid-run is where the orbit is now");
     }
     return bad;
 }

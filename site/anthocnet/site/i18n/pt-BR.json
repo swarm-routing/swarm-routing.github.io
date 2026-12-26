@@ -96,7 +96,7 @@
       "free": "Jogo livre",
       "drills": "Treinos",
       "teach": "Vai dar aula? Cinco <a href=\"docs/teaching/\">roteiros de laboratório</a> com gabarito são feitos sobre o jogo.",
-      "core": "O mesmo núcleo C++ do módulo ns-3, compilado para WebAssembly e conferido byte a byte: <a href=\"https://swarm-routing.github.io/pipeline/\">como funciona</a>."
+      "core": "O mesmo núcleo C++ do módulo ns-3, compilado para WebAssembly e conferido byte a byte: <a href=\"/pipeline/\">como funciona</a>."
     },
     "view": "Vista",
     "overlays": "Camadas",
