@@ -3,9 +3,9 @@
 // `./test.py` lines; and the one progress system (#96): the stored state, its
 // migration from the entries the build before kept, and researcher mode.
 // Usage: node web/test/quest.test.mjs
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parseDoctor, testsPassed, testsFailed, STEPS } from '../site/js/install-steps.js';
-import { useStrings } from '../site/js/i18n.js';
+import { t, useStrings } from '../site/js/i18n.js';
 
 useStrings(JSON.parse(readFileSync(new URL('../site/i18n/en.json', import.meta.url), 'utf8')));
 
@@ -19,7 +19,7 @@ const states = (doctor, text = '') => STEPS.map((s) => s.status(doctor, text)[0]
 
 // A full install on a supported tree, before building (doctor's own output).
 const full = `ok    ns-3 tree: /opt/ns-3
-ok    ns-3 3.42 (tested range 3.36-3.48)
+ok    ns-3 3.49 (tested range 3.46-3.49)
 ok    contrib/ is writable
 ok    AntHocNet installed in contrib/anthocnet
 ok    comparison baselines: aomdv:ok,gpsr:ok,oracle:ok
@@ -28,9 +28,9 @@ ok    C++ compiler g++-13.3.0
 ok    python3 3.11.15 (ns-3's ./ns3 driver)
 ----
 verdict: ok
-##DOCTOR## v=1 ns3=3.42 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=no verdict=ok`;
+##DOCTOR## v=1 ns3=3.49 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=no verdict=ok`;
 const d = parseDoctor(full);
-eq('doctor line parsed', [d.v, d.ns3, d.module, d.built, d.verdict], ['1', '3.42', 'installed', 'no', 'ok']);
+eq('doctor line parsed', [d.v, d.ns3, d.module, d.built, d.verdict], ['1', '3.49', 'installed', 'no', 'ok']);
 eq('baselines parsed', d.baselineMap, { aomdv: 'ok', gpsr: 'ok', oracle: 'ok' });
 eq('full install, not built', states(d), ['ok', 'ok', 'ok', 'todo', 'todo']);
 eq('built + tests pass', states({ ...d, built: 'yes' }, '[1/1] PASS: TestSuite anthocnet'), ['ok', 'ok', 'ok', 'ok', 'ok']);
@@ -45,7 +45,13 @@ const bad = parseDoctor('##DOCTOR## v=1 ns3=unknown cmake=3.28.3 cxx=g++-13.3.0 
 eq('not a tree', states(bad), ['fail', 'ok', 'todo', 'todo', 'todo']);
 // ns-3-dev and an old waf tree.
 eq('ns-3-dev warns', STEPS[0].status(parseDoctor('##DOCTOR## v=1 ns3=3-dev contrib=writable'))[0], 'warn');
-eq('ns-3.35 warns', STEPS[0].status(parseDoctor('##DOCTOR## v=1 ns3=3.35 contrib=writable'))[0], 'warn');
+// The range is ns3/doctor.sh's, read where the pinned checkout is beside this file (web/); the words name it too.
+const script = new URL('../../ns3/doctor.sh', import.meta.url);
+const [lo, hi] = existsSync(script) ? ['MIN', 'MAX'].map((k) => Number(readFileSync(script, 'utf8').match(new RegExp(`^${k}_MINOR=(\\d+)`, 'm'))[1])) : [46, 49];
+const tree = (minor) => STEPS[0].status(parseDoctor(`##DOCTOR## v=1 ns3=3.${minor} contrib=writable`));
+eq(`the tested range is 3.${lo}-3.${hi}`, [lo - 1, lo, hi, hi + 1].map((m) => tree(m)[0]), ['warn', 'ok', 'ok', 'warn']);
+eq('and the note says so', tree(lo - 1)[1].includes(`3.${lo}–3.${hi}`), true);
+eq('a read-only contrib/ is told before an untested version', STEPS[0].status(parseDoctor('##DOCTOR## v=1 ns3=3.42 contrib=readonly')), ['fail', t('quest.tree.note.readonly')]);
 // A missing compiler.
 eq('no compiler', STEPS[1].status(parseDoctor('##DOCTOR## v=1 ns3=3.42 cmake=3.28.3 cxx=missing python=3.11 contrib=writable'))[0], 'fail');
 // Test output.

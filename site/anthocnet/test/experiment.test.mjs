@@ -13,9 +13,12 @@
 //      and its link decodes back to the same experiment;
 //   4. the CSV's header names the world, the seeds, the core, the site build
 //      and the teaching-radio caveat;
-//   5. hello transmissions and every other ant's are counted apart, as the event log has them.
+//   5. hello transmissions and every other ant's are counted apart, as the event log has them;
+//   6. the ns-3 kit is the same experiment: both arms, every seed, paired (its run.sh is run
+//      here against a stand-in ns-3; with NS3_TOOLS the real ns3-tool reads what it wrote).
 // Usage: node web/test/experiment.test.mjs <assembled-site-root>
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -85,8 +88,9 @@ check('the same experiment twice gives a byte-identical CSV', a === b && a.lengt
 const rows = a.split('\n').filter((l) => l && !l.startsWith('#'));
 check('one row per arm and seed, after one header row', rows.length === 1 + 3 * 20, String(rows.length));
 check('a changed value changes what the core does', rows.some((r) => r.startsWith('changed,') && r.split(',').slice(11).some((d) => d !== '' && Number(d) !== 0)));
-const back = lib.fromHash(lib.toHash(spec, PIN), meta, worlds);
-check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: PIN }), JSON.stringify(back));
+const back = lib.fromHash(lib.toHash(spec, PIN, 'abcdef012345'), meta, worlds);
+check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: PIN, run: 'abcdef012345' }), JSON.stringify(back));
+check('a link made before the run build was in it still opens', JSON.stringify(lib.fromHash(lib.toHash(spec, PIN), meta, worlds)) === JSON.stringify({ spec, core: PIN, run: '' }));
 check('a link with an unknown field, world or too few seeds is refused',
   !lib.fromHash('#w=manet&p=nope&v=1', meta, worlds) && !lib.fromHash('#w=mars&p=alpha&v=0.5', meta, worlds) && !lib.fromHash('#w=manet&p=alpha&v=0.5&seeds=1-5', meta, worlds));
 const tryOn = (over) => lib.checkSpec({ world: 'manet', param: 'helloInterval', values: [0.5], seeds: [1, 20], time: 20, ...over }, meta, worlds);
@@ -109,9 +113,9 @@ check('a bool field is tried at its other value', lib.suggest(lib.fieldOf(meta, 
   await new Promise((r) => setTimeout(r, 50));
   check('the Worker runs no handler for a message type it does not know', !threw && !posted.length, threw + JSON.stringify(posted));
   const kitSpec = { ...spec, time: 10 };
-  globalThis.self.onmessage({ data: { type: 'kit', id: 2, spec: kitSpec, value: spec.values[0] } });
+  globalThis.self.onmessage({ data: { type: 'kit', id: 2, spec: kitSpec, seeds: [spec.seeds[0]] } });
   for (let n = 0; n < 200 && !posted.length; n++) await new Promise((r) => setTimeout(r, 50));
-  check('and still answers a kit message', posted.length === 1 && posted[0].type === 'kit' && posted[0].id === 2 && posted[0].snap.samples.length > 0, JSON.stringify(posted).slice(0, 300));
+  check('and still answers a kit message', posted.length === 1 && posted[0].type === 'kit' && posted[0].id === 2 && posted[0].seed === spec.seeds[0] && posted[0].snap.samples.length > 0, JSON.stringify(posted).slice(0, 300));
 }
 
 // --- 4. the CSV header ---------------------------------------------------------------------
@@ -142,6 +146,99 @@ check('a pin is read only in the shape the build writes', lib.readPin(`${PIN} v9
   check('hello_tx and route_ant_tx are the event log\'s counts', hellos > 0 && others > 0 && cell.hellos === hellos && cell.routeAnts === others,
     `${JSON.stringify(cell)}, the log has ${hellos} hellos and ${others} others`);
   check('the metric leaves hellos out', lib.metric(cell, 'ants') === others / cell.got);
+}
+
+// --- 6. the ns-3 kit is the same comparison (#111) ------------------------------------------
+{
+  const { useStrings } = await import(url('js/i18n.js'));
+  useStrings(JSON.parse(fs.readFileSync(new URL('../site/i18n/en.json', import.meta.url), 'utf8')));
+  const { KitRecorder, SAMPLE_STEP, sceneFrom, buildPairedKit } = await import(url('js/kit.js'));
+  const { ns3Line } = await import(url('js/bench.js'));
+  const record = (world, seed, config, time) => {
+    const rec = new KitRecorder();
+    let scene = null;
+    lib.runWorld(M, world, seed, config, time, PROTOCOL.antKind, SAMPLE_STEP, (w) => { rec.tick(w); scene = sceneFrom(w, rec, { worldId: world, seed, title: world }); });
+    return scene;
+  };
+  // Both arms replay one scene, so the Config must not move a node or a flow.
+  const { WORLDS } = await import(url('js/worlds.js'));
+  const moved = WORLDS.map((w) => w.id).filter((id) => {
+    const [a, b] = [{}, lib.configOf(spec, spec.values[0])].map((c) => { const { samples, specs } = record(id, 3, c, 20); return JSON.stringify([samples, specs]); });
+    return a !== b;
+  });
+  check('the scene is the same whatever the Config, in every world', !moved.length, moved.join(', '));
+
+  const longest = new KitRecorder();
+  for (let now = 0; now <= lib.LIMITS.timeMax; now += SAMPLE_STEP) longest.tick({ now: () => now, positions: () => [] });
+  check('the longest experiment is recorded to its end', longest.samples.at(-1).t === lib.LIMITS.timeMax, String(longest.samples.at(-1).t));
+
+  const value = spec.values[0], attrs = ns3Line(meta, { helloInterval: value });
+  for (const [world, seeds] of [['manet', spec.seeds], ['satellite', [5, 24]], ['manet', [2 ** 32, 2 ** 32 + 19]]]) {
+    const s = lib.checkSpec({ ...spec, world, seeds, time: 10 }, meta, WORLDS.map((w) => w.id));
+    const list = lib.seedList(s), what = `${world}, seeds ${seeds.join('-')}`, first = seeds[1] > 0xffffffff ? 1 : seeds[0];
+    const { files } = buildPairedKit(list.map((seed) => record(world, seed, {}, s.time)), { time: s.time, seeds: list, attrs, param: s.param, value: `${value} s`, base: '1 s' });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-kit-'));
+    for (const [name, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, 'kit', name)), { recursive: true }); fs.writeFileSync(path.join(dir, 'kit', name), text); }
+    // A stand-in ns-3: it needs the files it is told to replay, logs the command, prints one row per seed.
+    const exe = (name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text, { mode: 0o755 }); };
+    exe('ns-3/ns3', `#!/usr/bin/env bash
+set -euo pipefail
+echo "$2" >> "${dir}/calls"
+get() { sed -n "s/.*--$1=\\([^ ]*\\).*/\\1/p" <<<"$2"; }
+for f in "$(get traceFile "$2")" "$(get flowsFile "$2")"; do [ -z "$f" ] || [ -s "$f" ] || { echo "no file $f" >&2; exit 1; }; done
+first=$(get firstRun "$2"); n=$(get runs "$2"); up=0; [[ $2 != *--ns3::* ]] || up=2
+for ((s = first; s < first + n; s++)); do echo "##RUN## $s anthocnet $((90 + up)).$((s % 7)) 20.0 80.$((s % 5)) 30.00 5.0$((s % 3)) 1.00 1.0 2.0 0.5000"; done
+echo "anthocnet 1.0 1.0 1.0 1.0 1.0"
+`);
+    exe('bin/ns3-tool', process.env.NS3_TOOLS
+      ? `#!/usr/bin/env bash\nPYTHONPATH="${path.join(process.env.NS3_TOOLS, 'python')}" exec python3 -c 'from ns3_tool.cli import main; main()' "$@"\n`
+      : '#!/usr/bin/env bash\necho "ns3-tool $*"\n');
+    let out = '';
+    try {
+      out = execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+    } catch (e) { out = `run.sh failed: ${e.message}`; }
+    const calls = fs.existsSync(path.join(dir, 'calls')) ? fs.readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n') : [];
+    const seedsOf = (cs) => cs.flatMap((c) => { const f = Number(c.match(/--firstRun=(\d+)/)[1]), n = Number(c.match(/--runs=(\d+)/)[1]); return Array.from({ length: n }, (_, k) => f + k); });
+    const changed = calls.filter((c) => c.includes(attrs)), base = calls.filter((c) => !c.includes('--ns3::'));
+    const want = list.map((_, k) => first + k).join();
+    check(`the kit runs the default and the changed value on every seed (${what})`, changed.length + base.length === calls.length && seedsOf(base).join() === want && seedsOf(changed).join() === want
+      && base.map((c) => `${c} ${attrs}`).join() === changed.join(), `${calls.length} calls: ${calls.slice(0, 2).join(' | ')}; ${out.slice(-600)}`);
+    const rows = ['default', 'changed'].map((a) => { try { return fs.readFileSync(path.join(dir, `kit/out/${a}.txt`), 'utf8').trim().split('\n'); } catch { return []; } });
+    check(`and hands ns3-tool compare one cell per arm: ${list.length} seeds and their mean (${what})`, rows.every((r) => r.length === list.length + 1 && r.at(-1).startsWith('##BENCH## anthocnet '))
+      && /default\.txt/.test(out) && /changed\.txt/.test(out) && (!process.env.NS3_TOOLS || out.includes(`paired 95% CI (n=${list.length})`)), out.slice(-600));
+    // Without ns3-tool, as in the ready image, both arms still run and the verdict's command is told.
+    fs.rmSync(path.join(dir, 'bin'), { recursive: true });
+    fs.rmSync(path.join(dir, 'kit/out'), { recursive: true, force: true });
+    const plain = process.env.PATH.split(':').filter((d) => !fs.existsSync(path.join(d, 'ns3-tool'))).join(':');
+    let told = '';
+    try { told = execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { told = `run.sh failed: ${e.message}`; }
+    check(`without ns3-tool the kit still runs both arms and says how to read them (${what})`, told.trimEnd().endsWith('ns3-tool compare --proto anthocnet out/default.txt out/changed.txt')
+      && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && fs.existsSync(path.join(dir, 'kit/out/changed.txt')), told.slice(-600));
+    // A second run that stops in its changed arm leaves no pair made of two runs' arms (review of #577).
+    exe('ns-3/ns3', `#!/usr/bin/env bash\n[[ $2 != *--ns3::* ]] || exit 1\necho "##RUN## 1 anthocnet 1.0 1.0 1.0 1.0 1.0"\n`);
+    let stopped = false;
+    try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch { stopped = true; }
+    check(`a run that stops halfway leaves no earlier arm to compare with (${what})`, stopped && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && !fs.existsSync(path.join(dir, 'kit/out/changed.txt')));
+    // A second run beside a first one: it stops, and the first one's files stay (review of #577).
+    const lock = path.join(dir, 'kit/out/lock'), free = !fs.existsSync(lock);
+    fs.mkdirSync(lock, { recursive: true });
+    let busy = '';
+    try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { busy = e.stderr; }
+    check(`two runs never share the kit's results, and a stopped one frees them (${what})`, free && /Another run/.test(busy) && fs.existsSync(lock) && fs.existsSync(path.join(dir, 'kit/out/default.txt')), busy);
+    // Its text pasted into a shell has no folder of its own: it must touch nothing where the shell stands.
+    const here = path.join(dir, 'elsewhere'), kept = path.join(here, 'out/default.txt');
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.writeFileSync(kept, 'theirs');
+    let refused = '';
+    try { execFileSync('bash', [], { cwd: here, input: files['run.sh'], encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { refused = e.stderr; }
+    check(`run.sh pasted into a shell refuses and deletes nothing (${what})`, /bash run\.sh/.test(refused) && fs.readdirSync(path.dirname(kept)).join() === 'default.txt' && fs.readFileSync(kept, 'utf8') === 'theirs', refused);
+    const readme = files['README.md'];
+    check(`and says whether the page's scenes are replayed (${what})`, readme.includes('No scene of the page is replayed') === (world === 'satellite')
+      && readme.includes(`ns-3 runs ${first}–${first + list.length - 1}`));
+    check(`the kit's README names the seeds, the attribute and value, and the verdict's command (${what})`, [`${seeds[0]}–${seeds[1]} (${list.length})`, `helloInterval = ${value} s`, attrs, 'ns3-tool compare --proto anthocnet out/default.txt out/changed.txt'].every((x) => readme.includes(x))
+      && !/kit\.(paired|readme)|\{\w+\}/.test(readme), readme.slice(0, 900));
+    fs.rmSync(dir, { recursive: true });
+  }
 }
 
 console.log(failed ? `experiment: FAIL (${failed})` : 'experiment: PASS');

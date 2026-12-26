@@ -10,6 +10,9 @@
 // core/beeadhoc-scout.h: ScoutMode, kSwarmKind).
 const FORWARD = 1, BACKWARD = 2, SWARM = 3;
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 export const PROTOCOL = {
   id: 'beeadhoc',
   name: 'BeeAdHoc',

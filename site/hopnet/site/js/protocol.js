@@ -10,6 +10,9 @@
 const INTERNAL = 0, EXTERNAL = 1, BACKWARD = 2, NOTIFICATION = 3, ERROR = 4;
 const KIND = { [INTERNAL]: 'proactive', [EXTERNAL]: 'reactive', [BACKWARD]: 'backward', [NOTIFICATION]: 'repair', [ERROR]: 'linkfail' };
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 export const PROTOCOL = {
   id: 'hopnet',
   name: 'HOPNET',

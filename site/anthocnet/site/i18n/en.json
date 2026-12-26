@@ -1289,13 +1289,13 @@
       "note": {
         "todo": "Run make ns3-doctor NS3DIR=/path/to/ns-3 and paste its output.",
         "notTree": "That path is not an ns-3 tree (no contrib/ or CMakeLists.txt).",
-        "untested": "ns-3 {v}: outside the tested range 3.36–3.48.",
+        "untested": "ns-3 {v}: outside the tested range 3.46–3.49.",
         "readonly": "contrib/ is not writable: install copies into it.",
         "ok": "ns-3 {v}, contrib/ writable."
       }
     },
     "tools": {
-      "title": "A toolchain: CMake, a C++17 compiler, Python",
+      "title": "A toolchain: CMake, a C++23 compiler, Python",
       "note": {
         "todo": "make ns3-doctor checks these too.",
         "missing": "Missing: {list}.",
@@ -1428,10 +1428,10 @@
       "from": "Exported from the AntHocNet learn site (world `{world}`, seed {seed}, {time} s recorded).",
       "intro": "The game ran the AntHocNet core on a teaching radio; this kit runs the same scene on ns-3.",
       "runH": "Run it",
-      "step1": "An ns-3 tree (3.36–3.48) with AntHocNet in `contrib/`:",
+      "step1": "An ns-3 tree (3.46–3.49) with AntHocNet in `contrib/`:",
       "step1a": "from a checkout: `make install-ns3 NS3DIR=/path/to/ns-3`, or",
       "step1b": "from a release: `tar -xzf anthocnet-ns3-modules-<version>.tar.gz -C /path/to/ns-3/contrib`,",
-      "step1c": "or the ready image: `docker run --rm -it -v \"$PWD\":/kit ghcr.io/swarm-routing/ns3-dev:latest` (ns-3 in `/opt/ns-3`).",
+      "step1c": "or the ready image, with both built, which needs none of the ns-3 steps below. From this folder: `docker run --rm -v \"$PWD\":/kit ghcr.io/swarm-routing/anthocnet:latest env NS3DIR=/opt/ns-3 bash /kit/run.sh`.",
       "step2": "Check it: `make ns3-doctor NS3DIR=/path/to/ns-3` (the Workshop's install quest reads its output).",
       "step3": "Configure and build ns-3 with examples, then: `NS3DIR=/path/to/ns-3 bash run.sh`.",
       "cmdIntro": "The command, if you already have the files:",
@@ -1457,7 +1457,19 @@
     "copyCmd": "Copy the command",
     "copied": "Copied. Save the kit for its files: the command reads them.",
     "none": "Run the world a few seconds first: the kit records where the nodes go.",
-    "saved": "Saved {file}: unzip it and run run.sh."
+    "saved": "Saved {file}: unzip it and run run.sh.",
+    "paired": {
+      "from": "A whole experiment from the AntHocNet learn site, to run on ns-3: world `{world}`, {time} s, seeds {first}–{last} ({n}), two arms, paired by seed.",
+      "seeds": "Seeds: {first}–{last} ({n}), as ns-3 runs {run}–{runLast}. Each run replays its own seed's scene, the same one in both arms.",
+      "seedsSat": "Seeds: the page's {first}–{last} ({n}); here ns-3 runs {run}–{runLast}. No scene of the page is replayed: `leo-walker` draws its own traffic from the run number, the same in both arms. So this is the same comparison on {n} runs of its own.",
+      "arms": "Arms: `default` ({param} = {base}) and `changed` ({param} = {value}, `{attrs}`).",
+      "tool": "Install the reader that prints the verdict: `pip install swarm-sim-tools` (the `ns3-tool` command).",
+      "verdict": "`run.sh` runs both arms and ends with the paired verdict: the difference per seed, changed minus default, with its 95% interval. The ready image has no `ns3-tool`: there it stops after the arms. To print the verdict then, or again, from this folder:",
+      "cost": "That is {runs} ns-3 runs, one after the other: leave it time.",
+      "mobility": "`run-<n>/mobility.ns_movements` — where every node was on that run's seed, as an ns-2 movement trace: its start position, then one `setdest` per 0.5 s leg. 2-D: the game's altitude is dropped.",
+      "flows": "`run-<n>/flows.txt` — that seed's flows, `src dst start stop cbrBps`, 64-byte packets.",
+      "run": "`run.sh` — both arms on every run with this world's channel, then `ns3-tool compare`. It writes `out/`: each arm's log, and its per-seed rows with their mean."
+    }
   },
   "upgrade": {
     "lookahead": {
@@ -1541,9 +1553,11 @@
     "done": "{total} worlds done in {s} s.",
     "stopped": "Stopped at {done} of {total} worlds: no verdict from a part of the seeds.",
     "failed": "The experiment could not run: {err}",
+    "staleKit": "This site was updated after you opened this page, so the kit was not made. The results above and their CSV are still good; for the kit, reload the page and run the experiment again.",
     "stale": "This site was updated after you opened this page, so the run was stopped: its numbers would name the wrong core. Reload the page and run it again.",
     "badLink": "This link does not hold a whole experiment; set one up below.",
     "otherCore": "This link was made with core {theirs}; this page runs core {ours}, so the numbers may differ from the ones its author saw.",
+    "otherRun": "This link was made with an earlier or later build of this site: the core is the same, but what runs it changed, so the numbers may differ from the ones its author saw.",
     "noPin": "of an unknown commit",
     "bounds": "The core accepts {min} to {max}.",
     "honest": "A result here is a hypothesis to test in ns-3, not a number to publish.",
@@ -1596,10 +1610,12 @@
     "keepNote": "The link holds the world, the parameter, every value, the seeds and the time, so anyone opens the same experiment and gets the same numbers. The CSV has one row per value and seed.",
     "ns3": "Take it to ns-3",
     "take": "Value to take",
-    "cmdLabel": "The ns-3 command",
-    "noCmd": "Run an experiment: the command for a value appears here.",
-    "cmdCopy": "Copy the command",
+    "cmdLabel": "The ns-3 commands",
+    "noCmd": "Run an experiment: the commands for a value appear here.",
+    "cmdCopy": "Copy the command that runs the kit",
     "kit": "Download the kit",
-    "ns3Note": "The kit replays the first seed's scene (where every node was, and the flows) on ns-3's radio and MAC, with the chosen value set. That is where a result becomes a measurement."
+    "ns3Note": "The kit runs the same comparison on ns-3's radio and MAC: the default and the chosen value on every seed of the experiment, each seed with its own scene (where every node was, and the flows), then the paired verdict. That is where a result becomes a measurement.",
+    "kitRecording": "Recording the scenes: {done} of {total} seeds.",
+    "kitSaved": "Saved {file} ({mb} MB): unzip it and run run.sh."
   }
 }

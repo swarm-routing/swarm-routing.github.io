@@ -1289,13 +1289,13 @@
       "note": {
         "todo": "Rode make ns3-doctor NS3DIR=/caminho/para/ns-3 e cole a saída.",
         "notTree": "Esse caminho não é uma árvore do ns-3 (sem contrib/ ou CMakeLists.txt).",
-        "untested": "ns-3 {v}: fora da faixa testada 3.36–3.48.",
+        "untested": "ns-3 {v}: fora da faixa testada 3.46–3.49.",
         "readonly": "contrib/ não tem permissão de escrita: a instalação copia para lá.",
         "ok": "ns-3 {v}, contrib/ com permissão de escrita."
       }
     },
     "tools": {
-      "title": "Ferramentas: CMake, um compilador C++17, Python",
+      "title": "Ferramentas: CMake, um compilador C++23, Python",
       "note": {
         "todo": "make ns3-doctor confere isto também.",
         "missing": "Faltando: {list}.",
@@ -1428,10 +1428,10 @@
       "from": "Exportado do site do AntHocNet (mundo `{world}`, semente {seed}, {time} s gravados).",
       "intro": "O jogo rodou o núcleo do AntHocNet num rádio didático; este kit roda a mesma cena no ns-3.",
       "runH": "Como rodar",
-      "step1": "Uma árvore do ns-3 (3.36–3.48) com o AntHocNet em `contrib/`:",
+      "step1": "Uma árvore do ns-3 (3.46–3.49) com o AntHocNet em `contrib/`:",
       "step1a": "a partir de um checkout: `make install-ns3 NS3DIR=/caminho/para/ns-3`, ou",
       "step1b": "a partir de uma versão publicada: `tar -xzf anthocnet-ns3-modules-<versão>.tar.gz -C /caminho/para/ns-3/contrib`,",
-      "step1c": "ou a imagem pronta: `docker run --rm -it -v \"$PWD\":/kit ghcr.io/swarm-routing/ns3-dev:latest` (ns-3 em `/opt/ns-3`).",
+      "step1c": "ou a imagem pronta, com os dois já compilados, que dispensa os passos do ns-3 abaixo. Nesta pasta: `docker run --rm -v \"$PWD\":/kit ghcr.io/swarm-routing/anthocnet:latest env NS3DIR=/opt/ns-3 bash /kit/run.sh`.",
       "step2": "Confira: `make ns3-doctor NS3DIR=/caminho/para/ns-3` (a missão de instalação da Oficina lê a saída).",
       "step3": "Configure e compile o ns-3 com os exemplos e depois: `NS3DIR=/caminho/para/ns-3 bash run.sh`.",
       "cmdIntro": "O comando, se você já tem os arquivos:",
@@ -1457,7 +1457,19 @@
     "copyCmd": "Copiar o comando",
     "copied": "Copiado. Salve o kit para ter os arquivos: o comando os lê.",
     "none": "Rode o mundo por alguns segundos antes: o kit grava para onde os nós vão.",
-    "saved": "{file} salvo: descompacte e rode o run.sh."
+    "saved": "{file} salvo: descompacte e rode o run.sh.",
+    "paired": {
+      "from": "Um experimento inteiro do site de aprendizado do AntHocNet, para rodar no ns-3: mundo `{world}`, {time} s, sementes {first}–{last} ({n}), dois braços, pareados por semente.",
+      "seeds": "Sementes: {first}–{last} ({n}), como as execuções {run}–{runLast} do ns-3. Cada execução repete a cena da sua semente, a mesma nos dois braços.",
+      "seedsSat": "Sementes: {first}–{last} ({n}) na página; aqui, as execuções {run}–{runLast} do ns-3. Nenhuma cena da página é repetida: o `leo-walker` sorteia o próprio tráfego a partir do número da execução, o mesmo nos dois braços. É, portanto, a mesma comparação em {n} execuções próprias.",
+      "arms": "Braços: `default` ({param} = {base}) e `changed` ({param} = {value}, `{attrs}`).",
+      "tool": "Instale o leitor que mostra o veredito: `pip install swarm-sim-tools` (o comando `ns3-tool`).",
+      "verdict": "O `run.sh` roda os dois braços e termina com o veredito pareado: a diferença por semente, `changed` menos `default`, com o intervalo de 95%. A imagem pronta não tem o `ns3-tool`: nela, ele para depois dos braços. Para mostrar o veredito nesse caso, ou de novo, nesta pasta:",
+      "cost": "São {runs} execuções do ns-3, uma depois da outra: dê tempo a elas.",
+      "mobility": "`run-<n>/mobility.ns_movements` — onde cada nó esteve na semente daquela execução, como um traço de movimento do ns-2: a posição inicial e um `setdest` por trecho de 0,5 s. Em 2-D: a altitude do jogo é descartada.",
+      "flows": "`run-<n>/flows.txt` — os fluxos daquela semente, `src dst start stop cbrBps`, pacotes de 64 bytes.",
+      "run": "`run.sh` — os dois braços em todas as execuções com o canal deste mundo, depois `ns3-tool compare`. Ele escreve `out/`: o log de cada braço, e as linhas por semente com a média."
+    }
   },
   "upgrade": {
     "lookahead": {
@@ -1541,9 +1553,11 @@
     "done": "{total} mundos prontos em {s} s.",
     "stopped": "Parou em {done} de {total} mundos: não há veredito com só uma parte das sementes.",
     "failed": "O experimento não pôde rodar: {err}",
+    "staleKit": "O site foi atualizado depois que você abriu esta página, então o kit não foi feito. Os resultados acima e o CSV continuam válidos; para o kit, recarregue a página e execute o experimento de novo.",
     "stale": "O site foi atualizado depois que você abriu esta página, então a execução foi interrompida: os números trariam o núcleo errado. Recarregue a página e execute de novo.",
     "badLink": "Este link não traz um experimento completo; monte um abaixo.",
     "otherCore": "Este link foi feito com o núcleo {theirs}; esta página roda o núcleo {ours}, então os números podem diferir dos que o autor viu.",
+    "otherRun": "Este link foi feito com outra versão deste site: o núcleo é o mesmo, mas o que o executa mudou, então os números podem diferir dos que o autor viu.",
     "noPin": "de um commit desconhecido",
     "bounds": "O núcleo aceita de {min} a {max}.",
     "honest": "Um resultado daqui é uma hipótese para testar no ns-3, não um número para publicar.",
@@ -1596,10 +1610,12 @@
     "keepNote": "O link guarda o mundo, o parâmetro, cada valor, as sementes e o tempo: quem abrir roda o mesmo experimento e chega aos mesmos números. O CSV tem uma linha por valor e semente.",
     "ns3": "Leve para o ns-3",
     "take": "Valor a levar",
-    "cmdLabel": "O comando do ns-3",
-    "noCmd": "Rode um experimento: o comando de um valor aparece aqui.",
-    "cmdCopy": "Copiar o comando",
+    "cmdLabel": "Os comandos do ns-3",
+    "noCmd": "Rode um experimento: os comandos para um valor aparecem aqui.",
+    "cmdCopy": "Copiar o comando que roda o kit",
     "kit": "Baixar o kit",
-    "ns3Note": "O kit repete a cena da primeira semente (onde cada nó esteve, e os fluxos) no rádio e no MAC do ns-3, com o valor escolhido. É lá que um resultado vira medição."
+    "ns3Note": "O kit faz a mesma comparação no rádio e no MAC do ns-3: o padrão e o valor escolhido em todas as sementes do experimento, cada semente com a sua cena (onde cada nó esteve, e os fluxos), e depois o veredito pareado. É lá que um resultado vira medição.",
+    "kitRecording": "Gravando as cenas: {done} de {total} sementes.",
+    "kitSaved": "{file} salvo ({mb} MB): descompacte e rode run.sh."
   }
 }

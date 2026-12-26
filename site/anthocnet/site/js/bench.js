@@ -9,6 +9,9 @@
 // bench sets the same mission-scoped knobs the missions do (golden rule 8).
 import { t, num } from './i18n.js';
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 /** Slider ranges (presentation only; the defaults come from the data). */
 export const RANGE = {
   betaData: [1, 40, 1], betaAnts: [1, 40, 1], alpha: [0.05, 0.99, 0.01],
