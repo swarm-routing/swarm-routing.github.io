@@ -432,6 +432,32 @@ function zipNames(file) {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
   await ctx.close();
 }
+// 2f''''. The kit's first scene fails: the kit can still be asked for, and the value cannot change while it is
+//        recorded, so the file saved is the one asked for (review of #577).
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.addInitScript(() => {
+    const W = window.Worker;
+    window.Worker = class extends W {
+      postMessage(m) {
+        if (m.type === 'kit' && !window.kitFailed) { window.kitFailed = true; this.dispatchEvent(new ErrorEvent('error', { message: 'smoke' })); } else super.postMessage(m);
+      }
+    };
+  });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=10');
+  await p.waitForFunction(() => window.experiment?.done && window.kitFailed, null, { timeout: 60000 });
+  const open = await p.evaluate(() => ({ kit: !document.getElementById('expKit').disabled, csv: !document.getElementById('expCsv').disabled }));
+  if (!open.kit || !open.csv) fail(`experiment: after the first scene failed: kit button ${open.kit}, CSV button ${open.csv}`);
+  else {
+    await p.locator('#expTake').selectOption('2');
+    const [file, held] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }),
+      p.evaluate(() => { document.getElementById('expKit').click(); return document.getElementById('expTake').disabled; })]);
+    const free = await p.evaluate(() => !document.getElementById('expTake').disabled);
+    if (!held || !free || !/helloInterval-2-/.test(file.suggestedFilename())) fail(`experiment kit: value held while recording ${held}, free after ${free}, saved ${file.suggestedFilename()}`);
+    else console.log('ok: experiment — a kit whose first scene failed can be asked for again, for the value chosen');
+  }
+  await p.close();
+}
 // 2f". A shared link says when what runs it has changed, though the core's commit has not (review of #572).
 {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -711,7 +737,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     await p.locator('#nest .chamber[data-id="store"]').click();
     await p.locator('#chamberBody .ws-classes a', { hasText: 'PheromoneTable' }).waitFor();
     const href = await p.locator('#chamberBody .ws-classes a', { hasText: 'PheromoneTable' }).getAttribute('href');
-    await p.fill('#questPaste', '##DOCTOR## v=1 ns3=3.42 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=yes verdict=ok');
+    await p.fill('#questPaste', '##DOCTOR## v=1 ns3=3.49 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=yes verdict=ok');
     await p.click('#questCheck');
     const score = (await p.locator('#questScore').textContent()).trim();
     if (chambers !== 8) fail(`workshop: ${chambers} chambers drawn, expected 8`);

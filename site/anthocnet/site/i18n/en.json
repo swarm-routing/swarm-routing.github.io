@@ -1289,13 +1289,13 @@
       "note": {
         "todo": "Run make ns3-doctor NS3DIR=/path/to/ns-3 and paste its output.",
         "notTree": "That path is not an ns-3 tree (no contrib/ or CMakeLists.txt).",
-        "untested": "ns-3 {v}: outside the tested range 3.36–3.48.",
+        "untested": "ns-3 {v}: outside the tested range 3.46–3.49.",
         "readonly": "contrib/ is not writable: install copies into it.",
         "ok": "ns-3 {v}, contrib/ writable."
       }
     },
     "tools": {
-      "title": "A toolchain: CMake, a C++17 compiler, Python",
+      "title": "A toolchain: CMake, a C++23 compiler, Python",
       "note": {
         "todo": "make ns3-doctor checks these too.",
         "missing": "Missing: {list}.",
@@ -1428,10 +1428,10 @@
       "from": "Exported from the AntHocNet learn site (world `{world}`, seed {seed}, {time} s recorded).",
       "intro": "The game ran the AntHocNet core on a teaching radio; this kit runs the same scene on ns-3.",
       "runH": "Run it",
-      "step1": "An ns-3 tree (3.36–3.48) with AntHocNet in `contrib/`:",
+      "step1": "An ns-3 tree (3.46–3.49) with AntHocNet in `contrib/`:",
       "step1a": "from a checkout: `make install-ns3 NS3DIR=/path/to/ns-3`, or",
       "step1b": "from a release: `tar -xzf anthocnet-ns3-modules-<version>.tar.gz -C /path/to/ns-3/contrib`,",
-      "step1c": "or the ready image: `docker run --rm -it -v \"$PWD\":/kit ghcr.io/swarm-routing/ns3-dev:latest` (ns-3 in `/opt/ns-3`).",
+      "step1c": "or the ready image, with both built, which needs none of the ns-3 steps below. From this folder: `docker run --rm -v \"$PWD\":/kit ghcr.io/swarm-routing/anthocnet:latest env NS3DIR=/opt/ns-3 bash /kit/run.sh`.",
       "step2": "Check it: `make ns3-doctor NS3DIR=/path/to/ns-3` (the Workshop's install quest reads its output).",
       "step3": "Configure and build ns-3 with examples, then: `NS3DIR=/path/to/ns-3 bash run.sh`.",
       "cmdIntro": "The command, if you already have the files:",
@@ -1461,9 +1461,10 @@
     "paired": {
       "from": "A whole experiment from the AntHocNet learn site, to run on ns-3: world `{world}`, {time} s, seeds {first}–{last} ({n}), two arms, paired by seed.",
       "seeds": "Seeds: {first}–{last} ({n}), as ns-3 runs {run}–{runLast}. Each run replays its own seed's scene, the same one in both arms.",
+      "seedsSat": "Seeds: the page's {first}–{last} ({n}); here ns-3 runs {run}–{runLast}. No scene of the page is replayed: `leo-walker` draws its own traffic from the run number, the same in both arms. So this is the same comparison on {n} runs of its own.",
       "arms": "Arms: `default` ({param} = {base}) and `changed` ({param} = {value}, `{attrs}`).",
       "tool": "Install the reader that prints the verdict: `pip install swarm-sim-tools` (the `ns3-tool` command).",
-      "verdict": "`run.sh` runs both arms and ends with the paired verdict: the difference per seed, changed minus default, with its 95% interval. To print it again, from this folder:",
+      "verdict": "`run.sh` runs both arms and ends with the paired verdict: the difference per seed, changed minus default, with its 95% interval. The ready image has no `ns3-tool`: there it stops after the arms. To print the verdict then, or again, from this folder:",
       "cost": "That is {runs} ns-3 runs, one after the other: leave it time.",
       "mobility": "`run-<n>/mobility.ns_movements` — where every node was on that run's seed, as an ns-2 movement trace: its start position, then one `setdest` per 0.5 s leg. 2-D: the game's altitude is dropped.",
       "flows": "`run-<n>/flows.txt` — that seed's flows, `src dst start stop cbrBps`, 64-byte packets.",
