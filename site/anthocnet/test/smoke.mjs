@@ -410,6 +410,24 @@ function zipNames(file) {
   await p.unrouteAll({ behavior: 'ignoreErrors' });  // the refusal asks for the files again
   await ctx.close();
 }
+// 2f". A shared link says when what runs it has changed, though the core's commit has not (review of #572).
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.goto(base + 'experiment.html');
+  await p.waitForFunction(() => window.experiment);
+  const note = async (run) => {
+    await p.evaluate((h) => { location.hash = h; }, `w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10${run ? `&run=${run}` : ''}`);
+    await p.waitForFunction(() => window.experiment.done, null, { timeout: 60000 });
+    return p.locator('#expCoreNote').evaluate((e) => (e.hidden ? '' : e.textContent));
+  };
+  const other = await note('feedfeedfeed');
+  const own = await p.evaluate(() => document.querySelector('meta[name="swarm-run-build"]')?.content || '');
+  await p.goto('about:blank'); await p.goto(base + 'experiment.html'); await p.waitForFunction(() => window.experiment);
+  const same = await note(own);
+  if (!/the core is the same/.test(other) || same) fail(`experiment link: note for another run code "${other}", for this one "${same}"`);
+  else console.log('ok: experiment link — says when the code that runs it has changed, silent when it has not');
+  await p.close();
+}
 // 2g. Experiment mode recovers: the core fails to load once (the .wasm request
 //     is refused), the page says so, and the next Run starts a fresh Worker
 //     and finishes. A Worker whose core load failed is never used again.

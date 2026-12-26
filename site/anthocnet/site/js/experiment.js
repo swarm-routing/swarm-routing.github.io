@@ -213,7 +213,7 @@ function start(s) {
     row.append(Object.assign(document.createElement('span'), { textContent: v === null ? t('experiment.armDefault') : shown(f, v) }), grid);
     return row;
   }));
-  const hash = toHash(s, pin?.id);
+  const hash = toHash(s, pin?.id, runBuild);
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('expLink').textContent = location.href;
   $('expCopy').disabled = false;
@@ -315,7 +315,7 @@ function download(name, type, data) {
 /** The finished experiment's CSV (also what the smoke compares between runs). */
 function csv() {
   const caveat = english?.world?.[spec.world]?.honest || worldById(spec.world).honest;
-  return toCsv(spec, meta, cells, { pin, core, build, caveat, name: PROTOCOL.name, module: modFile });
+  return toCsv(spec, meta, cells, { pin, run: runBuild, core, build, caveat, name: PROTOCOL.name, module: modFile });
 }
 
 // --- the result: chart, table ------------------------------------------------------------
@@ -493,13 +493,15 @@ if (!meta) {
     const from = fromHash(location.hash, meta, worldIds);
     if (!from) return false;
     // A link made before #110 carries the module's hash: the same hash is the same core.
-    $('expCoreNote').hidden = !from.core || from.core === pin?.id || from.core === core;
-    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
+    const sameCore = !from.core || from.core === pin?.id || from.core === core;
+    $('expCoreNote').hidden = sameCore && (!from.run || from.run === runBuild);
+    $('expCoreNote').textContent = sameCore ? t('experiment.otherRun')
+      : t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
     fillForm(from.spec);
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id)) open(); });
+  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id, runBuild)) open(); });
   if (!open()) {
     if (location.hash.length > 1) say(t('experiment.badLink'));
     form.values = suggest(fieldOf(meta, form.param));

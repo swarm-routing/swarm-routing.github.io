@@ -193,12 +193,14 @@ export function readPin(text) {
 }
 
 /** The experiment as a URL fragment; `core` is the core's commit (readPin's id),
- *  so whoever opens the link is told when their page runs another core. */
-export function toHash(spec, core) {
-  return `#w=${spec.world}&p=${spec.param}&v=${spec.values.join(',')}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.time}${core ? `&core=${core}` : ''}`;
+ *  so whoever opens the link is told when their page runs another core. `run` is
+ *  the build of the run code (stamp_build.py pins): the same core can still count
+ *  or move nodes differently after a change on the site's side. */
+export function toHash(spec, core, run) {
+  return `#w=${spec.world}&p=${spec.param}&v=${spec.values.join(',')}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.time}${core ? `&core=${core}` : ''}${run ? `&run=${run}` : ''}`;
 }
 
-/** The fragment back to { spec, core }; null when it is not a whole, valid experiment. */
+/** The fragment back to { spec, core, run }; null when it is not a whole, valid experiment. */
 export function fromHash(hash, meta, worldIds) {
   const q = new URLSearchParams(String(hash).replace(/^#/, ''));
   if (!q.has('w') || !q.has('p')) return null;
@@ -206,7 +208,7 @@ export function fromHash(hash, meta, worldIds) {
     world: q.get('w'), param: q.get('p'), values: (q.get('v') || '').split(',').filter((s) => s !== ''),
     seeds: (q.get('seeds') || '1-20').split('-'), time: q.get('t') || 120,
   }, meta, worldIds);
-  return spec ? { spec, core: q.get('core') || '' } : null;
+  return spec ? { spec, core: q.get('core') || '', run: q.get('run') || '' } : null;
 }
 
 // --- the CSV ---------------------------------------------------------------------------
@@ -236,7 +238,7 @@ export function toCsv(spec, meta, cells, info) {
     `# site build: ${info.build || 'unstamped'} (commit of swarm-routing/swarm-routing.github.io)`, // i18n-ok: a file header, the same in every language
     `# this world, as the page says it: ${info.caveat}`, // i18n-ok: a file header, the same in every language
     '# A result here is a hypothesis to test in ns-3, not a number to publish.', // i18n-ok: a file header, the same in every language
-    `# reproduce: experiment.html${toHash(spec, info.pin?.id)}`,
+    `# reproduce: experiment.html${toHash(spec, info.pin?.id, info.run)}`,
     `# hello_tx: hello transmissions; route_ant_tx: every other ant transmission; ${METRICS[2].csv}: route_ant_tx / delivered`, // i18n-ok: a file header, the same in every language
     '# d_* columns: this row minus the default arm on the same seed; empty where a metric does not exist (nothing delivered)', // i18n-ok: a file header, the same in every language
     `arm,parameter,value,seed,sent,delivered,hello_tx,route_ant_tx,${METRICS.map((m) => m.csv).join(',')},${METRICS.map((m) => 'd_' + m.csv).join(',')}`,
