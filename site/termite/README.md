@@ -79,8 +79,8 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
   && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite)
 ```
 
-The two builds must agree on every frame's bytes (`FRAMES_GATE=1`), not only on
-what they decide (#400). Termite's header carries no pheromone value, so the
+The two builds must agree on each frame's length and 32-bit FNV-1a hash
+(`FRAMES_GATE=1`), not only on what they decide (#400). Termite's header carries no pheromone value, so the
 frames cannot show two builds whose trails differ in the last place
 (swarm-routing/Termite#259); only a decision that flips would.
 

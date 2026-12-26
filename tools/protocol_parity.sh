@@ -69,7 +69,7 @@ for s in $SEEDS; do
     "$BUILD/native/$TRACE" --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
     node "$BUILD/wasm/$TRACE.js" --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
     if cmp -s "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt"; then
-        echo "ok: seed $s — every frame's bytes are the same in both builds"
+        echo "ok: seed $s — every frame's length and hash are the same in both builds"
     else
         differ=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -c '^<' || true)
         first=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -m1 '^<' || true)

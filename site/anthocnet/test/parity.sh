@@ -64,7 +64,7 @@ for s in $SEEDS; do
     web/build/ahn-web-trace --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
     node web/build-wasm/ahn-web-trace.js --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
     if cmp -s "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt"; then
-        echo "ok: seed $s — every frame's bytes are the same in both builds"
+        echo "ok: seed $s — every frame's length and hash are the same in both builds"
     else
         differ=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -c '^<' || true)
         first=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -m1 '^<' || true)

@@ -77,8 +77,8 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
   && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" HOPNET)
 ```
 
-The two builds must agree on every frame's bytes (`FRAMES_GATE=1`), not only on
-what they decide (#400). HOPNET's core calls no libm function of its own, but
+The two builds must agree on each frame's length and 32-bit FNV-1a hash
+(`FRAMES_GATE=1`), not only on what they decide (#400). HOPNET's core calls no libm function of its own, but
 it selects next hops through swarm-core, and v0.3.0 is built on swarm-core
 v2.1.1, before the fix for the power that glibc and Emscripten round
 differently (swarm-routing/swarm-core#113). The frames match all the same on
