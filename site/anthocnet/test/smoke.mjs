@@ -331,8 +331,8 @@ function zipNames(file) {
 {
   const link = 'experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=30';
   // The core's commit is the pin in protocols.lock (#110). AntHocNet's own CI has no lock and stamps no page: the CSV says so.
-  const lock = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../protocols.lock');
-  const pin = fs.existsSync(lock) && fs.readFileSync(lock, 'utf8').match(/^AntHocNet (\S+) ([0-9a-f]{40}) (\S+)$/m);
+  const lock = new URL('../../../protocols.lock', import.meta.url);
+  const pin = fs.existsSync(lock) && fs.readFileSync(lock, 'utf8').split('\n').map((l) => l.split('#')[0].trim().split(/\s+/)).find((f) => f[0] === 'AntHocNet');
   const CORE = pin ? `# core: ${pin[1]}@${pin[2]}${pin[3] === '-' ? '' : ` (${pin[3]})`}, ` : '# core: commit unknown';
   let first = null;
   for (const scheme of ['light', 'dark']) {
@@ -391,6 +391,24 @@ function zipNames(file) {
     else console.log(`ok: experiment (${scheme}) — 2 values x 20 seeds from the link, table ${rows.map((r) => `${r[0]}: ${r[4]} ${r[7]}`).join('; ')}${scheme === 'dark' ? '; CSV byte-identical to the first run' : ''}; axe clean`);
     await p.close();
   }
+}
+// 2f'. A page left open across a deploy (#110): its Worker gets another build's
+//      engine.js. The run is refused with the reason, and no CSV is offered.
+//      Service workers are blocked for the same reason as in 2g.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.route('**/js/engine.js', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = '[0-9a-f]*';$/m, "export const BUILD = 'feedfeedfeed';") });
+  });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  const told = await p.waitForFunction(() => window.experiment && /updated after you opened/.test(document.getElementById('expStatus').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const left = await p.evaluate(() => ({ csv: !document.getElementById('expCsv').disabled, done: !!window.experiment?.done, on: document.querySelectorAll('#expProgress i.on').length }));
+  if (!told || left.csv || left.done || left.on) fail(`experiment: a Worker of another build was not refused: told ${told}, ${JSON.stringify(left)}`);
+  else console.log('ok: experiment — a Worker of another build is refused, with the reason and no CSV');
+  await p.unrouteAll({ behavior: 'ignoreErrors' });  // the refusal asks for the files again
+  await ctx.close();
 }
 // 2g. Experiment mode recovers: the core fails to load once (the .wasm request
 //     is refused), the page says so, and the next Run starts a fresh Worker
