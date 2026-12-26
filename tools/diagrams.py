@@ -101,10 +101,12 @@ def clip(cx, cy, w, h, tx, ty):
 
 
 # -- UML package diagram ---------------------------------------------------
-def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=34):
+def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=34, gutters=None):
     """pkgs: list of dicts {key, name, rows, stereo, col, row, planned}.
     deps: (from_key, to_key, label, kind) where kind is 'use' (dashed, open
-    head, UML «use») or 'flow' (solid, filled head)."""
+    head, UML «use») or 'flow' (solid, filled head).
+    gutters: {(from_key, to_key): col}: that edge runs up or down the gap right
+    of column col, where a straight one would pass behind other packages."""
     rows = max(p["row"] for p in pkgs) + 1
     w = cols * cw + (cols + 1) * gap
     h = rows * ch + (rows + 1) * gap + 10
@@ -119,12 +121,18 @@ def packages(did, title, desc, caption, pkgs, deps, cols=3, cw=250, ch=150, gap=
         ax, ay, aw, ah = pos[a]
         bx, by, bw, bh = pos[b]
         acx, acy, bcx, bcy = ax + aw / 2, ay + ah / 2, bx + bw / 2, by + bh / 2
+        style = ("d-dash", "o") if kind == "use" else ("", "h")
+        if (a, b) in (gutters or {}):
+            gx = gap / 2 + (gutters[(a, b)] + 1) * (cw + gap)
+            s = 1 if by > ay else -1  # down or up
+            y1, y2 = acy + s * ah / 2, bcy - s * bh / 2
+            x1, x2 = (min(max(gx, x + 20), x + wd - 20) for x, wd in ((ax, aw), (bx, bw)))
+            d.edge([(x1, y1), (gx, y1 + s * gap / 2), (gx, y2 - s * gap / 2), (x2, y2)], style[0], label, style[1],
+                   gx + 24, y1 + s * gap / 2 + 4)
+            continue
         p1 = clip(acx, acy, aw, ah, bcx, bcy)
         p2 = clip(bcx, bcy, bw, bh, acx, acy)
-        if kind == "use":
-            d.edge([p1, p2], "d-dash", label, "o")
-        else:
-            d.edge([p1, p2], "", label, "h")
+        d.edge([p1, p2], style[0], label, style[1])
     for p in pkgs:
         x, y, pw, ph = pos[p["key"]]
         d.package(x, y, pw, ph, p["name"], p.get("rows", ()), p.get("stereo"),
@@ -302,9 +310,9 @@ ORG_NODES = {
     "BeeAdHoc": (ORG_COL[2], 80, "BeeAdHoc", "protocol", "proto"),
     "Termite": (ORG_COL[3], 80, "Termite", "protocol", "proto"),
     "HOPNET": (ORG_COL[4], 80, "HOPNET", "protocol", "proto"),
-    "POSANT": (ORG_COL[5], 80, "POSANT", "protocol · deferred", "proto d-planned"),
-    "BeeSensor": (ORG_COL[6], 80, "BeeSensor", "protocol · deferred", "proto d-planned"),
-    "Q-Swarm": (ORG_COL[7], 80, "Q-Swarm", "protocol · deferred", "proto d-planned"),
+    "POSANT": (ORG_COL[5], 80, "POSANT", "protocol · v0 core", "proto"),
+    "BeeSensor": (ORG_COL[6], 80, "BeeSensor", "protocol · v0", "proto"),
+    "Q-Swarm": (ORG_COL[7], 80, "Q-Swarm", "protocol · v0 core", "proto"),
     "swarm-core": (ORG_COL[0], 225, "swarm-core", "ports · primitives", "found"),
     "swarm-adapter-ns3": (ORG_COL[1], 225, "swarm-adapter-ns3", "module swarm-core", "found"),
     "swarm-routingd": (ORG_COL[2], 225, "swarm-routingd", "Linux daemon · deferred", "found d-planned"),
@@ -324,6 +332,10 @@ ORG_ROUTES = {  # (from, to): the bends of an edge a straight line would draw th
     # (render_hub's self-test checks that no edge crosses a box it does not join)
     # AntHocNet -> the site: down the gap between swarm-core and swarm-adapter-ns3, under the Infra row, into the site
     ("AntHocNet", "site"): [(172, 150), (172, 445), (ORG_COL[0], 445)],
+    # BeeSensor -> its ns-3 base, POSANT and Q-Swarm (a core, no module yet) -> swarm-core: between the top two rows
+    ("BeeSensor", "swarm-adapter-ns3"): [(ORG_COL[6], 142), (ORG_COL[1] + 40, 142)],
+    ("POSANT", "swarm-core"): [(ORG_COL[5], 118), (ORG_COL[0] - 20, 118)],
+    ("Q-Swarm", "swarm-core"): [(ORG_COL[7], 130), (ORG_COL[0], 130)],
     # the two deferred runtimes -> swarm-core: under the adapters' row, then up into swarm-core
     ("swarm-routingd", "swarm-core"): [(ORG_COL[2], 282), (100, 282)],
     ("swarm-adapter-omnet", "swarm-core"): [(ORG_COL[3], 296), (80, 296)],
@@ -336,15 +348,15 @@ ORG_ROUTES = {  # (from, to): the bends of an edge a straight line would draw th
     # sim-tools -> benchmarks and the upstream bridge -> sim-tools: under the Infra row
     ("sim-tools", "benchmarks"): [(ORG_COL[7] - 30, 412), (ORG_COL[4], 412)],
     ("ns3-upstream-report", "sim-tools"): [(ORG_COL[1], 458), (ORG_COL[7] + 30, 458)],
-    # the released protocols -> sim-tools (their arms): one bus between the top two rows, down the right edge
+    # the protocols with an ns-3 module -> sim-tools (their arms): one bus between the top two rows, down the right edge
     **{(p, "sim-tools"): [(ORG_COL[i] + 40, 165), (ORG_COL[7] + 50, 165), (ORG_COL[7] + 50, 300)]
-       for i, p in enumerate(("AntHocNet", "ARA", "BeeAdHoc", "Termite", "HOPNET"))},
+       for i, p in ((0, "AntHocNet"), (1, "ARA"), (2, "BeeAdHoc"), (3, "Termite"), (4, "HOPNET"), (6, "BeeSensor"))},
 }
 ORG_ROUTE_LABEL = {  # where a routed edge's label goes: on its long leg, between the rows
     ("AntHocNet", "site"): (128, 438), ("sim-tools", "benchmarks"): (790, 406),
     ("swarm-adapter-ns3", "sim-containers"): (800, 262), ("benchmarks", "site"): (430, 422), ("org-commons", "sim-containers"): (900, 468),
     ("ns3-upstream-report", "sim-tools"): (600, 452),
-    # the five share the bus, so two labels say it all: AntHocNet's bench, the four others' arms
+    # the six share the bus, so two labels say it all: AntHocNet's bench, the five others' arms
     ("AntHocNet", "sim-tools"): (960, 159), ("ARA", "sim-tools"): (1060, 159),
 }
 ORG_REGIONS = [  # (name, x0, x1, row): a labelled frame around each region's boxes
@@ -359,10 +371,14 @@ ORG_EDGES = [
     ("Termite", "swarm-adapter-ns3", "links"),
     ("HOPNET", "swarm-adapter-ns3", "links"),
     ("AntHocNet", "swarm-adapter-ns3", "links"),  # AntHocNet ADR-0029: its ns-3 module derives from SwarmRoutingBase
+    ("BeeSensor", "swarm-adapter-ns3", "links"),  # BeeSensor v0.1.0 ns3/: the adapter on SwarmRoutingBase
+    ("POSANT", "swarm-core", "core/ on"),  # POSANT AGENTS.md (v0.1.0): posant-core on swarm-core's port, no ns-3 module
+    ("Q-Swarm", "swarm-core", "core/ on"),  # Q-Swarm AGENTS.md (v0.1.0): q-swarm-core on swarm-core, no adapter
     ("ARA", "sim-tools", "arm"),
     ("BeeAdHoc", "sim-tools", "arm"),
     ("Termite", "sim-tools", "arm"),
     ("HOPNET", "sim-tools", "arm"),
+    ("BeeSensor", "sim-tools", "arm"),  # BeeSensor v0.1.0 ns3/helper/beesensor-bench-arms.cc
     ("AntHocNet", "sim-tools", "bench"),  # routing-bench + readers at the ns3-tools.lock pin (sim-tools)
     ("swarm-adapter-ns3", "sim-containers", "builds in"),
     ("sim-tools", "sim-containers", "runs in"),
@@ -392,12 +408,13 @@ def org_edge_points(a, b, bw=150, bh=52):
 def org_graph(did, highlight=None, caption=""):
     w, h = 1340, 600
     desc = ("Dependency graph of the swarm-routing organisation, in the colony map's six regions: Protocols on top "
-            "(AntHocNet, ARA, BeeAdHoc, Termite, HOPNET, and the deferred POSANT, BeeSensor and Q-Swarm); Core "
+            "(AntHocNet, ARA, BeeAdHoc, Termite, HOPNET, POSANT, BeeSensor and Q-Swarm); Core "
             "(swarm-core) and Adapters (swarm-adapter-ns3, and the deferred swarm-routingd and swarm-adapter-omnet) "
             "below them; then Infra (vcpkg-registry, benchmarks, the deferred swarm-web-ui, sim-containers, sim-tools); "
             "Others (this site, ns3-upstream-report, .github) and AI (swarm-mcp, skills) at the bottom. "
-            "The five released protocols link the ns-3 module of swarm-adapter-ns3, which builds on swarm-core's "
+            "AntHocNet, ARA, BeeAdHoc, Termite, HOPNET and BeeSensor link the ns-3 module of swarm-adapter-ns3, which builds on swarm-core's "
             "release, and register as arms in sim-tools (AntHocNet runs its benchmarks on its harness); "
+            "POSANT and Q-Swarm have a core on swarm-core and no ns-3 module yet; "
             "swarm-routingd and swarm-adapter-omnet will use swarm-core's ports; vcpkg-registry ports swarm-core; "
             "swarm-adapter-ns3 and sim-tools build and run inside the sim-containers images, where swarm-web-ui will "
             "run scenarios too; sim-tools writes verdicts into benchmarks; ns3-upstream-report carries sim-tools' "

@@ -187,111 +187,41 @@
         "ARA (Güneş, Sorges & Bouazizi, 2002) is the lean ancestor in the family. Route discovery floods a **forward ant (FANT)** from the source; every node it reaches records pheromone back towards the source. The destination answers with a **backward ant (BANT)**, which sets up pheromone towards the destination on the way back.",
         "After discovery there are no maintenance ants: **data packets themselves reinforce** the pheromone of the links they use, and pheromone **evaporates** over time, so unused routes fade. Duplicate packets are detected by sequence number to stop loops, and a broken link makes the node try another next hop before reporting a route error upstream.",
         "Here ARA is a standalone protocol on the org's hexagonal pattern: a fresh simulator-agnostic `core/` on `swarm-core` and the ns-3 module `ara`, which replaces AntHocNet's `ara` comparator arm. The core implements route discovery, data reinforcement, and duplicate errors with route-failure backtracking (§3.2–3.3), reported through swarm-core's router observer; the adapter carries them out.",
-        "Of the three comparator gates it clears two: the fidelity sheet, which sources each parameter from the paper or marks it a repository choice, and the per-PR delivery smoke. The third, an anchor reproducing a paper's trend against AODV, **misses** twice: the 2002 paper's (three pre-registered runs, v0.2.0) and the 2003 version's (v0.3.0, every 2003 mechanism its core has switched on; the MAC-Tap, absent, is a recorded deviation), each read in a written infeasibility verdict with its raw cells in the repository, so ARA's delivery numbers are not presented as a reproduction of either paper."
+        "Of the three comparator gates it clears two: the fidelity sheet, which sources each parameter from the paper or marks it a repository choice, and the per-PR delivery smoke. The third, an anchor reproducing a paper's trend against AODV, **misses** twice: the 2002 paper's (three pre-registered runs, v0.2.0) and the 2003 version's (v0.3.0, every 2003 mechanism its core has switched on; the MAC-Tap, absent, is a recorded deviation), each read in a written infeasibility verdict with its raw cells in the repository, so ARA's delivery numbers are not presented as a reproduction of either paper.",
+        "**The ant header's wire format and the API are frozen**: `docs/wire-format.md` describes every byte, `docs/api-surface.txt` records the public surface of `core/` and of the ns-3 module, a required check fails a change to it without a breaking mark, and `docs/api-policy.md` says how an item is retired. The header reserves no room for authentication: a secured profile would be a new version byte and a new major."
       ],
       "links": [
-        [
-          "Play in the browser",
-          "/ARA/"
-        ],
-        [
-          "Repository",
-          "https://github.com/swarm-routing/ARA"
-        ],
-        [
-          "Anchor verdict (2002)",
-          "https://github.com/swarm-routing/ARA/blob/v0.2.0/docs/benchmarks/v0.2.0-anchor.md"
-        ],
-        [
-          "Anchor verdict (2003)",
-          "https://github.com/swarm-routing/ARA/blob/v0.5.0/docs/benchmarks/v0.3.0-anchor.md"
-        ],
-        [
-          "Epic ARA#3",
-          "https://github.com/swarm-routing/ARA/issues/3"
-        ],
-        [
-          "Install guide",
-          "https://github.com/swarm-routing/ARA/blob/v0.5.0/docs/install.md"
-        ]
+        ["Play in the browser", "/ARA/"],
+        ["Repository", "https://github.com/swarm-routing/ARA"],
+        ["Anchor verdict (2002)", "https://github.com/swarm-routing/ARA/blob/v1.0.0/docs/benchmarks/v0.2.0-anchor.md"],
+        ["Anchor verdict (2003)", "https://github.com/swarm-routing/ARA/blob/v1.0.0/docs/benchmarks/v0.3.0-anchor.md"],
+        ["Epic ARA#3", "https://github.com/swarm-routing/ARA/issues/3"],
+        ["Install guide", "https://github.com/swarm-routing/ARA/blob/v1.0.0/docs/install.md"],
+        ["API policy", "https://github.com/swarm-routing/ARA/blob/v1.0.0/docs/api-policy.md"]
       ],
       "facts": [
-        [
-          "Paper",
-          "Güneş, Sorges & Bouazizi, ICPP Workshops 2002"
-        ],
-        [
-          "ns-3 module",
-          "ara, on swarm-core"
-        ],
-        [
-          "Promotes",
-          "AntHocNet's ara comparator arm (GPL-2.0-only)"
-        ],
-        [
-          "Licence split",
-          "core/ written fresh (dual); ns3/ may reuse the arm"
-        ],
-        [
-          "Gates",
-          "fidelity sheet and delivery smoke cleared; anchor missed for the 2002 and the 2003 version (written infeasibility verdicts)"
-        ]
+        ["Paper", "Güneş, Sorges & Bouazizi, ICPP Workshops 2002"],
+        ["ns-3 module", "ara, on swarm-core"],
+        ["Promotes", "AntHocNet's ara comparator arm (GPL-2.0-only)"],
+        ["Licence split", "core/ written fresh (dual); ns3/ may reuse the arm"],
+        ["Gates", "fidelity sheet and delivery smoke cleared; anchor missed for the 2002 and the 2003 version (written infeasibility verdicts)"],
+        ["API", "wire format and API frozen (docs/api-policy.md)"]
       ],
       "tree": [
-        [
-          "core/",
-          "simulator-agnostic algorithm + unit tests (no ns-3 headers): ants, trails, data reinforcement, backtracking; installs as the CMake package ara-core, on swarm-core's vcpkg port",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ns3/",
-          "contrib module ara: header codec, adapter (core::Config's fields as attributes), helper, routing-bench arm, examples, test suite",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/",
-          "fidelity.md (paper section -> implementation), benchmarks/ (each anchor's verdict), install.md (the vcpkg port ara-core and the ns-3 module)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "results/cells/",
-          "the raw cells of each pre-registered run, as ns3-campaign collected them",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/bench/",
-          "campaign plans, the plan-dependency check, the anchor's reported metrics",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          ".github/workflows/",
-          "core/ alone, ns3/ on reusable-ns3-ci, the swarm-core pin, the benchmark cell",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "swarm-core.lock",
-          "the swarm-core release core/ builds on",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "vcpkg.json, vcpkg-configuration.json",
-          "core/'s dependency on swarm-core's vcpkg port, from the org's registry",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["core/", "simulator-agnostic algorithm + unit tests (no ns-3 headers): ants, trails, data reinforcement, backtracking; installs as the CMake package ara-core, on swarm-core's vcpkg port", "MIT OR GPL-2.0-only", "present"],
+        ["ns3/", "contrib module ara: header codec, adapter (core::Config's fields as attributes), helper, routing-bench arm, examples, test suite", "GPL-2.0-only", "present"],
+        ["docs/", "fidelity.md (paper section -> implementation), wire-format.md, api-policy.md and api-surface.txt (the frozen format and API), benchmarks/ (each anchor's verdict), install.md (the vcpkg port ara-core and the ns-3 module), roadmap.md", "GPL-2.0-only", "present"],
+        ["results/cells/", "the raw cells of each pre-registered run, as ns3-campaign collected them", "GPL-2.0-only", "present"],
+        ["tools/api_surface.py", "writes and checks docs/api-surface.txt, the API record", "MIT OR GPL-2.0-only", "present"],
+        ["tools/bench/", "campaign plans, the plan-dependency check, the anchor's reported metrics", "MIT OR GPL-2.0-only", "present"],
+        [".github/workflows/", "core/ alone, ns3/ on reusable-ns3-ci, the swarm-core pin, the benchmark cell", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
+        ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "ARA AGENTS.md at v0.5.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/ARA/blob/v0.5.0/AGENTS.md"
-        ]
+        ["ARA AGENTS.md at v1.0.0: what the repository is, its layout", "https://github.com/swarm-routing/ARA/blob/v1.0.0/AGENTS.md"],
+        ["ARA docs/api-policy.md at v1.0.0: what is frozen and how it changes", "https://github.com/swarm-routing/ARA/blob/v1.0.0/docs/api-policy.md"],
+        ["ARA CHANGELOG.md at v1.0.0: the freeze, the gates, the header without authentication", "https://github.com/swarm-routing/ARA/blob/v1.0.0/CHANGELOG.md"]
       ]
     },
     {
@@ -423,98 +353,43 @@
       "tagline": "Routing by stigmergy: the pheromone rides inside the data packets themselves.",
       "summary": [
         "Termite (Roth & Wicker; GLOBECOM 2003, SIDM 2005, Roth's 2005 dissertation) has **no control ants**. Every data packet carries routing state: as a packet arrives, the receiving node strengthens its pheromone towards the packet's **source** through the neighbour it came from. Traffic in one direction builds the routes for traffic in the other.",
-        "Forwarding is **randomised multipath**: the next hop is drawn in proportion to pheromone, never back over the link a packet arrived on, and pheromone **decays** periodically, so the table tracks a moving topology. A packet for a destination a node holds no pheromone for is buffered while **route requests** random-walk until they reach a node with pheromone for it, and the reply lays the trail back; a packet whose only neighbour is the one it came from is dropped (the bounce back to the previous hop is a default-off option). Hellos find a first neighbour and seeds advertise their origin, so a fresh network delivers. Each of these choices is in the fidelity sheet, read from the dissertation's chapter 4, with every deviation and repo choice marked.",
-        "The simulator-free `core/` (on swarm-core's dual-licensed primitives) holds chapter 4: the deposit on every packet, promiscuous reception, the duplicate list of forwarded IDs, the forwarding rule, decay, route requests and replies, hello, seed, the resend of a packet the MAC could not deliver, and the versioned packet header. The ns-3 module `termite` carries it out on swarm-core's `SwarmRoutingBase`, and the browser game plays the same `core/` at the commit the site pins. It was written only after AntHocNet's Termite arm, which missed its anchor in v2.5.0 (trend right, confidence intervals spanning zero), had its miss analysis pre-registered (Termite#5)."
+        "Forwarding is **randomised multipath**: the next hop is drawn in proportion to pheromone, never back over the link a packet arrived on, and pheromone **decays** periodically, so the table tracks a moving topology. A packet for a destination a node holds no pheromone for is buffered while **route requests** random-walk until they reach a node with pheromone for it, and the reply lays the trail back; a packet whose only neighbour is the one it came from is dropped (the bounce back to the previous hop is a default-off option). Hellos find a first neighbour and seeds advertise their origin, so a fresh network delivers. A packet the MAC could not deliver is resent through another neighbour. Each of these choices is in the fidelity sheet, read from the dissertation's chapter 4 and, for the deposit, the sensitivity and the dead end, the 2003 paper, with every deviation and repo choice marked.",
+        "The simulator-free `core/` (on swarm-core's dual-licensed primitives) holds chapter 4: the deposit on every packet, promiscuous reception, the duplicate list of forwarded IDs, the forwarding rule, decay, route requests and replies, hello, seed, the resend of a packet the MAC could not deliver, and the versioned packet header. The ns-3 module `termite` carries it out on swarm-core's `SwarmRoutingBase`, and the browser game plays the same `core/` at the commit the site pins.",
+        "**Termite clears the three comparator gates**: the fidelity sheet, the per-PR delivery smoke, and an anchor that reproduces the dissertation's trend with node speed, at a field and speeds scaled up together. That verdict stands under an amendment to its pre-registration (Termite#5), accepted before the run it judges: path length is read relative to AODV in the same cells, where the first rule had read the wrong way. AntHocNet's earlier Termite arm had missed the anchor in its v2.5.0; a run on that arm does not support the hypothesis that the arm itself caused the miss."
       ],
       "links": [
-        [
-          "Play in the browser",
-          "/Termite/"
-        ],
-        [
-          "Repository",
-          "https://github.com/swarm-routing/Termite"
-        ],
-        [
-          "Fidelity sheet",
-          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/docs/fidelity.md"
-        ],
-        [
-          "Anchor-miss pre-registration Termite#5",
-          "https://github.com/swarm-routing/Termite/issues/5"
-        ],
-        [
-          "Plan .github#51",
-          "https://github.com/swarm-routing/.github/issues/51"
-        ]
+        ["Play in the browser", "/Termite/"],
+        ["Repository", "https://github.com/swarm-routing/Termite"],
+        ["Fidelity sheet", "https://github.com/swarm-routing/Termite/blob/v0.2.0/docs/fidelity.md"],
+        ["Anchor pre-registration Termite#5", "https://github.com/swarm-routing/Termite/issues/5"],
+        ["Epic Termite#3", "https://github.com/swarm-routing/Termite/issues/3"],
+        ["Install guide", "https://github.com/swarm-routing/Termite/blob/v0.2.0/docs/install.md"]
       ],
       "facts": [
-        [
-          "Sources",
-          "Roth & Wicker 2003/2005; Roth, Cornell 2005"
-        ],
-        [
-          "Ants",
-          "none: pheromone is deposited by data packets"
-        ],
-        [
-          "Packet types",
-          "data, hello, seed, RREQ, RREP (ch. 4)"
-        ],
-        [
-          "Forwarding",
-          "randomised multipath over pheromone, never back over the arrival link"
-        ],
-        [
-          "Core",
-          "C++23, on swarm-core's primitives (its vcpkg port, at the release swarm-core.lock names); ns-3 module termite"
-        ]
+        ["Sources", "Roth & Wicker 2003/2005; Roth, Cornell 2005"],
+        ["Ants", "none: pheromone is deposited by data packets"],
+        ["Packet types", "data, hello, seed, RREQ, RREP (ch. 4)"],
+        ["Forwarding", "randomised multipath over pheromone, never back over the arrival link"],
+        ["Core", "C++23, on swarm-core's primitives (its vcpkg port, at the release swarm-core.lock names); ns-3 module termite"],
+        ["Gates", "fidelity sheet, delivery smoke and anchor cleared (the anchor under Amendment 1 of its pre-registration)"]
       ],
       "tree": [
-        [
-          "core/",
-          "simulator-agnostic algorithm on swarm-core's primitives: config (ch. 4 constants), packet header and wire format, router + unit tests",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ns3/",
-          "contrib module termite: header codec, adapter, helper, examples, test suite",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/fidelity.md",
-          "the fidelity sheet: dissertation section → implementation, parameters with sources, deviations and repo choices",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/adr/",
-          "architecture decisions (template)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "Makefile",
-          "the org's standard targets: build, test, lint, format, check",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["core/", "simulator-agnostic algorithm on swarm-core's primitives: config (ch. 4 constants), packet header and wire format, router + unit tests; installs as the CMake package termite-core", "MIT OR GPL-2.0-only", "present"],
+        ["ns3/", "contrib module termite: header codec, adapter (core::Config's fields as attributes), helper, routing-bench arm, example, test suite", "GPL-2.0-only", "present"],
+        ["docs/fidelity.md", "the fidelity sheet: dissertation section → implementation, parameters with sources, deviations and repo choices, the anchor of record", "GPL-2.0-only", "present"],
+        ["docs/", "observer.md (what the core reports), install.md, architecture.md, configuration.md, roadmap.md (the release ladder), references.bib, adr/, rcapa/", "GPL-2.0-only", "present"],
+        ["results/cells/", "the raw cells of the anchor run and of the run on AntHocNet's former arm, with their readings", "GPL-2.0-only", "present"],
+        ["tools/bench/*.py", "the scripted readings of the runs", "MIT OR GPL-2.0-only", "present"],
+        ["tools/bench/", "the campaign plans", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
+        ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"],
+        ["Makefile", "the org's standard targets: build, test, lint, format, check", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "M. Roth, S. Wicker, Termite: ad-hoc networking with stigmergy, IEEE GLOBECOM 2003; M. Roth, PhD dissertation, Cornell University, 2005.",
-          ""
-        ],
-        [
-          "Termite AGENTS.md at eb5d620 (the commit protocols.lock pins, after v0.1.0): what the repository is, its layout",
-          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/AGENTS.md"
-        ],
-        [
-          "Termite docs/fidelity.md at eb5d620: chapter 4, row by row",
-          "https://github.com/swarm-routing/Termite/blob/eb5d620132c0022e5930e9b5d22810ada55fb201/docs/fidelity.md"
-        ]
+        ["M. Roth, S. Wicker, Termite: ad-hoc networking with stigmergy, IEEE GLOBECOM 2003; M. Roth, PhD dissertation, Cornell University, 2005.", ""],
+        ["Termite AGENTS.md at v0.2.0: what the repository is, its layout", "https://github.com/swarm-routing/Termite/blob/v0.2.0/AGENTS.md"],
+        ["Termite docs/fidelity.md at v0.2.0: chapter 4 row by row, the anchor of record", "https://github.com/swarm-routing/Termite/blob/v0.2.0/docs/fidelity.md"],
+        ["Termite CHANGELOG.md at v0.2.0: the three gates, the amendment", "https://github.com/swarm-routing/Termite/blob/v0.2.0/CHANGELOG.md"]
       ]
     },
     {
@@ -634,28 +509,35 @@
       "glyph": "compass",
       "tagline": "Position-based ant colony routing for geographic and 3D networks: UAV swarms, FANETs, outdoor meshes.",
       "summary": [
-        "POSANT (position-based ant colony routing) will be a standalone swarm routing protocol for geographic and 3D networks: UAV swarms, FANETs and GPS-equipped outdoor meshes. Its ants use positions, read through swarm-core's `ILocationProvider` port, and directional zoning in 2D and 3D.",
-        "**Planned and deferred** (ROADMAP decision 23, phase 3b): nothing is built yet, and a fidelity sheet may come first, with no code. Like every protocol here it will be a simulator-free `core/` on swarm-core (`MIT OR GPL-2.0-only`) with its ns-3 module (`GPL-2.0-only`)."
+        "POSANT (Kamali & Opatrny, 2007 and 2008) is a reactive ant-colony algorithm that uses **node positions**, here a standalone protocol for geographic and 3D networks: UAV swarms, FANETs and GPS-equipped outdoor meshes. Seen from a node, its neighbours fall into three **zones** by their angle to the destination; the source launches forward ants into each zone, and a new trail starts with more pheromone the nearer its zone points to the destination.",
+        "A forward ant leaves its previous hop in a back-routing table at every node, and the **backward ant** the destination answers with follows that table home, depositing pheromone by path length and zone. Data packets draw their next hop in proportion to pheromone, and every trail evaporates at regular intervals. Zones are planar in the source; in 3D they become cones about the line to the destination, a stated repository choice.",
+        "The simulator-free `core/` holds this as a **v0 from secondary sources**: neither POSANT paper has been read yet, so the fidelity sheet and the core follow the first author's open master's thesis and an open review, and no row claims fidelity to the papers. It takes a node's own position and the destination's through swarm-core's experimental location ports, and its neighbours' from POSANT's own versioned header. The gates every comparator arm clears (org golden rule 6: a sheet from the paper, the per-PR delivery smoke, an anchor reproducing the paper's trend) are still open, so no number from it is a benchmark result. There is no ns-3 module yet."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/POSANT"],
+        ["Fidelity sheet", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/docs/fidelity.md"],
         ["Plan POSANT#3", "https://github.com/swarm-routing/POSANT/issues/3"],
-        ["ROADMAP: architecture and migration", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["Release ladder", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/docs/roadmap.md"]
       ],
       "facts": [
+        ["Papers", "Kamali & Opatrny, ICWMC 2007; Journal of Networks 2008 (not read yet)"],
+        ["Built from", "Kamali's master's thesis (Concordia, 2007), cross-checked against an open review"],
         ["Networks", "geographic and 3D: UAV swarms, FANETs, outdoor meshes"],
-        ["Port", "ILocationProvider (swarm-core)"],
-        ["Layer", "3. Protocols"],
-        ["State", "deferred (decision 23); no code yet"]
+        ["Ports", "ILocationProvider, ILocationService (swarm-core, experimental)"],
+        ["Core", "C++23, the CMake package posant-core (posant::core), on swarm-core; no ns-3 module yet"]
       ],
       "tree": [
-        ["core/", "the simulator-free algorithm on swarm-core", "MIT OR GPL-2.0-only", "planned"],
-        ["docs/", "adr/, development.md, rcapa/, references.bib", "GPL-2.0-only", "present"]
+        ["core/", "the v0 router, simulator-agnostic, + unit tests: parameters (each naming its fidelity row), zones in 2D and 3D, the versioned wire header, one node's ants, pheromone and tables; installs as the CMake package posant-core", "MIT OR GPL-2.0-only", "present"],
+        ["ns3/", "the ns-3 contrib module (POSANT#3)", "GPL-2.0-only", "planned"],
+        ["docs/", "fidelity.md (source → implementation, every row a secondary source or a repo choice), roadmap.md (the release ladder), references.bib, install.md, architecture.md, configuration.md, adr/, rcapa/", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
+        ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        ["POSANT AGENTS.md: what the repository is", "https://github.com/swarm-routing/POSANT/blob/main/AGENTS.md"],
-        ["POSANT LICENSING.md", "https://github.com/swarm-routing/POSANT/blob/main/LICENSING.md"],
-        ["swarm-routing ROADMAP.md: the four layers, phase 3b and decision 23", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["POSANT AGENTS.md at v0.1.0: what the repository is, its layout", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/AGENTS.md"],
+        ["POSANT docs/fidelity.md at v0.1.0: every mechanism with its source", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/docs/fidelity.md"],
+        ["POSANT CHANGELOG.md at v0.1.0: a v0 from secondary sources, released before the gates", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/CHANGELOG.md"],
+        ["POSANT LICENSING.md", "https://github.com/swarm-routing/POSANT/blob/v0.1.0/LICENSING.md"]
       ]
     },
     {
@@ -667,28 +549,36 @@
       "glyph": "skep",
       "tagline": "Honeybee-inspired, energy-aware convergecast routing for wireless sensor networks.",
       "summary": [
-        "BeeSensor will be the honeybee-inspired, energy-aware routing protocol for wireless sensor networks, as a standalone swarm routing protocol: many-to-one **convergecast** to a sink, its paths scored through swarm-core's `IEnergyProvider` port, reusing the energy-aware patterns of BeeAdHoc.",
-        "**Planned and deferred** (ROADMAP decision 23, phase 3b): nothing is built yet, and a fidelity sheet may come first, with no code. Like every protocol here it will be a simulator-free `core/` on swarm-core (`MIT OR GPL-2.0-only`) with its ns-3 module (`GPL-2.0-only`)."
+        "BeeSensor (Saleem, Ullah & Farooq; EvoWorkshops 2007, Information Sciences 2012) is the honeybee-inspired, energy-aware routing protocol for wireless sensor networks, here a standalone protocol for many-to-one **convergecast** to a sink. It comes from the same group and lineage as BeeAdHoc, adapted from mobile ad hoc networks to sensor networks.",
+        "Four agents do the work. **Packers** hold data packets until a forager can take them; a source with an event and no route floods a **forward scout** that already carries the event; the sink turns it into a **backward scout**, which lays the path home and records the least energy left on it; **foragers** then carry data along a path the source draws at random, weighted by hops and that energy; **swarms** bring foragers back from the sink. There are no hello and no route-error messages: a path lives while it has foragers.",
+        "The simulator-free `core/` holds all four as a **v0 from public secondary sources**: both papers are closed-access and unread, so every row of the fidelity sheet is a secondary source or a repository choice, and none claims fidelity to the papers. The ns-3 module `beesensor` carries it out on the shared `SwarmRoutingBase`, reads the node's battery through swarm-core's `IEnergy` port, and registers an arm in sim-tools' harness, with a per-PR delivery smoke. The gates every comparator arm clears (org golden rule 6: a sheet from the paper, the per-PR delivery smoke, an anchor reproducing the paper's trend) are still open, so no number from it is a benchmark result."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/BeeSensor"],
+        ["Fidelity sheet", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/docs/fidelity.md"],
         ["Plan BeeSensor#3", "https://github.com/swarm-routing/BeeSensor/issues/3"],
-        ["ROADMAP: architecture and migration", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["Release ladder", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/docs/roadmap.md"]
       ],
       "facts": [
+        ["Papers", "Saleem & Farooq, EvoWorkshops 2007; Saleem, Ullah & Farooq, Information Sciences 2012 (not read yet)"],
         ["Networks", "wireless sensor networks, convergecast to a sink"],
-        ["Port", "IEnergyProvider (swarm-core)"],
-        ["Layer", "3. Protocols"],
-        ["State", "deferred (decision 23); no code yet"]
+        ["Agents", "packers, scouts, foragers, swarms"],
+        ["Port", "IEnergy (swarm-core)"],
+        ["Core", "C++23, the CMake package beesensor-core, on swarm-core; ns-3 module beesensor"]
       ],
       "tree": [
-        ["core/", "the simulator-free algorithm on swarm-core", "MIT OR GPL-2.0-only", "planned"],
-        ["docs/", "adr/, development.md, rcapa/, references.bib", "GPL-2.0-only", "present"]
+        ["core/", "the v0 algorithm, simulator-agnostic, + unit tests: constants (each citing its fidelity row), the versioned header of scouts, swarms and foragers, one node's state and decisions; installs as the CMake package beesensor-core", "MIT OR GPL-2.0-only", "present"],
+        ["ns3/", "contrib module beesensor: header codec, adapter on SwarmRoutingBase, helper, routing-bench arm, example, test suite", "GPL-2.0-only", "present"],
+        ["docs/", "fidelity.md (source → implementation, every row a secondary source or a repo choice), roadmap.md (the release ladder), references.bib, install.md, architecture.md, configuration.md, adr/, rcapa/", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
+        ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        ["BeeSensor AGENTS.md: what the repository is", "https://github.com/swarm-routing/BeeSensor/blob/main/AGENTS.md"],
-        ["BeeSensor LICENSING.md", "https://github.com/swarm-routing/BeeSensor/blob/main/LICENSING.md"],
-        ["swarm-routing ROADMAP.md: the four layers, phase 3b and decision 23", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["BeeSensor AGENTS.md at v0.1.0: what the repository is, its layout", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/AGENTS.md"],
+        ["BeeSensor docs/fidelity.md at v0.1.0: every mechanism with its source", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/docs/fidelity.md"],
+        ["BeeSensor CHANGELOG.md at v0.1.0: a v0 from secondary sources, the ns-3 module, released before the gates", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/CHANGELOG.md"],
+        ["BeeSensor ns3/ at v0.1.0: the module, its helper and arm", "https://github.com/swarm-routing/BeeSensor/tree/v0.1.0/ns3"],
+        ["BeeSensor LICENSING.md", "https://github.com/swarm-routing/BeeSensor/blob/v0.1.0/LICENSING.md"]
       ]
     },
     {
@@ -700,28 +590,35 @@
       "glyph": "maze",
       "tagline": "Q-routing with energy-aware updates and Boltzmann next-hop selection: a learned comparator.",
       "summary": [
-        "Q-Swarm brings lightweight on-node reinforcement learning into the colony: **Q-routing** with energy-aware Bellman updates and **Boltzmann** next-hop selection, bridging classic pheromone tables with learning, so the swarm protocols are benchmarked against a learned comparator.",
-        "**Planned and deferred** (ROADMAP decision 23, phase 3b): nothing is built yet, and a fidelity sheet may come first, with no code. Like every protocol here it will be a simulator-free `core/` on swarm-core (`MIT OR GPL-2.0-only`) with its ns-3 module (`GPL-2.0-only`)."
+        "Q-Swarm brings lightweight on-node reinforcement learning into the colony: **Q-routing** with energy-aware Bellman updates and **Boltzmann** next-hop selection, bridging classic pheromone tables with learning, so the swarm protocols are benchmarked against a learned one.",
+        "Each node keeps one Q-value per neighbour on the way to the sink. After a send it updates that value from the neighbour's own best value and a reward that charges for the **energy** both ends have spent and for lack of progress; the next hop is then drawn at random, favouring higher Q-values, so a node keeps exploring. Neighbours learn each other's values from a small versioned control header.",
+        "The simulator-free `core/` is a **v0 from public sources**: the energy-aware update is QLFR's (Zhou, Cao & Xiang, 2021), the Boltzmann choice from Kaelbling, Littman & Moore's 1996 survey, and every value in the fidelity sheet is cited or marked a repository choice. Q-Swarm **names no paper to reproduce yet**, so it claims no paper fidelity. The gates every comparator arm clears (org golden rule 6: a sheet from the paper, the per-PR delivery smoke, an anchor reproducing the paper's trend) are still open, so no number from it is a benchmark result. There is no adapter yet; plain Q-routing (Boyan & Littman, 1993) stays a comparator in sim-tools."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/Q-Swarm"],
+        ["Fidelity sheet", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/docs/fidelity.md"],
         ["Plan Q-Swarm#3", "https://github.com/swarm-routing/Q-Swarm/issues/3"],
-        ["ROADMAP: architecture and migration", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["Release ladder", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/docs/roadmap.md"]
       ],
       "facts": [
+        ["Sources", "Zhou, Cao & Xiang, IEEE IoT Journal 2021 (QLFR); Kaelbling, Littman & Moore, JAIR 1996"],
         ["Method", "Q-routing, Boltzmann next-hop selection"],
         ["Updates", "energy-aware Bellman updates"],
-        ["Role", "a learned comparator for the swarm protocols"],
-        ["State", "deferred (decision 23); no code yet"]
+        ["Port", "IEnergy (swarm-core)"],
+        ["Core", "C++23, the CMake package q-swarm-core (qswarm::core), on swarm-core; no adapter yet"]
       ],
       "tree": [
-        ["core/", "the simulator-free algorithm on swarm-core", "MIT OR GPL-2.0-only", "planned"],
-        ["docs/", "adr/, development.md, rcapa/, references.bib", "GPL-2.0-only", "present"]
+        ["core/", "the v0 learner, simulator-agnostic, + unit tests: constants (each naming its fidelity row), the energy-aware reward, the bounded Q-table with its Bellman update and Boltzmann choice, the versioned control header; installs as the CMake package q-swarm-core", "MIT OR GPL-2.0-only", "present"],
+        ["ns3/", "the ns-3 contrib module (Q-Swarm#3)", "GPL-2.0-only", "planned"],
+        ["docs/", "fidelity.md (source → implementation, every row cited or a repo choice), roadmap.md (the release ladder), references.bib, install.md, architecture.md, configuration.md, adr/, rcapa/", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release core/ builds on", "GPL-2.0-only", "present"],
+        ["vcpkg.json, vcpkg-configuration.json", "core/'s dependency on swarm-core's vcpkg port, from the org's registry", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        ["Q-Swarm AGENTS.md: what the repository is", "https://github.com/swarm-routing/Q-Swarm/blob/main/AGENTS.md"],
-        ["Q-Swarm LICENSING.md", "https://github.com/swarm-routing/Q-Swarm/blob/main/LICENSING.md"],
-        ["swarm-routing ROADMAP.md: the four layers, phase 3b and decision 23", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
+        ["Q-Swarm AGENTS.md at v0.1.0: what the repository is, its layout", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/AGENTS.md"],
+        ["Q-Swarm docs/fidelity.md at v0.1.0: every mechanism with its source", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/docs/fidelity.md"],
+        ["Q-Swarm CHANGELOG.md at v0.1.0: a v0 from public sources, released before the gates", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/CHANGELOG.md"],
+        ["Q-Swarm LICENSING.md", "https://github.com/swarm-routing/Q-Swarm/blob/v0.1.0/LICENSING.md"]
       ]
     },
     {
@@ -1880,9 +1777,9 @@
       "packages": [
         "core/",
         "ns3/ module ara",
-        "docs/ (fidelity.md, benchmarks/, install.md)",
+        "docs/ (fidelity.md, wire-format.md, api-policy.md, benchmarks/)",
         "results/cells/",
-        "tools/bench/"
+        "tools/ (api_surface.py, bench/)"
       ],
       "licence": "core/, tools/: MIT OR GPL-2.0-only; ns3/, docs/, results/: GPL-2.0-only"
     },
@@ -1910,9 +1807,11 @@
       "packages": [
         "core/ (on swarm-core's primitives)",
         "ns3/ module termite",
-        "docs/fidelity.md, docs/adr/, Makefile"
+        "docs/ (fidelity.md, observer.md, install.md)",
+        "results/cells/",
+        "tools/bench/"
       ],
-      "licence": "core/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
+      "licence": "core/, tools/bench/*.py: MIT OR GPL-2.0-only; rest GPL-2.0-only"
     },
     {
       "repo": "HOPNET",
@@ -1933,10 +1832,11 @@
       "visibility": "public",
       "layer": "3. Protocols",
       "space": "POSANT",
-      "deferred": true,
-      "role": "position-based ant colony routing for geographic and 3D networks (UAVs, FANETs)",
+      "role": "position-based ant colony routing for geographic and 3D networks (UAVs, FANETs): a v0 core from secondary sources, no ns-3 module yet",
       "packages": [
-        "fidelity sheet only (planned)"
+        "core/ (CMake package posant-core, on swarm-core)",
+        "docs/ (fidelity.md, roadmap.md)",
+        "ns3/ (planned)"
       ],
       "licence": "core/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
     },
@@ -1945,10 +1845,11 @@
       "visibility": "public",
       "layer": "3. Protocols",
       "space": "BeeSensor",
-      "deferred": true,
-      "role": "honeybee-inspired, energy-aware convergecast routing for wireless sensor networks",
+      "role": "honeybee-inspired, energy-aware convergecast routing for wireless sensor networks: a v0 core from secondary sources and its ns-3 module",
       "packages": [
-        "fidelity sheet only (planned)"
+        "core/ (CMake package beesensor-core, on swarm-core)",
+        "ns3/ module beesensor",
+        "docs/ (fidelity.md, roadmap.md)"
       ],
       "licence": "core/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
     },
@@ -1957,10 +1858,11 @@
       "visibility": "public",
       "layer": "3. Protocols",
       "space": "Q-Swarm",
-      "deferred": true,
-      "role": "Q-routing with energy-aware updates and Boltzmann next-hop selection, a learned comparator",
+      "role": "Q-routing with energy-aware updates and Boltzmann next-hop selection, a learned protocol beside the swarm ones: a v0 core from public sources, no adapter yet",
       "packages": [
-        "fidelity sheet only (planned)"
+        "core/ (CMake package q-swarm-core, on swarm-core)",
+        "docs/ (fidelity.md, roadmap.md)",
+        "ns3/ (planned)"
       ],
       "licence": "core/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
     },
@@ -2134,7 +2036,7 @@
     ],
     "later": [
       "Phase 2: the vertical slice, AntHocNet on ns-3 and on the Linux daemon swarm-routingd",
-      "Phase 3b: the new protocols POSANT, BeeSensor and Q-Swarm (fidelity sheets may continue, no code)",
+      "Phase 3b: the new protocols POSANT, BeeSensor and Q-Swarm past their v0 cores from public sources (allowed since 2026-11-24, decision 23 as amended): the papers, the adapters still missing and the three gates",
       "swarm-web-ui, the workbench",
       "The other simulators: CORE/EMANE and Shadow on swarm-routingd; OMNeT++ through swarm-adapter-omnet (decision 24), after ns-3 and Linux parity (decision 8)"
     ]
