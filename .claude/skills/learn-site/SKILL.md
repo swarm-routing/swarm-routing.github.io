@@ -21,7 +21,7 @@ description: Build, test and screenshot AntHocNet's learn site (the WebAssembly 
 > source "$EMSDK/emsdk_env.sh"                       # emsdk 4.0.10
 > AHN="${AHN_SRC:-$PWD/build/src/AntHocNet}"         # the checkout tools/build-site.sh overlays
 > tools/build-site.sh build/site                     # hub + AntHocNet game, docs, API; both crawls
-> (cd "$AHN" && web/test/parity.sh 120 "1 2 7 42")
+> (cd "$AHN" && FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42")
 > PW="${PW:-$HOME/.cache/ahn-node}"                  # the browser tools from Setup below
 > (cd "$PW" && node "$OLDPWD/site/anthocnet/test/smoke.mjs" "$OLDPWD/build/site/AntHocNet" \
 >   && node "$OLDPWD/test/hub-smoke.mjs" "$OLDPWD/build/site")
@@ -83,7 +83,7 @@ scripts find it, or take `CHROMIUM=<path>`. Never run `playwright install` there
 ## The loop
 
 ```bash
-web/test/parity.sh 120 "1 2 7 42"                  # 1. parity (the gate CI runs)
+FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42"                  # 1. parity (the gate CI runs)
 web/build-pages.sh web/build-site                   # 2. game + docs + API (needs mkdocs-material, doxygen)
 python3 tools/checks/check-site.py web/build-site   # 2b. crawl: links, assets, anchors, top bar
 (cd "$PW" && node "$OLDPWD/web/test/smoke.mjs" "$OLDPWD/web/build-site")   # 3. smoke + a11y on all three
