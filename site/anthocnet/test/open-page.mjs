@@ -13,7 +13,8 @@
 /** Open `url` and wait until `ready` (a selector) is visible.
  *  @param {object} o attempts: how often to open it in all; pause: ms between two; timeout: ms to wait for `ready`;
  *                    before: called before each attempt (reset what the caller records); log: where a fault is reported
- *  @returns {{ready: boolean, faults: string[], response: object|null}} of the last attempt */
+ *  @returns {{ready: boolean, faults: string[], error: string|null, response: object|null}} of the last attempt;
+ *            error: why the navigation itself failed (a timeout), and then the page is not ready */
 export async function openPage(p, url, ready, { attempts = 1, pause = 20000, timeout = 15000, before = () => {}, log = console.log } = {}) {
   const { origin } = new URL(url);
   let faults = [];
@@ -30,9 +31,10 @@ export async function openPage(p, url, ready, { attempts = 1, pause = 20000, tim
     for (let i = 1; ; i++) {
       faults = [];
       before();
-      const response = await p.goto(url).catch(() => null);
+      let error = null;
+      const response = await p.goto(url).catch((e) => { error = `navigation: ${e.message.split('\n')[0]}`; return null; });
       const up = await p.locator(ready).waitFor({ timeout }).then(() => true, () => false);
-      if (!faults.length || i >= attempts) return { ready: up, faults, response };
+      if (!faults.length || i >= attempts) return { ready: up && !error, faults, error, response };
       log(`attempt ${i} at ${url}: ${faults.slice(0, 5).join(' | ')}; opening it again`);
       await new Promise((ok) => setTimeout(ok, pause));
     }

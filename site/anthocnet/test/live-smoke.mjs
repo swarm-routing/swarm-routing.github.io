@@ -98,8 +98,8 @@ for (const [name, url] of [
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  const { response: r, ready: bar, faults } = await openPage(p, base + url, '.ahn-bar', { attempts: 3, before: () => { errors.length = 0; } });
-  const problems = [...(r && r.ok() ? [] : [`HTTP ${r ? r.status() : '?'}`]), ...(bar ? [] : ['no top bar']), ...own(errors).map((e) => 'page error: ' + e), ...faults];
+  const { response: r, ready: bar, faults, error } = await openPage(p, base + url, '.ahn-bar', { attempts: 3, before: () => { errors.length = 0; } });
+  const problems = [...(r && r.ok() ? [] : [`HTTP ${r ? r.status() : '?'}`]), ...(error ? [error] : bar ? [] : ['no top bar']), ...own(errors).map((e) => 'page error: ' + e), ...faults];
   if (problems.length) fail(`${name} (${url}): ${problems.join(' | ')}`);
   else console.log(`ok: ${name} — top bar, no page errors`);
   await p.close();

@@ -120,7 +120,7 @@ async function open(options, url = base, ready = '#hubPlay') {
     // Live, a page the CDN answered with a 5xx is opened again (#493); one that does not come up without one fails here.
     const r = await openPage(p, url, ready, { attempts: LIVE ? 3 : 1, before: () => { loaded = ''; errors.length = 0; } });
     if (!r.ready) {
-      fail(`${NAME}: ${ready} not shown at ${url}: ${[...new Set([...r.faults, ...errors])].join(' | ') || 'no failed request, no page error'}`);
+      fail(`${NAME}: ${ready} not ready at ${url}: ${[...new Set([...(r.error ? [r.error] : []), ...r.faults, ...errors])].join(' | ') || 'no failed request, no page error'}`);
       console.log(`${low} smoke: FAIL (${failed})`);
       process.exit(1);
     }
