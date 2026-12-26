@@ -163,7 +163,7 @@ function newWorker() {
 function failed(err) {
   if (worker) worker.terminate();
   worker = null; running = false; kitAsked = false;
-  if (KIT && snaps.size) $('expKit').disabled = false;
+  if (KIT && complete()) for (const id of ['expTake', 'expKit']) $(id).disabled = false;
   renderRun(); say(t('experiment.failed', { err }));
 }
 
@@ -177,7 +177,7 @@ function stale() {
   const kitOnly = !running && complete();
   worker.terminate();
   worker = null; running = false; kitAsked = false;
-  if (kitOnly) { $('expKit').disabled = true; $('expKitSay').textContent = t('experiment.staleKit'); return; }
+  if (kitOnly) { $('expKit').disabled = true; $('expTake').disabled = false; $('expKitSay').textContent = t('experiment.staleKit'); return; }
   done = 0;
   cells = cells.map((row) => row.map(() => null));
   $('expCsv').disabled = true;
@@ -295,7 +295,8 @@ function askKit() {
   const missing = seedList(spec).filter((s) => !snaps.has(s));
   if (!missing.length) { saveKit(); return; }
   kitAsked = true;
-  $('expKit').disabled = true;
+  // The value stays the one asked for until the kit is saved.
+  for (const id of ['expTake', 'expKit']) $(id).disabled = true;
   askScenes(missing);
 }
 
@@ -304,7 +305,7 @@ function saveKit() {
   const name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seeds${spec.seeds[0]}-${spec.seeds[1]}-ns3`;
   const bytes = zip(buildPairedKit(x.seeds.map(sceneOf), x).files, name);
   kitAsked = false;
-  $('expKit').disabled = false;
+  for (const id of ['expTake', 'expKit']) $(id).disabled = false;
   $('expKitSay').textContent = t('experiment.kitSaved', { file: `${name}.zip`, mb: num(bytes.length / 1e6, 1) });
   download(`${name}.zip`, 'application/zip', bytes);
 }

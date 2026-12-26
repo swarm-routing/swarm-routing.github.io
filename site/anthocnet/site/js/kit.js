@@ -9,8 +9,8 @@ import { t } from './i18n.js';
 
 /** Simulated seconds between position samples. */
 export const SAMPLE_STEP = 0.5;
-/** Samples kept (10 minutes at 0.5 s); a longer run exports its first 10. */
-export const MAX_SAMPLES = 1200;
+/** Samples kept (10 minutes at 0.5 s, both ends); a longer run exports its first 10. */
+export const MAX_SAMPLES = 1201;
 /** routing-compare's CBR packet size (bytes), so cbrBps = rate x 512. */
 const PACKET_BYTES = 64;
 const CHANNEL = ['disk', 'urban', 'isl'];
@@ -179,13 +179,14 @@ export function pairedScript(scene, x) {
       '  done'];
   return [
     '#!/usr/bin/env bash', // i18n-ok: a shell script
-    `# ${scene.title}: the default and the changed value on seeds ${x.seeds[0]}-${x.seeds[n - 1]} (${n}), paired, on ns-3.`, // i18n-ok: a shell script
-    '# Usage: NS3DIR=/path/to/ns-3 bash run.sh   (AntHocNet in contrib/, ns3-tool installed; see README.md)', // i18n-ok: a shell script
+    `# ${scene.title}: the default and the changed value on seeds ${x.seeds[0]}-${x.seeds[n - 1]} (${n}), as ns-3 runs ${first}-${last}, paired.`, // i18n-ok: a shell script
+    '# Usage: NS3DIR=/path/to/ns-3 bash run.sh   (AntHocNet in contrib/; see README.md)', // i18n-ok: a shell script
     'set -euo pipefail', // i18n-ok: a shell script
     'KIT=$(cd "$(dirname "$0")" && pwd)',
-    'command -v ns3-tool >/dev/null || { echo "ns3-tool is missing: pip install swarm-sim-tools" >&2; exit 1; }', // i18n-ok: a shell script
     'cd "${NS3DIR:?set NS3DIR to your ns-3 tree}"',
     'mkdir -p "$KIT/out"',
+    '# An earlier run\'s results go first: a run that stops halfway never leaves a pair from two runs.', // i18n-ok: a shell script
+    'rm -f "$KIT/out/default.txt" "$KIT/out/changed.txt"', // i18n-ok: a shell script
     '',
     'arm() {  # name, ns-3 attributes', // i18n-ok: a shell script
     ...body,
@@ -193,7 +194,13 @@ export function pairedScript(scene, x) {
     '}',
     'arm default ""', // i18n-ok: a shell script
     `arm changed "${x.attrs}"`, // i18n-ok: a shell script
-    'ns3-tool compare --proto anthocnet "$KIT/out/default.txt" "$KIT/out/changed.txt"', // i18n-ok: a shell script
+    '# The ready image has no ns3-tool: the verdict is then read outside it, from the same files.', // i18n-ok: a shell script
+    'if command -v ns3-tool >/dev/null; then', // i18n-ok: a shell script
+    '  ns3-tool compare --proto anthocnet "$KIT/out/default.txt" "$KIT/out/changed.txt"', // i18n-ok: a shell script
+    'else',
+    '  echo "Both arms are done. For the paired verdict, in this folder: pip install swarm-sim-tools"', // i18n-ok: a shell script
+    '  echo "  ns3-tool compare --proto anthocnet out/default.txt out/changed.txt"', // i18n-ok: a shell script
+    'fi',
     '',
   ].join('\n');
 }
@@ -218,7 +225,7 @@ export function buildPairedKit(scenes, x) {
   const seeds = { first: x.seeds[0], last: x.seeds[n - 1], n };
   const L = [`# ${r('title', { title: scenes[0].title })}`, '',
     q('from', { world: scenes[0].worldId, time: x.time, ...seeds }), '',
-    `- ${q('seeds', { ...seeds, run: first, runLast: first + n - 1 })}`, `- ${q('arms', { param: x.param, base: x.base, value: x.value, attrs: x.attrs })}`, '',
+    `- ${q(kind === 'isl' ? 'seedsSat' : 'seeds', { ...seeds, run: first, runLast: first + n - 1 })}`, `- ${q('arms', { param: x.param, base: x.base, value: x.value, attrs: x.attrs })}`, '',
     `## ${r('runH')}`, '', `1. ${r('step1')}`, `   - ${r('step1a')}`, `   - ${r('step1b')}`, `   - ${r('step1c')}`,
     `2. ${r('step2')}`, `3. ${q('tool')}`, `4. ${r('step3')}`, '', q('verdict'), '',
     '```bash', 'ns3-tool compare --proto anthocnet out/default.txt out/changed.txt', '```', '', q('cost', { runs: 2 * n }), '', // i18n-ok: a shell command

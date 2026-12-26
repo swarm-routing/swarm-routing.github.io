@@ -338,7 +338,10 @@ by seed (`--firstRun=<n> --runs=1`) and ends with `ns3-tool compare`, the
 paired verdict. The scene does not depend on the `Config` (the test checks
 it), so both arms replay the same files; they are recorded when the kit is
 asked for, about 6 MB for 20 seeds of 120 s. The satellite world has no
-trace: `leo-walker` runs the same seeds itself.
+trace: `leo-walker` draws its own traffic from each run number, the same in both
+arms, and the kit says so. The kit runs in AntHocNet's image
+(`ghcr.io/swarm-routing/anthocnet`) as its README tells; that image has no
+`ns3-tool`, so there `run.sh` ends by naming the verdict's command.
 
 `web/test/experiment.test.mjs` holds it: the mean and interval equal
 `stats_util.py`'s on fixed data sets (committed numbers produced by running

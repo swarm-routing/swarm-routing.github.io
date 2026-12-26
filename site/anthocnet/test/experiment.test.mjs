@@ -151,7 +151,7 @@ check('a pin is read only in the shape the build writes', lib.readPin(`${PIN} v9
 // --- 6. the ns-3 kit is the same comparison (#111) ------------------------------------------
 {
   const { useStrings } = await import(url('js/i18n.js'));
-  useStrings(JSON.parse(fs.readFileSync(path.join(root, 'i18n/en.json'), 'utf8')));
+  useStrings(JSON.parse(fs.readFileSync(new URL('../site/i18n/en.json', import.meta.url), 'utf8')));
   const { KitRecorder, SAMPLE_STEP, sceneFrom, buildPairedKit } = await import(url('js/kit.js'));
   const { ns3Line } = await import(url('js/bench.js'));
   const record = (world, seed, config, time) => {
@@ -167,6 +167,10 @@ check('a pin is read only in the shape the build writes', lib.readPin(`${PIN} v9
     return a !== b;
   });
   check('the scene is the same whatever the Config, in every world', !moved.length, moved.join(', '));
+
+  const longest = new KitRecorder();
+  for (let now = 0; now <= lib.LIMITS.timeMax; now += SAMPLE_STEP) longest.tick({ now: () => now, positions: () => [] });
+  check('the longest experiment is recorded to its end', longest.samples.at(-1).t === lib.LIMITS.timeMax, String(longest.samples.at(-1).t));
 
   const value = spec.values[0], attrs = ns3Line(meta, { helloInterval: value });
   for (const [world, seeds] of [['manet', spec.seeds], ['satellite', [5, 24]], ['manet', [2 ** 32, 2 ** 32 + 19]]]) {
@@ -202,7 +206,22 @@ echo "anthocnet 1.0 1.0 1.0 1.0 1.0"
     const rows = ['default', 'changed'].map((a) => { try { return fs.readFileSync(path.join(dir, `kit/out/${a}.txt`), 'utf8').trim().split('\n'); } catch { return []; } });
     check(`and hands ns3-tool compare one cell per arm: ${list.length} seeds and their mean (${what})`, rows.every((r) => r.length === list.length + 1 && r.at(-1).startsWith('##BENCH## anthocnet '))
       && /default\.txt/.test(out) && /changed\.txt/.test(out) && (!process.env.NS3_TOOLS || out.includes(`paired 95% CI (n=${list.length})`)), out.slice(-600));
+    // Without ns3-tool, as in the ready image, both arms still run and the verdict's command is told.
+    fs.rmSync(path.join(dir, 'bin'), { recursive: true });
+    fs.rmSync(path.join(dir, 'kit/out'), { recursive: true, force: true });
+    const plain = process.env.PATH.split(':').filter((d) => !fs.existsSync(path.join(d, 'ns3-tool'))).join(':');
+    let told = '';
+    try { told = execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { told = `run.sh failed: ${e.message}`; }
+    check(`without ns3-tool the kit still runs both arms and says how to read them (${what})`, told.trimEnd().endsWith('ns3-tool compare --proto anthocnet out/default.txt out/changed.txt')
+      && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && fs.existsSync(path.join(dir, 'kit/out/changed.txt')), told.slice(-600));
+    // A second run that stops in its changed arm leaves no pair made of two runs' arms (review of #577).
+    exe('ns-3/ns3', `#!/usr/bin/env bash\n[[ $2 != *--ns3::* ]] || exit 1\necho "##RUN## 1 anthocnet 1.0 1.0 1.0 1.0 1.0"\n`);
+    let stopped = false;
+    try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch { stopped = true; }
+    check(`a run that stops halfway leaves no earlier arm to compare with (${what})`, stopped && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && !fs.existsSync(path.join(dir, 'kit/out/changed.txt')));
     const readme = files['README.md'];
+    check(`and says whether the page's scenes are replayed (${what})`, readme.includes('No scene of the page is replayed') === (world === 'satellite')
+      && readme.includes(`ns-3 runs ${first}–${first + list.length - 1}`));
     check(`the kit's README names the seeds, the attribute and value, and the verdict's command (${what})`, [`${seeds[0]}–${seeds[1]} (${list.length})`, `helloInterval = ${value} s`, attrs, 'ns3-tool compare --proto anthocnet out/default.txt out/changed.txt'].every((x) => readme.includes(x))
       && !/kit\.(paired|readme)|\{\w+\}/.test(readme), readme.slice(0, 900));
     fs.rmSync(dir, { recursive: true });
