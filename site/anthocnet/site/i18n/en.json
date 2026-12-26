@@ -1612,7 +1612,7 @@
     "take": "Value to take",
     "cmdLabel": "The ns-3 commands",
     "noCmd": "Run an experiment: the commands for a value appear here.",
-    "cmdCopy": "Copy the commands",
+    "cmdCopy": "Copy the command that runs the kit",
     "kit": "Download the kit",
     "ns3Note": "The kit runs the same comparison on ns-3's radio and MAC: the default and the chosen value on every seed of the experiment, each seed with its own scene (where every node was, and the flows), then the paired verdict. That is where a result becomes a measurement.",
     "kitRecording": "Recording the scenes: {done} of {total} seeds.",

@@ -438,7 +438,9 @@ function zipNames(file) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await p.addInitScript(() => {
     const W = window.Worker;
+    window.workers = 0;
     window.Worker = class extends W {
+      constructor(...a) { super(...a); window.workers++; }
       postMessage(m) {
         if (m.type === 'kit' && !window.kitFailed) { window.kitFailed = true; this.dispatchEvent(new ErrorEvent('error', { message: 'smoke' })); } else super.postMessage(m);
       }
@@ -455,6 +457,15 @@ function zipNames(file) {
     const free = await p.evaluate(() => !document.getElementById('expTake').disabled);
     if (!held || !free || !/helloInterval-2-/.test(file.suggestedFilename())) fail(`experiment kit: value held while recording ${held}, free after ${free}, saved ${file.suggestedFilename()}`);
     else console.log('ok: experiment — a kit whose first scene failed can be asked for again, for the value chosen');
+    // A new experiment ends the recording of the last one's scenes instead of waiting behind them.
+    await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=0.5&seeds=1-100&t=10'; });
+    await p.waitForFunction(() => window.experiment.done && !document.getElementById('expKit').disabled && /seq 1 100/.test(document.getElementById('expCmd').textContent), null, { timeout: 120000 });
+    const before = await p.evaluate(() => { document.getElementById('expKit').click(); return window.workers; });
+    await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=2&seeds=1-20&t=10'; });
+    await p.waitForFunction(() => window.experiment.done && /seq 1 20\b/.test(document.getElementById('expCmd').textContent), null, { timeout: 60000 });
+    const after = await p.evaluate(() => window.workers);
+    if (after !== before + 1) fail(`experiment: a new run during a kit's recording: ${after - before} new Workers, expected 1`);
+    else console.log('ok: experiment — a new run does not wait for the last one\'s scenes');
   }
   await p.close();
 }

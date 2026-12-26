@@ -10,7 +10,7 @@ import { PROTOCOL } from './protocol.js';
 import { engine } from './engine.js';
 import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
-import { sceneFrom, pairedScript, buildPairedKit, zip } from './kit.js';
+import { sceneFrom, pairedScript, PAIRED_RUN, buildPairedKit, zip } from './kit.js';
 import {
   METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue, BUILD,
@@ -72,8 +72,8 @@ let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
 let done = 0, running = false, runId = 0, tookMs = 0;
 let M = 0;              // the metric shown
 let worker = null;
-// The scenes recorded for the kit, by seed, and whether the whole kit was asked for.
-let snaps = new Map(), kitAsked = false;
+// The scenes recorded for the kit, by seed, whether the whole kit was asked for, and how many the Worker still owes.
+let snaps = new Map(), kitAsked = false, owed = 0;
 
 const shown = (f, v) => (f.kind === 'bool' ? t(v ? 'bench.on' : 'bench.off')
   : `${num(v, Number.isInteger(v) ? 0 : Math.min(4, String(v).split('.')[1]?.length || 0))}${f.kind === 'time' ? ' s' : ''}`);
@@ -137,6 +137,7 @@ const say = (text) => { $('expStatus').textContent = text; };
 
 // --- running -------------------------------------------------------------------------------
 function newWorker() {
+  owed = 0;
   worker = new Worker(new URL('./experiment-worker.js', import.meta.url), { type: 'module' });
   const own = worker;
   worker.onmessage = ({ data }) => {
@@ -205,6 +206,7 @@ function progressText() {
 
 function start(s) {
   stop();
+  if (worker && owed) { worker.terminate(); worker = null; }  // the last experiment's scenes would run first
   if (!worker) newWorker();
   spec = s; snaps = new Map(); kitAsked = false; done = 0; running = true; runId++;
   const seeds = seedList(s), f = fieldOf(meta, s.param);
@@ -255,6 +257,7 @@ function finished() {
 // asked for, since each is a whole run of the world.
 function askScenes(seeds) {
   if (!worker) newWorker();
+  owed += seeds.length;
   worker.postMessage({ type: 'kit', id: runId, spec, seeds });
 }
 
@@ -283,6 +286,7 @@ function showScript() {
 }
 
 function gotScene({ seed, snap }) {
+  owed--;
   snaps.set(seed, snap);
   if (snaps.size === 1) showScript();
   if (!kitAsked) return;
@@ -485,7 +489,7 @@ if (!meta) {
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
   $('expCsv').addEventListener('click', () => download(`${modFile}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
   if (KIT) {
-    $('expCmdCopy').addEventListener('click', () => copy(kitScript(), 'kit.copied'));
+    $('expCmdCopy').addEventListener('click', () => copy(PAIRED_RUN, 'kit.copied'));
     $('expKit').addEventListener('click', askKit);
   }
   // The protocol the page runs: its own name, from js/protocol.js.
