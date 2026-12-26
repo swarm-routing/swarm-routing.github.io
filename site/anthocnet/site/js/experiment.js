@@ -53,14 +53,12 @@ try {
 } catch { /* reported below */ }
 // The core's commit, from protocols.lock at build time (#110); null on a build that names none.
 const pin = readPin(document.querySelector('meta[name="swarm-core-pin"]')?.content);
-// The page's module and its build: the file and the hash the build puts on engine.js's import.
-// no-cache: asked anew, so it is the build this page came with.
-const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url), { cache: 'no-cache' }).then((r) => r.text())
-  .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : [PROTOCOL.id, '']; })
-  .catch(() => [PROTOCOL.id, '']);  // no version, but never another protocol's module: its id is its module's name
 const build = document.querySelector('meta[name="swarm-site-build"]')?.content || '';
 // The build of the run code this page belongs to; a Worker of another one is refused (stale()).
-const runBuild = document.querySelector('meta[name="swarm-run-build"]')?.content || '';
+// Beside it, the module that code imports, for the CSV: "<name>.js?v=<hash>".
+const [runBuild, moduleUrl = ''] = (document.querySelector('meta[name="swarm-run-build"]')?.content || '').split(' ');
+// On a build that names none: no version, but never another protocol's module (its id is its module's name).
+const [modFile, core] = moduleUrl ? moduleUrl.split('.js?v=') : [PROTOCOL.id, ''];
 // The CSV's caveat is the world's line in English, whatever the page's language.
 const english = await fetch(new URL('../i18n/en.json', import.meta.url)).then((r) => r.json()).catch(() => null);
 const worldIds = WORLDS.map((w) => w.id);
@@ -171,16 +169,24 @@ function failed(err) {
 
 // The site was deployed after this page was opened: the Worker runs another
 // build's core, and its numbers must not carry this page's commit. Nothing of
-// the run is kept. The files are asked for past the HTTP cache (Pages keeps
+// that run is kept. The files are asked for past the HTTP cache (Pages keeps
 // them 10 minutes), so that a reload gets one build.
 function stale() {
+  refresh();
+  // A finished run came from this page's own build and stays, with its CSV; only the kit is refused.
+  const kitOnly = !running && complete();
   worker.terminate();
-  worker = null; running = false; done = 0; kitAsked = false;
+  worker = null; running = false; kitAsked = false;
+  if (kitOnly) { $('expKit').disabled = true; $('expKitSay').textContent = t('experiment.staleKit'); return; }
+  done = 0;
   cells = cells.map((row) => row.map(() => null));
   $('expCsv').disabled = true;
   if (KIT) { snaps.clear(); for (const id of ['expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true; }
   for (const i of $('expProgress').querySelectorAll('i.on')) i.classList.remove('on');
   renderRun(); draw(); say(t('experiment.stale'));
+}
+
+function refresh() {
   for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit']) {
     fetch(new URL(`./${f}.js`, import.meta.url), { cache: 'reload' }).catch(() => {});
   }
