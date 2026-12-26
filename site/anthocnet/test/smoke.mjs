@@ -1334,6 +1334,61 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
   await ctx.close();
 }
 
+// 5d. A deploy while the browser's HTTP cache still holds the files of the visit
+//     before it, as Pages allows (max-age=600): the next visit gets the deployed
+//     files, the new build's offline cache holds them too, an unchanged file
+//     costs a 304, and the core, named by its content, is not asked for again
+//     (#579). A server of its own: the one above sends no cache headers.
+{
+  const deployed = new Map();  // path -> the text of the new build's file
+  const asked = [];
+  const pages = http.createServer((req, res) => {
+    const p = req.url.split('?')[0].replace(/\/$/, '/index.html'), f = path.join(siteRoot, path.normalize(p));
+    if (!f.startsWith(siteRoot + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+    const etag = deployed.has(p) ? '"new"' : '"old"', same = req.headers['if-none-match'] === etag;
+    asked.push([p, same ? 304 : 200]);
+    res.writeHead(same ? 304 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag });
+    res.end(same ? undefined : deployed.get(p) ?? fs.readFileSync(f));
+  });
+  await new Promise((ok) => pages.listen(0, '127.0.0.1', ok));
+  const at = `http://127.0.0.1:${pages.address().port}/`;
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const p = await ctx.newPage();
+  // Asked in a loop, as in 5b: the answers are promises.
+  const until = async (what, arg) => {
+    let yes = false;
+    for (let i = 0; i < 80 && !yes; i++) {
+      yes = await p.evaluate(what, arg).catch(() => false);
+      if (!yes) await new Promise((r) => setTimeout(r, 250));
+    }
+    return yes;
+  };
+  const started = () => p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 20000 }).then(() => true).catch(() => false);
+  await p.goto(at + '#manet?seed=1');
+  const ready = await started() && await until(() => !!navigator.serviceWorker.controller);
+  const old = (f) => fs.readFileSync(path.join(siteRoot, f), 'utf8');
+  deployed.set('/js/app.js', old('js/app.js') + '\nwindow.deployed = true;\n');
+  deployed.set('/js/workshop.js', old('js/workshop.js') + '\n// deployed\n');  // not on this page: only the new worker's install asks for it
+  deployed.set('/sw.js', old('sw.js').replace(/^const BUILD = .*;$/m, "const BUILD = 'the-next-build';"));
+  asked.length = 0;
+  await p.goto('about:blank');
+  await p.goto(at + '#manet?seed=1');
+  const runs = await started();
+  const fresh = await p.evaluate(() => !!window.deployed);
+  const kept = await until(async () => {
+    const hit = await (await caches.open('ahn-game-the-next-build')).match(new URL('js/workshop.js', location.href).href);
+    return !!hit && (await hit.text()).endsWith('// deployed\n');
+  });
+  const core = asked.filter(([f]) => /^\/anthocnet\.(js|wasm)$/.test(f)), whole = asked.filter(([f, code]) => code === 200 && !deployed.has(f));
+  if (!ready || !runs) fail(`deploy: the game did not start (before ${ready}, after ${runs})`);
+  else if (!fresh) fail('deploy: the visit after a deploy got an old script from the HTTP cache');
+  else if (!kept) fail("deploy: the new build's offline cache does not hold the deployed file");
+  else if (core.length || whole.length) fail(`deploy: files that had not changed were downloaded again: ${[...core, ...whole].join(' ')}`);
+  else console.log(`ok: deploy — the next visit and the new offline cache get the deployed files past the HTTP cache; ${asked.length - 3} answers of 304 or new, none of them the core`);
+  await ctx.close();
+  pages.close();
+}
+
 await browser.close();
 server.close();
 if (failed) { console.log(`learn smoke: FAIL (${failed})`); process.exit(1); }
