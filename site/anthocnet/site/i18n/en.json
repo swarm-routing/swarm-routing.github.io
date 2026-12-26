@@ -96,7 +96,7 @@
       "free": "Free play",
       "drills": "Drills",
       "teach": "Teaching a class? Five <a href=\"docs/teaching/\">lab sheets</a> with answer keys are built on the game.",
-      "core": "The same C++ core as the ns-3 module, compiled to WebAssembly and checked byte for byte: <a href=\"https://swarm-routing.github.io/pipeline/\">how it runs</a>."
+      "core": "The same C++ core as the ns-3 module, compiled to WebAssembly and checked byte for byte: <a href=\"/pipeline/\">how it runs</a>."
     },
     "view": "View",
     "overlays": "Overlays",

@@ -72,10 +72,20 @@ async function page(hash) {
   return { p, errors };
 }
 
+/** Wait until the page has loaded its world. The clock cannot tell: the static page already reads "t 0:00.00", and
+ *  load() sets the world's own speed, so a speed set before it is lost and nothing may happen in the window (#24). */
+const loaded = (p) => p.evaluate(async () => {
+  const { playground } = await import('./js/app.js');
+  for (let i = 0; !playground.world && i < 300; i++) await new Promise((r) => setTimeout(r, 50));
+  return !!playground.world;
+});
+/** Links on the page that leave this build for the deployed site (#113). */
+const strays = (p) => p.evaluate(() => [...document.querySelectorAll('a[href^="https://swarm-routing.github.io/"]')].map((a) => a.href));
+
 // 1. Every world runs and the core does its job in it.
 for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satellite']) {
   const { p, errors } = await page(`#${world}?seed=1`);
-  await p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 15000 });
+  if (!await loaded(p)) fail(`${world}: the world is not up after 15 s`);
   // Count kinds from the event stream: subscribe through the playground hook.
   const counts = await p.evaluate(async () => {
     const { playground } = await import('./js/app.js');
@@ -88,12 +98,33 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
     await new Promise((r) => setTimeout(r, 6000));
     return c;
   });
+  if (world === 'line') {  // the game's own links to the site's other pages stay in this build, once i18n has written them
+    const out = await strays(p);
+    if (out.length) fail(`the game links the deployed site instead of this build: ${out.join(' ')}`);
+  }
   if (errors.length) fail(`${world}: console errors: ${errors.join(' | ')}`);
   if (counts.backward < 1) fail(`${world}: no backward ant in 6 s at 20x`);
   if (counts.deliver < 1) fail(`${world}: no delivered packet in 6 s at 20x`);
   if (!errors.length && counts.backward && counts.deliver) {
     console.log(`ok: ${world} — ${counts.backward} backward ants, ${counts.deliver} deliveries, no console errors`);
   }
+  await p.close();
+}
+
+// 1a. With the keyboard alone: `]` selects a node, Enter picks it as the flow's source, then as its destination (#17).
+{
+  const { p, errors } = await page('#line?seed=1');
+  await loaded(p);
+  const flows = () => p.evaluate(async () => (await import('./js/app.js')).playground.flows.map((f) => [f.src, f.dst]));
+  const before = (await flows()).length;
+  await p.locator('[data-tool="flow"]').focus();
+  await p.keyboard.press('Enter');
+  await p.locator('#map').focus();
+  for (const key of [']', 'Enter', ']', ']', 'Enter']) await p.keyboard.press(key);
+  const after = await flows();
+  const made = after.slice(before);
+  if (errors.length || made.length !== 1 || made[0][0] !== 0 || made[0][1] !== 2) fail(`keyboard flow: made ${JSON.stringify(made)}, expected [[0,2]]; ${errors.join(' | ')}`);
+  else console.log('ok: keyboard flow — ], Enter, ], ], Enter makes a flow from node 0 to node 2');
   await p.close();
 }
 
@@ -1139,7 +1170,7 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 // 4. The default ad hoc world mixes walking and standing phones (#542 follow-up).
 {
   const { p, errors } = await page('#manet?seed=1');
-  await p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 15000 });
+  await loaded(p);
   const moved = await p.evaluate(async () => {
     const { playground } = await import('./js/app.js');
     playground.setSpeed(0);
@@ -1158,7 +1189,7 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 }
 {
   const { p, errors } = await page('#satellite?seed=1');
-  await p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 15000 });
+  await loaded(p);
   const orbit = await p.evaluate(async () => {
     const { playground } = await import('./js/app.js');
     playground.setSpeed(0);

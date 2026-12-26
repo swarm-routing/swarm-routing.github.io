@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+// SPDX-License-Identifier: GPL-2.0-only
+//
+// Opens a page of the live site for a smoke (#493). GitHub Pages' CDN now and
+// then answers one file with a 503. When that file is one of the game's
+// modules, the browser drops the whole module graph without a page error: the
+// start card stays hidden and a wait for it only times out. So this records
+// each server fault (a 5xx, or a request that failed on the network) of the
+// page's own origin, and opens the page again only when it saw one, logging
+// it. A page that does not come up with no such fault is the site's own
+// failure: it is never retried.
+
+/** Open `url` and wait until `ready` (a selector) is visible.
+ *  @param {object} o attempts: how often to open it in all; pause: ms between two; timeout: ms to wait for `ready`;
+ *                    before: called before each attempt (reset what the caller records); log: where a fault is reported
+ *  @returns {{ready: boolean, faults: string[], response: object|null}} of the last attempt */
+export async function openPage(p, url, ready, { attempts = 1, pause = 20000, timeout = 15000, before = () => {}, log = console.log } = {}) {
+  const { origin } = new URL(url);
+  let faults = [];
+  const own = (u) => u.startsWith(origin + '/');
+  const onResponse = (r) => { if (r.status() >= 500 && own(r.url())) faults.push(`HTTP ${r.status()} ${r.url()}`); };
+  // ERR_ABORTED is the browser's own doing (a navigation, a blocked body), not the server's.
+  const onFailed = (r) => {
+    const why = r.failure()?.errorText || 'failed';
+    if (own(r.url()) && why !== 'net::ERR_ABORTED') faults.push(`${why} ${r.url()}`);
+  };
+  p.on('response', onResponse);
+  p.on('requestfailed', onFailed);
+  try {
+    for (let i = 1; ; i++) {
+      faults = [];
+      before();
+      const response = await p.goto(url).catch(() => null);
+      const up = await p.locator(ready).waitFor({ timeout }).then(() => true, () => false);
+      if (!faults.length || i >= attempts) return { ready: up, faults, response };
+      log(`attempt ${i} at ${url}: ${faults.slice(0, 5).join(' | ')}; opening it again`);
+      await new Promise((ok) => setTimeout(ok, pause));
+    }
+  } finally {
+    p.off('response', onResponse);
+    p.off('requestfailed', onFailed);
+  }
+}

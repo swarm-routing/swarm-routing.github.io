@@ -1386,7 +1386,8 @@ def pipeline_page(pins) -> str:
          "analytics storage granted elsewhere, advertising storage denied everywhere, no banner."), "web/build-pages.sh"),
         ("Prove", "site/anthocnet/test/parity.sh", ("The same sources are built natively and to WebAssembly; both "
          "run every built-in scenario for seeds 1, 2, 7 and 42 over 120 simulated seconds, and the decision traces "
-         "must be byte-identical."), 'web/test/parity.sh 120 "1 2 7 42"'),
+         "must be byte-identical. A second comparison, of each frame's length and hash, must match too."),
+         'FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42"'),
         ("Check", ".github/workflows/pages.yml", ("The protocol's web tests (quests, translations, Nest coverage, "
          "tuning bench, campaign levels, labs), both crawls (every link, asset and anchor), and both browser smokes "
          "with axe, in day and night."), "node site/anthocnet/test/smoke.mjs …; node test/hub-smoke.mjs …"),
@@ -1437,9 +1438,10 @@ WebAssembly, and both builds of the trace runner replay every built-in scenario.
 transmission, reception, route change, queue and drop is written with its simulated time; the two traces must
 match byte for byte, and so must the scenario features' link-rule checks. It runs on every pull request here and on every <code>core/</code> pull request in
 AntHocNet, whose CI fetches this adapter.</p>
-<p class="intro">What that proves today is that the two builds decide the same. A stricter comparison, of a hash of every
-frame's bytes, runs beside it and does not gate yet: it shows pheromone values one unit in the last place apart between
-the builds, from a library <code>pow</code> in the core that the two platforms round differently
+<p class="intro">That proves the two builds decide the same. A second, stricter comparison gates too
+(<code>FRAMES_GATE=1</code>): the length and a 32-bit hash of every frame on the air must match. It found what the
+decisions had hidden: pheromone values one unit in the last place apart, from a library <code>pow</code> in the core
+that the two platforms round differently, since fixed
 (<a href="{GH}/swarm-routing.github.io/issues/400">#400</a>).</p>
 {dg.pipeline("pl-parity", "Native vs WebAssembly parity", "The parity gate: the same sources build a native and a WebAssembly trace runner; both run every scenario for seeds 1, 2, 7 and 42 over 120 simulated seconds; the traces are compared byte for byte and must also show delivered packets.", "Determinism makes the comparison possible: randomness is drawn into named locals, mobility uses arithmetic sine and cosine, never libm trigonometry.", [("same sources", ["core/ + adapter"], ""), ("native build", ["ahn-web-trace", "g++ / clang"], ""), ("WASM build", ["ahn-web-trace", "emcc, node"], ""), ("every scenario", ["seeds 1 2 7 42", "120 s simulated"], ""), ("diff", ["byte-identical", "and delivering"], "d-good")], bw=150, wrap=5)}
 </section>

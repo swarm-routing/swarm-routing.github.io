@@ -156,8 +156,13 @@ int World::addNode(double x, double y, double z) {
 
 void World::setMobility(int node, const Mobility& m) {
     Node& n = *nodes_[node];
+    // From where the node is now, not from where it was at t = 0 (#18).
+    Vec3 p = positionAt(node, now_);
+    if (now_ > 0)
+        endLegsNow(node);  // under the old model: that is where it has been
+    else
+        n.legs_.clear();
     n.mob_ = m;
-    Vec3 p = n.legs_.front().p0;
     if (m.kind == MobilityKind::Manhattan) {
         // Snap to the nearest intersection of the street grid.
         const double bw = area_.x / blocksX_, bh = area_.y / blocksY_;
@@ -165,12 +170,13 @@ void World::setMobility(int node, const Mobility& m) {
         p.y = std::round(p.y / bh) * bh;
         p.z = 0;
     }
-    if (m.kind == MobilityKind::Orbit) p = orbitPosition(m, Vec3{area_.x / 2, area_.y / 2, 0}, 0);
+    if (m.kind == MobilityKind::Orbit) p = orbitPosition(m, Vec3{area_.x / 2, area_.y / 2, 0}, now_);
     if (m.kind == MobilityKind::Route && !m.route.empty()) {
         p = m.route.front();  // #575: a route starts at its first waypoint
         n.routeIdx_ = 0;
     }
-    n.legs_.assign(1, Leg{0, 0, p, p});
+    n.legs_.push_back(Leg{now_, now_, p, p});
+    n.rwpPaused_ = false;
     n.gmSpeed_ = m.gmMeanSpeed;
     n.gmDir_ = Vec3{1, 0, 0};
     n.mhDir_ = n.mobRng_.uniformInt(4);
@@ -428,11 +434,8 @@ bool Node::kinematics(Kinematics& out) const {
     return true;
 }
 
-void World::moveNode(int node, double x, double y, double z) {
+void World::endLegsNow(int node) {
     Node& n = *nodes_[node];
-    n.mob_ = Mobility{};
-    const Vec3 p{x, y, z};
-    // Keep the past (in-flight events may still read it); pin from now on.
     extendLegs(n, now_);
     auto it = std::upper_bound(n.legs_.begin(), n.legs_.end(), now_,
                                [](double tt, const Leg& l) { return tt < l.t1; });
@@ -442,6 +445,13 @@ void World::moveNode(int node, double x, double y, double z) {
         cur.p1 = positionAt(node, now_);
         cur.t1 = now_;
     }
+}
+
+void World::moveNode(int node, double x, double y, double z) {
+    Node& n = *nodes_[node];
+    n.mob_ = Mobility{};
+    const Vec3 p{x, y, z};
+    endLegsNow(node);  // pinned from now on
     n.legs_.push_back(Leg{now_, kForever, p, p});
 }
 
