@@ -9,12 +9,12 @@
 # transmission, reception, route change and drop, with simulated time).
 #
 # It then compares the same runs with each frame's length and a hash of its
-# bytes (--frames). That comparison is reported, and gates with FRAMES_GATE=1.
-# A protocol whose values pass through libm (swarm-core's evaporationFactor
-# is a pow, which glibc and Emscripten round differently:
-# swarm-routing/swarm-core#113, swarm-routing.github.io#400) may hold values
-# one unit in the last place apart while deciding the same, so its byte
-# comparison gates only once its pin sits on a fixed swarm-core.
+# bytes (--frames). That comparison gates with FRAMES_GATE=1, as CI runs it for
+# every protocol, and is only reported without it. A core whose values pass
+# through libm, which glibc and Emscripten round differently
+# (swarm-routing/swarm-core#113, swarm-routing.github.io#400), may hold values
+# one unit in the last place apart while deciding the same: this is what
+# shows it, when a frame carries such a value.
 #
 # Usage: tools/protocol_parity.sh <name> <checkout> [seconds=120] [seeds="1 2 7 42"]
 #        <name>: the protocol's directory under site/ (ara, beeadhoc, termite, hopnet); its CMake
@@ -22,8 +22,7 @@
 # Env:   BUILD=<dir>  where the two build trees go (default: build/<name>)
 #        FRAMES_GATE=1  a frame whose bytes differ fails the run
 #        KNOWN_ISSUE=<ref>  the issue a reported byte difference is tracked in
-#                       (default swarm-routing.github.io#400; Termite's own libm
-#                       calls are swarm-routing/Termite#259)
+#                       (default swarm-routing.github.io#400)
 # Needs: a native C++ toolchain, cmake, node, and an activated emsdk (emcmake).
 set -euo pipefail
 NAME=${1:?usage: protocol_parity.sh <name> <checkout> [seconds] [seeds]}
@@ -70,7 +69,7 @@ for s in $SEEDS; do
     "$BUILD/native/$TRACE" --frames "$SECONDS_RUN" "$s" > "$OUT/native-frames-$s.txt"
     node "$BUILD/wasm/$TRACE.js" --frames "$SECONDS_RUN" "$s" > "$OUT/wasm-frames-$s.txt"
     if cmp -s "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt"; then
-        echo "ok: seed $s — every frame's bytes are the same in both builds"
+        echo "ok: seed $s — every frame's length and hash are the same in both builds"
     else
         differ=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -c '^<' || true)
         first=$(diff "$OUT/native-frames-$s.txt" "$OUT/wasm-frames-$s.txt" | grep -m1 '^<' || true)

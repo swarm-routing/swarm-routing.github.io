@@ -83,5 +83,5 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
 ```
 
 BeeAdHoc's core calls no libm function and uses none of swarm-core's, so its
-two builds must agree on every frame's bytes (`FRAMES_GATE=1`), not only on
-what they decide (#400).
+two builds must agree on each frame's length and 32-bit FNV-1a hash
+(`FRAMES_GATE=1`), not only on what they decide (#400).
