@@ -88,8 +88,9 @@ check('the same experiment twice gives a byte-identical CSV', a === b && a.lengt
 const rows = a.split('\n').filter((l) => l && !l.startsWith('#'));
 check('one row per arm and seed, after one header row', rows.length === 1 + 3 * 20, String(rows.length));
 check('a changed value changes what the core does', rows.some((r) => r.startsWith('changed,') && r.split(',').slice(11).some((d) => d !== '' && Number(d) !== 0)));
-const back = lib.fromHash(lib.toHash(spec, PIN), meta, worlds);
-check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: PIN }), JSON.stringify(back));
+const back = lib.fromHash(lib.toHash(spec, PIN, 'abcdef012345'), meta, worlds);
+check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: PIN, run: 'abcdef012345' }), JSON.stringify(back));
+check('a link made before the run build was in it still opens', JSON.stringify(lib.fromHash(lib.toHash(spec, PIN), meta, worlds)) === JSON.stringify({ spec, core: PIN, run: '' }));
 check('a link with an unknown field, world or too few seeds is refused',
   !lib.fromHash('#w=manet&p=nope&v=1', meta, worlds) && !lib.fromHash('#w=mars&p=alpha&v=0.5', meta, worlds) && !lib.fromHash('#w=manet&p=alpha&v=0.5&seeds=1-5', meta, worlds));
 const tryOn = (over) => lib.checkSpec({ world: 'manet', param: 'helloInterval', values: [0.5], seeds: [1, 20], time: 20, ...over }, meta, worlds);

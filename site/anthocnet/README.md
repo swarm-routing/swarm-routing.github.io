@@ -317,14 +317,18 @@ which type is a hello, and the CSV has both counts (`hello_tx`,
 (the formulas, table and interpolation of swarm-routing/ns3-tools
 `python/ns3_tool/stats_util.py`: `t975`, `sample_sd`, `t_halfwidth`, `t_ci`),
 the experiment as a URL fragment
-(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<repo>@<commit>`; opening
-the link runs it; a time value is a whole number of milliseconds, so the ns-3
+(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<repo>@<commit>&run=<build of the run code>`;
+opening the link runs it, and says so when this page's core or run code is another; a time value is a whole number of milliseconds, so the ns-3
 kit names the value that ran), and the CSV (one row per arm and seed; its header names the
 world, the seeds, the core's commit, its `anthocnet.js?v=` hash, the site
 build and the world's teaching-radio line). The commit is the pin in the site's
 `protocols.lock`: `tools/build-site.sh` writes it into the page
 (`tools/stamp_build.py pins`, the `swarm-core-pin` meta tag). A build made
-without that step, as AntHocNet's own CI makes, says "commit unknown".
+without that step, as AntHocNet's own CI makes, says "commit unknown". The same
+step stamps the run code (`BUILD` in `engine.js`, `experiment-worker.js` and
+`experiment-lib.js`) with a hash of its content; the Worker sends it with every
+message, and a page left open across a deploy refuses a Worker of another build
+rather than export its numbers under the wrong commit.
 
 The ns-3 kit for a chosen value is the same comparison (`kit.js`,
 `buildPairedKit`): the default and the value on every seed of the experiment,

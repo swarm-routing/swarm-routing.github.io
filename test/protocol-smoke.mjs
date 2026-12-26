@@ -41,7 +41,7 @@ const low = NAME.toLowerCase();
 // What this protocol's page must say: site/<name>/test/page.mjs.
 const { PAGE } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', low, 'test', 'page.mjs')).href);
 // The core's commit its experiment page must name: the pin in protocols.lock (#110).
-const pin = fs.readFileSync(new URL('../protocols.lock', import.meta.url), 'utf8').split('\n').map((l) => l.split(' ')).find((f) => f[0] === NAME);
+const pin = fs.readFileSync(new URL('../protocols.lock', import.meta.url), 'utf8').split('\n').map((l) => l.split('#')[0].trim().split(/\s+/)).find((f) => f[0] === NAME);
 const CORE = `# core: ${pin?.[1]}@${pin?.[2]}`;
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
