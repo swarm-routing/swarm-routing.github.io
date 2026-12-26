@@ -8,7 +8,11 @@
 //
 // Shell pages, scripts and styles are network-first: online, a visit always
 // gets the deployed files (and refreshes the cache), so a deploy is never
-// hidden behind a stale copy; offline, the cached copy answers. The core
+// hidden behind a stale copy; offline, the cached copy answers. "The network"
+// is the server, not the browser's HTTP cache: Pages lets that keep a file for
+// 10 minutes, and a new script beside an old one that lacks a name it imports
+// is a page that does not start. So each is asked for with `no-cache`, which
+// costs an empty 304 when nothing changed. The core
 // (anthocnet.js / .wasm, or a protocol's own module) carries its content hash
 // in the URL, so it is cache-first. Everything else -- the docs, the API, search -- is not touched.
 //
@@ -26,8 +30,11 @@ const shellPaths = new Set([...SHELL.map((p) => new URL(p, scope).pathname), ...
 // The core: every precached URL that carries its content hash (?v=).
 const corePaths = new Set(SHELL.filter((p) => p.includes('?v=')).map((p) => new URL(p, scope).pathname));
 
+// A shell file as the server has it now; the core's URL names its content, so any copy of it is right.
+const fromServer = (u) => new Request(u, u.includes('?v=') ? {} : { cache: 'no-cache' });
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map(fromServer))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -39,7 +46,7 @@ self.addEventListener('activate', (e) => {
       const fresh = await caches.open(CACHE);
       for (const k of old) {
         for (const r of await (await caches.open(k)).keys()) {
-          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(r.url).catch(() => {});
+          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(fromServer(r.url)).catch(() => {});
         }
       }
       await Promise.all(old.map((k) => caches.delete(k)));
@@ -52,7 +59,7 @@ self.addEventListener('message', (e) => {
   if (e.origin !== scope.origin) return;  // only this site's own pages ask
   const url = e.data && typeof e.data.keep === 'string' ? new URL(e.data.keep, scope) : null;
   if (!url || url.origin !== scope.origin || !lazyPaths.has(url.pathname)) return;
-  e.waitUntil(caches.open(CACHE).then((c) => c.match(url.href).then((hit) => hit || c.add(url.href))).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.match(url.href).then((hit) => hit || c.add(fromServer(url.href)))).catch(() => {}));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -66,7 +73,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
     return;
   }
-  e.respondWith(fetch(req)
+  e.respondWith(fetch(req, { cache: 'no-cache' })
     .then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(new URL(path, scope).href, copy)); }
       return res;
