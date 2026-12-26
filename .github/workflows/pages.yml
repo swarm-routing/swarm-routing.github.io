@@ -222,19 +222,17 @@ jobs:
         working-directory: build/src/AntHocNet
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          web/test/parity.sh 120 "1 2 7 42"
+          FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42"
           node web/test/xray.test.mjs
       - name: "ARA and BeeAdHoc: native vs WASM decision-trace parity (ADR-0002)"
         if: steps.changes.outputs.docs-only != 'true'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
-          # BeeAdHoc's core calls no libm function: its frames must match byte for byte from the start (#400).
+          # Every frame's bytes must match, not only the decisions (#400).
+          FRAMES_GATE=1 tools/protocol_parity.sh ara build/src/ARA 120 "1 2 7 42"
           FRAMES_GATE=1 tools/protocol_parity.sh beeadhoc build/src/BeeAdHoc 120 "1 2 7 42"
-          # Termite's core calls libm itself (swarm-routing/Termite#259): decisions gated, frame bytes reported.
-          KNOWN_ISSUE=swarm-routing/Termite#259 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
-          # HOPNET selects through swarm-core (swarm-routing/swarm-core#113, #400): decisions gated, frame bytes reported.
-          tools/protocol_parity.sh hopnet build/src/HOPNET 120 "1 2 7 42"
+          FRAMES_GATE=1 tools/protocol_parity.sh termite build/src/Termite 120 "1 2 7 42"
+          FRAMES_GATE=1 tools/protocol_parity.sh hopnet build/src/HOPNET 120 "1 2 7 42"
           node site/ara/test/module.test.mjs build/ara/wasm build/ara/native/ara-web-trace
           node site/beeadhoc/test/module.test.mjs build/beeadhoc/wasm build/beeadhoc/native/beeadhoc-web-trace
           node site/termite/test/module.test.mjs build/termite/wasm build/termite/native/termite-web-trace
