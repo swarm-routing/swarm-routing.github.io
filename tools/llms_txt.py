@@ -265,8 +265,11 @@ def self_test() -> None:
         assert f"## {p['name']}\n" in b and f"]({SITE}/projects/{p['id']}/)" in b, p["id"]
     for proto in ("AntHocNet", "ARA", "BeeAdHoc", "Termite", "HOPNET", "POSANT", "BeeSensor", "Q-Swarm"):
         assert f"- [{proto}]({SITE}/projects/{proto}/)" in a, proto
-    have, plan = ports(real)
-    assert "IClock" in have and "ITransport" in plan and not set(have) & set(plan), (have, plan)
+    assert "IClock" in ports(real)[0], ports(real)
+    # a paragraph that starts with "Planned" names the planned ports; the others name the released ones
+    have, plan = ports({"projects": [{"id": "swarm-core", "summary": [
+        "The ports: `IClock`, `IRng`.", "Planned: `ITransport`, beside `IClock`."]}]})
+    assert (have, plan) == (["IClock", "IRng"], ["ITransport"]), (have, plan)
     sch = [u for _, u, _ in schemas(real)]
     assert any("benchmarks/tree/main/schemas" in u for u in sch) and len(sch) == len(set(sch)), sch
     assert f"]({SITE}/AntHocNet/docs/)" in a and f"]({SITE}/AntHocNet/api/)" in a

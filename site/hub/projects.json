@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-11-08",
-  "note": "Hand-kept facts about each org repository that an issue cannot say (region on the map (group: Protocols, Adapters, Core, Infra, Others or AI, as the org profile files the repository; #282), place, glyph, tagline, summary, links, facts, package tree, sources), rendered by tools/render_hub.py and checked against each repository's AGENTS.md on the date in asOf (the package trees of ARA, BeeAdHoc, swarm-adapter-ns3 (then ns3-swarm-core), benchmarks and AntHocNet on 2026-11-13). No status, quest or milestone count is typed here: those come from data/hub.json, which tools/hub_data.py writes from each public repository's epics and releases (#104). Benchmark numbers never appear here (golden rule 12). A renamed repository's project takes the new name as its id (the renames of 2026-11-22); the ids it had before are listed in `was`, and render_hub.py redirects their old pages (/projects/<was>/, /arena/<was>/) to the new one.",
+  "asOf": "2026-12-25",
+  "note": "Hand-kept facts about each org repository that an issue cannot say (region on the map (group: Protocols, Adapters, Core, Infra, Others or AI, as the org profile files the repository; #282), place, glyph, tagline, summary, links, facts, package tree, sources), rendered by tools/render_hub.py and checked against each repository's AGENTS.md on the date in asOf. No status, quest or milestone count is typed here: those come from data/hub.json, which tools/hub_data.py writes from each public repository's epics and releases (#104). Benchmark numbers never appear here (golden rule 12). A renamed repository's project takes the new name as its id (the renames of 2026-11-22); the ids it had before are listed in `was`, and render_hub.py redirects their old pages (/projects/<was>/, /arena/<was>/) to the new one.",
   "projects": [
     {
       "id": "AntHocNet",
@@ -735,135 +735,43 @@
       "tagline": "The ns-3 adapter of swarm-core's ports: the swarm-core contrib module every protocol links against.",
       "summary": [
         "`swarm-core` is the shared ns-3 contrib module (`libns3.<ver>-swarm-core`, `#include \"ns3/swarm-core-module.h\"`) every protocol links against: the ns-3 adapter of swarm-core's ports. It has **no `core/` of its own** any more: the simulator-free C++23 primitives (the bounded `VisitedPath`, little-endian wire helpers, `PheromoneTable`, `RouteDecision`, the `ILinkState` / `ILinkMetric` seams, evaporation and roulette selection, the testbench) live in [swarm-core](/projects/swarm-core/), extracted from this repository's `core/` with its history. The module's `CMakeLists.txt` reads `swarm-core.lock`, fetches that swarm-core release's tarball (`FetchContent`, URL and SHA256, `SOURCE_SUBDIR core`) and links its target `swarm::core` to `libswarm-core` as a `PUBLIC` dependency, so a module that links `${libswarm-core}` gets the primitives, their include directory, their C++ standard and their headers as `ns3/swarm-*.h` with no edit of its own.",
-        "Its `model/` holds the ns-3 glue: `SwarmRoutingBase` (sockets, deferred routes, node lifecycle, the observer's trace sources), a `DeferredPacketQueue`, `WifiLinkMonitor`, `EnergyMetricHook` over `ns3::EnergySource`, and `IslLinkMonitor` for satellite links; `helper/` installs a protocol in one call. Nothing protocol-specific lands here: code is promoted only when a second protocol needs it.",
-        "**v1.0.0 froze the API**: `kSwarmCoreApiVersion` is 2, the module's public API is recorded in `docs/api-surface.txt` and a required `api-surface` check fails a change that removes or alters an item without a breaking mark, and a breaking change waits for a major after a deprecation (`docs/api-policy.md`). **v2.0.0's breaking change is the layout, not the C++ API**: the primitives' names, signatures and headers are unchanged, but `contrib/swarm-core/core/` is gone (a module takes swarm-core's include directory from linking `${libswarm-core}`), `core/` no longer builds from this repository or its release tarball, and the API record keeps the module's ns-3 items only (swarm-core keeps its own). `IslLinkMonitor`, with the base API only it drives, is experimental, outside that promise until a second protocol adopts it. CI runs every org quality gate, the determinism gate included (same seed twice byte-identical, another seed different).",
+        "Its `model/` holds the ns-3 glue: `SwarmRoutingBase` (sockets, deferred routes, node lifecycle, the observer's trace sources), a `DeferredPacketQueue`, `WifiLinkMonitor`, `EnergyMetricHook` over `ns3::EnergySource`, `IslLinkMonitor` for satellite links, and a location provider over ns-3's `MobilityModel` (experimental, as swarm-core's port is); `helper/` installs a protocol in one call. Nothing protocol-specific lands here: code is promoted only when a second protocol needs it.",
+        "**The API is frozen**: `kSwarmCoreApiVersion` is 2, the module's public API is recorded in `docs/api-surface.txt` and a required `api-surface` check fails a change that removes or alters an item without a breaking mark, and a breaking change waits for a major after a deprecation (`docs/api-policy.md`). **The last breaking change was the layout, not the C++ API**: the primitives' names, signatures and headers are unchanged, but `contrib/swarm-core/core/` is gone (a module takes swarm-core's include directory from linking `${libswarm-core}`), `core/` no longer builds from this repository or its release tarball, and the API record keeps the module's ns-3 items only (swarm-core keeps its own). `IslLinkMonitor`, with the base API only it drives, is experimental, outside that promise until a second protocol adopts it. The module also builds outside an ns-3 tree, on an installed swarm-core package, which is how the org's vcpkg registry ships it. CI runs every org quality gate, the determinism gate included (same seed twice byte-identical, another seed different).",
         "**Renamed from ns3-swarm-core on 2026-11-22** (ROADMAP phase 0): it is layer 2 of the org's four layers, the ns-3 runtime adapter. The contrib module keeps its name `swarm-core`. In phase 1 its simulator-free `core/` moved with its history to [swarm-core](/projects/swarm-core/) ([swarm-adapter-ns3#231](https://github.com/swarm-routing/swarm-adapter-ns3/issues/231)), and swarm-adapter-ns3 now builds on that release (ROADMAP, [Architecture and migration](https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22))."
       ],
       "links": [
-        [
-          "Repository",
-          "https://github.com/swarm-routing/swarm-adapter-ns3"
-        ],
-        [
-          "Epic swarm-adapter-ns3#6",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/issues/6"
-        ],
-        [
-          "API policy",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.0.0/docs/api-policy.md"
-        ],
-        [
-          "Who uses what",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.0.0/docs/adopters.md"
-        ]
+        ["Repository", "https://github.com/swarm-routing/swarm-adapter-ns3"],
+        ["Epic swarm-adapter-ns3#6", "https://github.com/swarm-routing/swarm-adapter-ns3/issues/6"],
+        ["API policy", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/docs/api-policy.md"],
+        ["Who uses what", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/docs/adopters.md"],
+        ["Install guide", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/docs/install.md"]
       ],
       "facts": [
-        [
-          "Module",
-          "swarm-core (never core: ns-3 has src/core)"
-        ],
-        [
-          "Builds on",
-          "swarm-core's release, pinned by swarm-core.lock; swarm::core linked PUBLIC"
-        ],
-        [
-          "Language",
-          "C++23, the standard of the ns-3 release it supports"
-        ],
-        [
-          "API",
-          "frozen since v1.0.0 (kSwarmCoreApiVersion 2; docs/api-policy.md); v2.0.0 moved core/ out"
-        ],
-        [
-          "Consumers",
-          "ARA, BeeAdHoc, Termite, HOPNET, AntHocNet"
-        ],
-        [
-          "Rule",
-          "no protocol logic and no primitive of its own: a shared primitive goes to swarm-core"
-        ]
+        ["Module", "swarm-core (never core: ns-3 has src/core)"],
+        ["Builds on", "swarm-core's release, pinned by swarm-core.lock; swarm::core linked PUBLIC"],
+        ["Language", "C++23, the standard of the ns-3 release it supports"],
+        ["API", "frozen (kSwarmCoreApiVersion 2; docs/api-policy.md); the last major moved core/ out"],
+        ["Consumers", "ARA, BeeAdHoc, Termite, HOPNET, AntHocNet, BeeSensor"],
+        ["Rule", "no protocol logic and no primitive of its own: a shared primitive goes to swarm-core"]
       ],
       "tree": [
-        [
-          "CMakeLists.txt",
-          "reads swarm-core.lock, fetches that release (SOURCE_SUBDIR core), links swarm::core PUBLIC; build_lib(LIBNAME swarm-core ...)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "swarm-core.lock",
-          "the swarm-core release the module builds on (repo, tag, commit, asset, SHA256), written by release_lock.py",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "core/",
-          "the simulator-free primitives and the testbench: moved with their history to swarm-core (swarm-adapter-ns3#231)",
-          "MIT OR GPL-2.0-only",
-          "moved"
-        ],
-        [
-          "model/",
-          "ns-3 glue: SwarmRoutingBase, DeferredPacketQueue, the link monitors, EnergyMetricHook",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "helper/",
-          "SwarmRoutingHelper, SwarmMonitorHelper, SwarmLifecycleHelper",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/",
-          "swarm-core test suite: the seed helper and the glue's cases (a toy protocol on the base, each monitor, the observer); the primitives' tests run in swarm-core",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "examples/",
-          "swarm-core-seed: the determinism gate's program; swarm-core-queue-bench (dev-only)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/",
-          "checks (the locked swarm-core release's C++ standard, the API record), release",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/",
-          "api-policy.md (the promise, deprecation), api-surface.txt (the module's API record), adopters.md (who uses what), roadmap.md, adr/, rcapa/",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["CMakeLists.txt", "reads swarm-core.lock, fetches that release (SOURCE_SUBDIR core) or finds the installed package, links swarm::core PUBLIC; build_lib(LIBNAME swarm-core ...)", "GPL-2.0-only", "present"],
+        ["swarm-core.lock", "the swarm-core release the module builds on (repo, tag, commit, asset, SHA256), written by release_lock.py", "GPL-2.0-only", "present"],
+        ["core/", "the simulator-free primitives and the testbench: moved with their history to swarm-core (swarm-adapter-ns3#231)", "MIT OR GPL-2.0-only", "moved"],
+        ["model/", "ns-3 glue: SwarmRoutingBase, DeferredPacketQueue, the ports over ns-3 (clock, random numbers, timers, energy, location), the link monitors, EnergyMetricHook", "GPL-2.0-only", "present"],
+        ["helper/", "SwarmRoutingHelper, SwarmMonitorHelper, SwarmLifecycleHelper", "GPL-2.0-only", "present"],
+        ["test/", "swarm-core test suite: the seed helper and the glue's cases (a toy protocol on the base, each monitor, the observer); the primitives' tests run in swarm-core", "GPL-2.0-only", "present"],
+        ["examples/", "swarm-core-seed: the determinism gate's program; swarm-core-queue-bench (dev-only)", "GPL-2.0-only", "present"],
+        ["tools/", "checks (the locked swarm-core release's C++ standard, the API record), release", "MIT OR GPL-2.0-only", "present"],
+        ["docs/", "api-policy.md (the promise, deprecation), api-surface.txt (the module's API record), adopters.md (who uses what), install.md, architecture.md, configuration.md, roadmap.md, adr/, rcapa/", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "swarm-adapter-ns3 AGENTS.md at v2.0.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.0.0/AGENTS.md"
-        ],
-        [
-          "swarm-adapter-ns3 docs/api-policy.md at v2.0.0: the frozen API and what v2.0.0 breaks",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.0.0/docs/api-policy.md"
-        ],
-        [
-          "swarm-adapter-ns3 docs/adopters.md at v2.0.0: which protocol uses which piece",
-          "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.0.0/docs/adopters.md"
-        ],
-        [
-          "AntHocNet ADR-0029 (v2.8.0): its ns-3 module derives from SwarmRoutingBase",
-          "https://github.com/swarm-routing/AntHocNet/blob/v2.8.0/docs/adr/0029-anthocnet-builds-on-swarm-core.md"
-        ],
-        [
-          "AntHocNet core/include/anthocnet/core/ (the primitives' source), docs/wire-format.md, ADR-0006",
-          ""
-        ],
-        [
-          "swarm-routing ROADMAP.md: the four layers and the migration (decided 2026-11-22)",
-          "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"
-        ]
+        ["swarm-adapter-ns3 AGENTS.md at v2.2.4: what the repository is, its layout", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/AGENTS.md"],
+        ["swarm-adapter-ns3 docs/api-policy.md at v2.2.4: the frozen API", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/docs/api-policy.md"],
+        ["swarm-adapter-ns3 docs/adopters.md at v2.2.4: which protocol uses which piece", "https://github.com/swarm-routing/swarm-adapter-ns3/blob/v2.2.4/docs/adopters.md"],
+        ["AntHocNet ADR-0029 (v2.8.0): its ns-3 module derives from SwarmRoutingBase", "https://github.com/swarm-routing/AntHocNet/blob/v2.8.0/docs/adr/0029-anthocnet-builds-on-swarm-core.md"],
+        ["AntHocNet core/include/anthocnet/core/ (the primitives' source), docs/wire-format.md, ADR-0006", ""],
+        ["swarm-routing ROADMAP.md: the four layers and the migration (decided 2026-11-22)", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
       ],
       "name": "swarm-adapter-ns3"
     },
@@ -876,38 +784,40 @@
       "glyph": "brood",
       "tagline": "The simulator-free C++23 ports and primitives every protocol core builds on: layer 1 of the org's four.",
       "summary": [
-        "swarm-core is layer 1 of the org's hexagonal layout: the pure C++23 **ports** and **primitives** every protocol's simulator-free `core/` builds on. The ports bring in time, randomness, neighbours, timers, link state and quality, link metrics and energy (`IClock`, `IRng`, `INeighborProvider`, `ITimerScheduler`, `ILinkState`, `ILinkQuality`, `ILinkMetric`, `IEnergy`); the primitives are the bounded `VisitedPath` and `DedupHistory`, the little-endian wire helpers, `PheromoneTable`, `RouteDecision`, evaporation and roulette selection, and the router observer. `core/testbench/` is a discrete-event testbench for protocol cores' own tests. No OS or simulator header.",
-        "**Extracted with its history** from swarm-adapter-ns3's `core/` (ROADMAP phase 1) and released here as **v2.0.0** (2026-11-23): its release asset carries `core/` alone, a CMake project that installs the package `swarm-core` (target `swarm::core`), with no ns-3 module, which now ships from swarm-adapter-ns3. A protocol's `core/` fetches that tarball with `SOURCE_SUBDIR core` or finds the installed package; [swarm-adapter-ns3](/projects/swarm-adapter-ns3/) v2.0.0 builds on it and passes it on to every ns-3 module that links `${libswarm-core}`; the release also feeds the `swarm-core` port of the org's vcpkg registry. CI checks `core/` alone: build, tests, ASan + UBSan, format and the consumer builds (`core`), its C++ standard against the `ns3-dev` image's ns-3 minimum (`cxx-standard`), and its API record (`api-surface`).",
-        "Planned under its epic (swarm-core#3, swarm-routing/.github#672): the rest of the layer-1 contract, the ports `ITransport`, `IRouteTable`, `IEnergyProvider`, `ILocationProvider` and `ILinkMetrics`, the 4-byte common wire envelope (`magic`, `protocol_id`, `version`, `flags`) and the header-only `ProtocolContractTest` suite."
+        "swarm-core is layer 1 of the org's hexagonal layout: the pure C++23 **ports** and **primitives** every protocol's simulator-free `core/` builds on. The ports bring in time, randomness, neighbours, timers, link state and quality, link metrics, energy and position (`IClock`, `IRng`, `INeighborProvider`, `ITimerScheduler`, `ILinkState`, `ILinkQuality`, `ILinkMetric`, `IEnergy`, `IEnergyProvider`, and the experimental `ILocationProvider` and `ILocationService`); the primitives are the bounded `VisitedPath` and `DedupHistory`, the little-endian wire helpers, `PheromoneTable`, `RouteDecision`, evaporation and roulette selection, a deterministic `pow` and `exp` that give the same bits on every platform (`det::`, no C library maths), and the router observer. `core/testbench/` is a discrete-event testbench for protocol cores' own tests, with the header-only **protocol contract suite** every core runs. No OS or simulator header.",
+        "**Extracted with its history** from swarm-adapter-ns3's `core/` (ROADMAP phase 1) and released here on its own: its release asset carries `core/` alone, a CMake project that installs the package `swarm-core` (target `swarm::core`), with no ns-3 module, which now ships from swarm-adapter-ns3. A protocol's `core/` fetches that tarball with `SOURCE_SUBDIR core` or finds the installed package; [swarm-adapter-ns3](/projects/swarm-adapter-ns3/) builds on it and passes it on to every ns-3 module that links `${libswarm-core}`; the release also feeds the `swarm-core` port of the org's vcpkg registry. CI checks `core/` alone: build, tests, ASan + UBSan, format and the consumer builds (`core`), its fuzz targets (`fuzz`), its C++ standard against the `ns3-dev` image's ns-3 minimum (`cxx-standard`), and its API record (`api-surface`).",
+        "The **4-byte wire envelope** (`envelope_version`, `magic`, `protocol_id`, `flags`, then the protocol's message unchanged; `docs/protocol-ids.md`) is for the Linux daemon's socket only, never used in ns-3 (`.github` ADR-0006). The location ports are experimental, outside the API promise until a second protocol uses them. Next, under its epic (swarm-core#3), is the host contract (swarm-core#11), a new major."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/swarm-core"],
-        ["Release v2.0.0", "https://github.com/swarm-routing/swarm-core/releases/tag/v2.0.0"],
+        ["Releases", "https://github.com/swarm-routing/swarm-core/releases"],
         ["Epic swarm-core#3", "https://github.com/swarm-routing/swarm-core/issues/3"],
-        ["API policy", "https://github.com/swarm-routing/swarm-core/blob/v2.0.0/docs/api-policy.md"]
+        ["API policy", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/docs/api-policy.md"],
+        ["Install guide", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/docs/install.md"]
       ],
       "facts": [
         ["Layer", "1. Core"],
         ["Language", "C++23, no OS or simulator header"],
         ["Package", "find_package(swarm-core CONFIG), target swarm::core"],
-        ["Consumers", "AntHocNet, ARA, BeeAdHoc, Termite, HOPNET, swarm-adapter-ns3"],
+        ["Consumers", "AntHocNet, ARA, BeeAdHoc, Termite, HOPNET, POSANT, BeeSensor, Q-Swarm, swarm-adapter-ns3, swarm-routingd"],
         ["Licence", "MIT OR GPL-2.0-only, the whole repository"],
-        ["Checks", "core (build, ctest, ASan + UBSan, format, consumer builds), cxx-standard, api-surface"]
+        ["Checks", "core (build, ctest, ASan + UBSan, format, consumer builds), fuzz, cxx-standard, api-surface"]
       ],
       "tree": [
-        ["core/", "the ports and primitives, the router observer; the CMake package swarm-core", "MIT OR GPL-2.0-only", "present"],
-        ["core/testbench/", "discrete-event testbench for protocol cores' tests (header-only)", "MIT OR GPL-2.0-only", "present"],
+        ["core/", "the ports and primitives, the wire envelope, the deterministic maths, the router observer; the CMake package swarm-core", "MIT OR GPL-2.0-only", "present"],
+        ["core/testbench/", "discrete-event testbench for protocol cores' tests and the protocol contract suite (header-only)", "MIT OR GPL-2.0-only", "present"],
         ["core/test/", "the core tests and the consumer builds (find_package, the release tarball)", "MIT OR GPL-2.0-only", "present"],
+        ["core/fuzz/", "libFuzzer targets: the wire reader, the envelope, the deterministic maths", "MIT OR GPL-2.0-only", "present"],
         ["core/bench/", "dev-only microbenchmarks", "MIT OR GPL-2.0-only", "present"],
         ["tools/", "checks (the consumer build, the C++ standard, the API record), bench comparison, release (dist.sh)", "MIT OR GPL-2.0-only", "present"],
-        ["docs/", "api-policy.md, api-surface.txt (the API record), development.md, adr/, rcapa/, references.bib", "MIT OR GPL-2.0-only", "present"]
+        ["docs/", "api-policy.md, api-surface.txt (the API record), protocol-ids.md (the envelope's protocol table), install.md, architecture.md, configuration.md, development.md, adr/, rcapa/, references.bib", "MIT OR GPL-2.0-only", "present"]
       ],
       "sources": [
-        ["swarm-core AGENTS.md at v2.0.0: what the repository is, its checks, the plan", "https://github.com/swarm-routing/swarm-core/blob/v2.0.0/AGENTS.md"],
-        ["swarm-core CHANGELOG.md at v2.0.0: the release asset carries core/ alone", "https://github.com/swarm-routing/swarm-core/blob/v2.0.0/CHANGELOG.md"],
-        ["swarm-core release v2.0.0: the release notes (core/ alone, the ns-3 module moved)", "https://github.com/swarm-routing/swarm-core/releases/tag/v2.0.0"],
-        ["swarm-core core/ at v2.0.0: the headers of each primitive", "https://github.com/swarm-routing/swarm-core/tree/v2.0.0/core"],
-        ["swarm-core LICENSING.md", "https://github.com/swarm-routing/swarm-core/blob/v2.0.0/LICENSING.md"]
+        ["swarm-core AGENTS.md at v2.3.0: what the repository is, its ports, its checks, the plan", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/AGENTS.md"],
+        ["swarm-core CHANGELOG.md at v2.3.0: the release asset, the contract suite, the envelope, the deterministic maths, the location ports", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/CHANGELOG.md"],
+        ["swarm-core docs/api-policy.md at v2.3.0: what is experimental", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/docs/api-policy.md"],
+        ["swarm-core core/ at v2.3.0: the headers of each port and primitive", "https://github.com/swarm-routing/swarm-core/tree/v2.3.0/core"],
+        ["swarm-core LICENSING.md", "https://github.com/swarm-routing/swarm-core/blob/v2.3.0/LICENSING.md"]
       ]
     },
     {
@@ -920,7 +830,7 @@
       "tagline": "The Linux runtime: protocol cores over real sockets, rtnetlink and a TUN device.",
       "summary": [
         "swarm-routingd will be the Linux runtime of the org's four layers: a userspace routing daemon that runs the protocol cores on swarm-core's ports over real sockets, with a single-threaded `epoll` reactor driven by `timerfd` and `signalfd`, routes synced through **rtnetlink**, and a **TUN** catch-all with a pending-packet queue. The emulators CORE/EMANE and Shadow run it unmodified, so they need no adapter of their own.",
-        "**Planned and deferred** (ROADMAP decision 23): nothing is built yet. The ROADMAP's phase 2, its vertical slice, runs AntHocNet both on ns-3 and on this daemon."
+        "**A building, tested skeleton so far**: `swarm-routingd --version`, on swarm-core through vcpkg. The reactor and everything after it wait until the maintainer re-plans them (ROADMAP decision 23). The ROADMAP's phase 2, its vertical slice, runs AntHocNet both on ns-3 and on this daemon."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/swarm-routingd"],
@@ -931,10 +841,12 @@
         ["Layer", "2. Runtimes and adapters"],
         ["Runtime", "Linux userspace: epoll, rtnetlink, TUN"],
         ["Runs under", "CORE/EMANE, Shadow"],
-        ["State", "deferred (decision 23); no code yet"]
+        ["State", "a tested skeleton; the daemon itself deferred (decision 23)"]
       ],
       "tree": [
-        ["docs/", "adr/, development.md, rcapa/, references.bib", "MIT OR GPL-2.0-only", "present"]
+        ["src/, test/", "the skeleton: the command line and its test", "MIT OR GPL-2.0-only", "present"],
+        ["swarm-core.lock, vcpkg.json", "the swarm-core release it builds on, through the org's vcpkg registry", "MIT OR GPL-2.0-only", "present"],
+        ["docs/", "install.md, roadmap.md, threat-model.md, architecture.md, configuration.md, development.md, adr/, rcapa/, references.bib", "MIT OR GPL-2.0-only", "present"]
       ],
       "sources": [
         ["swarm-routingd AGENTS.md: what the repository is", "https://github.com/swarm-routing/swarm-routingd/blob/main/AGENTS.md"],
@@ -966,7 +878,7 @@
         ["State", "deferred (decisions 23, 24); no code yet"]
       ],
       "tree": [
-        ["docs/", "adr/, development.md, rcapa/, references.bib", "GPL-2.0-only", "present"]
+        ["docs/", "roadmap.md (the order the code lands in), adr/, development.md, rcapa/, references.bib", "GPL-2.0-only", "present"]
       ],
       "sources": [
         ["swarm-adapter-omnet AGENTS.md: what the repository is", "https://github.com/swarm-routing/swarm-adapter-omnet/blob/main/AGENTS.md"],
@@ -984,165 +896,51 @@
       "glyph": "lab",
       "tagline": "Protocol-agnostic comparison: the harness every arm registers with, and the scripts that judge the runs.",
       "summary": [
-        "sim-tools is where protocols meet on equal terms. The `routing-bench` module (moved from AntHocNet as-is) is the comparison harness: every protocol, ours or a comparator, registers as an **arm** through its own `helper/<module>-bench-arms.cc`, and no arm is special-cased. It also holds the measurement itself today: the topology oracle (BFS-reachable delivery ratio, path stretch) and the drop book (PHY/MAC/ARP/TTL/loop root causes). A run prints the versioned marker lines `##CONFIG##`, `##RUN##`, `##BENCH##`, `##DIAG##`, `##PROV##` and `##PERF##`. Each arm runs in its own process by default (`--isolateArms`), and a run whose simulated time stops advancing, a zero-time event storm like NS3-001, stops after `--livelockEvents` events at one instant instead of running until the job times out.",
+        "sim-tools is where protocols meet on equal terms. The `routing-bench` module (moved from AntHocNet as-is) is the comparison harness: every protocol, ours or a comparator, registers as an **arm** through its own `helper/<module>-bench-arms.cc`, and no arm is special-cased. It also holds the measurement itself today: the topology oracle (BFS-reachable delivery ratio, path stretch) and the drop book (PHY/MAC/ARP/TTL/loop root causes). A run prints the versioned marker lines `##CONFIG##`, `##RUN##`, `##BENCH##`, `##DIAG##`, `##PROV##` and `##PERF##`. Every arm can be given the same ns-3 battery (`--energySource`) and the same packet-dropping attackers (`--blackhole`, `--grayhole`). Each arm runs in its own process by default (`--isolateArms`), and a run whose simulated time stops advancing, a zero-time event storm like NS3-001, stops after `--livelockEvents` events at one instant instead of running until the job times out.",
         "The `ns3-tool` CLI (`compare`, `sweep`, `diagnose`, `scaffold`) fronts the Python readers (stdlib only): they parse those lines and do the statistics, per-seed paired deltas over at least 20 seeds and a scripted noise verdict, never an eyeballed one, checked byte-identical against fixture cells from AntHocNet. `ns3-campaign` runs a multi-protocol campaign: one image, every cell pulled by digest, each keyed over every pinned input; it also runs a protocol repository's change-test plans, where a never-published smoke plan may name its image by a rolling tag that the first dispatch resolves to a digest the whole campaign keeps. The CLI and marker contract v1 are frozen: fields, commands and options are only appended, and a breaking change waits for contract v2.",
-        "**The network-family catalogue** (`scenarios/`) describes the harness's presets: one directory per family (manet, fanet, vanet, static-mesh, disaster, and the preset-free legacy cells) with its preset, preflight rules and anchors, each value sourced, and a \"configure it with ns-3\" page per family under `docs/families/`. `ns3-tool sweep --family` and `ns3-scenario-check` read it; `routing-bench` never does. `routing-compare --failures` scripts node and link failures, identical for every arm, and `ns3/patches/` holds the patches to upstream ns-3's own source, one directory per ns-3 bug. The user guide, `docs/bring-your-own-protocol.md`, takes a protocol from the released packages to a 20-seed paired comparison.",
+        "**The network-family catalogue** (`scenarios/`) describes the harness's presets: one directory per family (manet, fanet, vanet, static-mesh, disaster, wsn-convergecast: a sensor field reporting to one sink on a battery, and the preset-free legacy cells) with its preset, preflight rules and anchors, each value sourced, and a \"configure it with ns-3\" page per family under `docs/families/`. `ns3-tool sweep --family` and `ns3-scenario-check` read it; `routing-bench` never does. `routing-compare --failures` scripts node and link failures, identical for every arm, and `ns3/patches/` holds the patches to upstream ns-3's own source, one directory per ns-3 bug. The user guide, `docs/bring-your-own-protocol.md`, takes a protocol from the released packages to a 20-seed paired comparison.",
         "Planned next: non-intrusive probes as their own module (the oracle and the drop book extracted), the satellite harnesses on the arm registry, and the non-swarm comparator arms, each its own module under `ns3/arms/`. Whether the universal arenas of the original plan stay is an open decision.",
-        "**Renamed from ns3-tools on 2026-11-22** (ROADMAP phase 0). It owns orchestration and statistics for every simulator (ROADMAP decision 24): the simulator-agnostic runner, the seed sweeps, the shared telemetry schema and the statistics; its per-simulator directories hold only launch configs and trace normalizers, never adapter code. The release, the `ns3-tools.lock` pin and PyPI's `ns3-tools` keep their names. It also keeps the org's register of upstream ns-3 bugs (`docs/ns3-bugs.md`, `NS3-NNN`), each with its RCAPA under `docs/ns3-rcapa/`."
+        "**Renamed from ns3-tools on 2026-11-22** (ROADMAP phase 0). It owns orchestration and statistics for every simulator (ROADMAP decision 24): the simulator-agnostic runner, the seed sweeps, the shared telemetry schema and the statistics; its per-simulator directories hold only launch configs and trace normalizers, never adapter code. The release, the `ns3-tools.lock` pin and PyPI's `ns3-tools` keep their names. It also keeps the org's register of upstream ns-3 bugs (`docs/ns3-bugs.md`, `NS3-NNN`), each with its RCAPA under `docs/ns3-rcapa/`, and the same register for OMNeT++ and INET (`docs/omnet-bugs.md`, `OMNET-NNN`)."
       ],
       "links": [
-        [
-          "Repository",
-          "https://github.com/swarm-routing/sim-tools"
-        ],
-        [
-          "Marker contract",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/markers.md"
-        ],
-        [
-          "ns-3 bug register",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/ns3-bugs.md"
-        ],
-        [
-          "Bring your own protocol",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/bring-your-own-protocol.md"
-        ],
-        [
-          "Network families",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/scenarios/README.md"
-        ],
-        [
-          "Comparators sim-tools#15",
-          "https://github.com/swarm-routing/sim-tools/issues/15"
-        ],
-        [
-          "Release images",
-          "/images/"
-        ]
+        ["Repository", "https://github.com/swarm-routing/sim-tools"],
+        ["Marker contract", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/docs/markers.md"],
+        ["ns-3 bug register", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/docs/ns3-bugs.md"],
+        ["Bring your own protocol", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/docs/bring-your-own-protocol.md"],
+        ["Network families", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/scenarios/README.md"],
+        ["Comparators sim-tools#15", "https://github.com/swarm-routing/sim-tools/issues/15"],
+        ["Release images", "/images/"]
       ],
       "facts": [
-        [
-          "Harness",
-          "routing-bench: routing-compare (+ anthocnet-compare alias)"
-        ],
-        [
-          "Contract",
-          "marker contract v1 and the CLI frozen; fields, commands and options only appended"
-        ],
-        [
-          "CLI",
-          "ns3-tool compare, sweep, diagnose, scaffold; ns3-campaign"
-        ],
-        [
-          "Statistics",
-          "paired, >= 20 seeds, scripted noise verdict"
-        ],
-        [
-          "Families",
-          "scenarios/: manet, fanet, vanet, static-mesh, disaster, legacy"
-        ],
-        [
-          "Probes (planned)",
-          "read trace sources only; output byte-identical with or without"
-        ]
+        ["Harness", "routing-bench: routing-compare (+ anthocnet-compare alias)"],
+        ["Contract", "marker contract v1 and the CLI frozen; fields, commands and options only appended"],
+        ["CLI", "ns3-tool compare, sweep, diagnose, scaffold; ns3-campaign"],
+        ["Statistics", "paired, >= 20 seeds, scripted noise verdict"],
+        ["Families", "scenarios/: manet, fanet, vanet, static-mesh, disaster, wsn-convergecast, legacy"],
+        ["Probes (planned)", "read trace sources only; output byte-identical with or without"]
       ],
       "tree": [
-        [
-          "ns3/routing-bench/",
-          "the comparison harness module (routing-compare, anthocnet-compare alias; topology oracle, drop book; each arm in its own process; the livelock guard)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ns3/patches/",
-          "patches to upstream ns-3's own source, one directory per ns-3 bug (NS3-NNN/: the patch, its apply script, reproducer and test); apply.sh runs them all",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "scenarios/",
-          "the network-family catalogue: <family>/{preset,preflight,anchors}.toml, each value sourced; the disaster scene's fixtures",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ns3/arms/<name>/",
-          "non-swarm comparator arms (SAODV, SEAD, TAODV, DRL, DTN), one module each",
-          "GPL-2.0-only",
-          "planned"
-        ],
-        [
-          "ns3/ (probes, satellite harnesses)",
-          "the probe module (oracle and drop book extracted); satellite harnesses on the arm registry",
-          "GPL-2.0-only",
-          "planned"
-        ],
-        [
-          "python/ns3_tool/",
-          "the ns3-tool CLI, readers and statistics, scenario_check, ns3-campaign and its change-test plans",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "python/tests/",
-          "self-tests; fixtures/cells/: 14 AntHocNet cells (data, GPL-2.0-only); benchmarks/: swarm-routing/benchmarks' run validator, vendored at a pinned commit",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "campaigns/",
-          "campaign plans (TOML), each campaign's pre-registration",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/checks/",
-          "CI scripts: the family catalogue and its presets, stock arms, arm delivery, ##PERF##, the scaffolded arm, the ns-3 bug register's references, the Python boundary, the published paths",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/release/",
-          "dist.sh: the release assets (routing-bench tarball, ns3-tool wheel and sdist)",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/",
-          "markers.md (the marker contract), bring-your-own-protocol.md (the user guide), families/ (one page per catalogue family), layout.md (every path, the published paths), profiling.md, roadmap.md, ns3-bugs.md and ns3-rcapa/ (the upstream ns-3 bug register), development.md, adr/, rcapa/, references.bib",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["ns3/routing-bench/", "the comparison harness module (routing-compare, anthocnet-compare alias; topology oracle, drop book; each arm in its own process; the livelock guard; the battery and the packet-dropping attackers)", "GPL-2.0-only", "present"],
+        ["ns3/patches/", "patches to upstream ns-3's own source, one directory per ns-3 bug (NS3-NNN/: the patch, its apply script, reproducer and test); apply.sh runs them all", "GPL-2.0-only", "present"],
+        ["omnetpp/patches/", "the same for upstream OMNeT++ and INET bugs (OMNET-NNN/), none yet: the convention and its runner", "GPL-2.0-only; a patch keeps its upstream licence", "present"],
+        ["scenarios/", "the network-family catalogue: <family>/{preset,preflight,anchors}.toml, each value sourced; the disaster scene's fixtures", "GPL-2.0-only", "present"],
+        ["ns3/arms/<name>/", "non-swarm comparator arms (SAODV, SEAD, TAODV, DRL, DTN), one module each", "GPL-2.0-only", "planned"],
+        ["ns3/<module>/ (probes, satellite harnesses)", "the probe module (oracle and drop book extracted); satellite harnesses on the arm registry", "GPL-2.0-only", "planned"],
+        ["python/ns3_tool/", "the ns3-tool CLI, readers and statistics, scenario_check, ns3-campaign and its change-test plans", "MIT OR GPL-2.0-only", "present"],
+        ["python/tests/", "self-tests; fixtures/cells/: 14 AntHocNet cells (data, GPL-2.0-only); benchmarks/: swarm-routing/benchmarks' run validator, vendored at a pinned commit", "MIT OR GPL-2.0-only", "present"],
+        ["campaigns/", "campaign plans (TOML), each campaign's pre-registration", "GPL-2.0-only", "present"],
+        ["tools/checks/", "CI scripts: the family catalogue and its presets, stock arms, arm delivery, ##PERF##, the scaffolded arm, the ns-3 bug register's references, the Python boundary, the published paths", "MIT OR GPL-2.0-only", "present"],
+        ["tools/release/", "dist.sh: the release assets (routing-bench tarball, ns3-tool wheel and sdist)", "MIT OR GPL-2.0-only", "present"],
+        ["docs/", "markers.md (the marker contract), bring-your-own-protocol.md (the user guide), families/ (one page per catalogue family), layout.md (every path, the published paths), profiling.md, roadmap.md, ns3-bugs.md and ns3-rcapa/ (the upstream ns-3 bug register), omnet-bugs.md and omnet-rcapa/ (OMNeT++'s and INET's), install.md, architecture.md, configuration.md, development.md, adr/, rcapa/, references.bib", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "sim-tools AGENTS.md at v1.2.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/AGENTS.md"
-        ],
-        [
-          "sim-tools docs/markers.md at v1.2.0: the marker contract and its stability",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/docs/markers.md"
-        ],
-        [
-          "sim-tools CHANGELOG.md at v1.2.0: the family catalogue, --failures, ns3/patches/",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.2.0/CHANGELOG.md"
-        ],
-        [
-          "sim-tools CHANGELOG.md at v1.1.4: the livelock guard, rolling image tags, the scenario independent of the device stream count",
-          "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/CHANGELOG.md"
-        ],
-        [
-          "AntHocNet docs: the comparison harness",
-          "/AntHocNet/docs/comparison-harness/"
-        ],
-        [
-          "AntHocNet ADR-0027: the comparison harness is protocol-agnostic",
-          ""
-        ],
-        [
-          "swarm-routing ROADMAP.md: decision 24, what sim-tools owns",
-          "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"
-        ]
+        ["sim-tools AGENTS.md at v1.3.0: what the repository is, its layout", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/AGENTS.md"],
+        ["sim-tools docs/markers.md at v1.3.0: the marker contract and its stability", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/docs/markers.md"],
+        ["sim-tools CHANGELOG.md at v1.3.0: the WSN family, --energySource, the attackers, the families, --failures, ns3/patches/", "https://github.com/swarm-routing/sim-tools/blob/v1.3.0/CHANGELOG.md"],
+        ["sim-tools CHANGELOG.md at v1.1.4: the livelock guard, rolling image tags, the scenario independent of the device stream count", "https://github.com/swarm-routing/sim-tools/blob/v1.1.4/CHANGELOG.md"],
+        ["AntHocNet docs: the comparison harness", "/AntHocNet/docs/comparison-harness/"],
+        ["AntHocNet ADR-0027: the comparison harness is protocol-agnostic", ""],
+        ["swarm-routing ROADMAP.md: decision 24, what sim-tools owns", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
       ],
       "name": "sim-tools"
     },
@@ -1157,130 +955,44 @@
       "tagline": "ns-3 pre-built and tested, so a contrib module compiles alone in seconds.",
       "summary": [
         "sim-containers publishes `ghcr.io/swarm-routing/ns3-dev` (public, no login): ns-3 configured and built with Ninja at `/opt/ns-3`. A downstream module is linked into the warm tree by `ns3-build-contrib` and compiles alone; the smoke gate counts the Ninja steps (8 today, gate 40) to prove the cache was hit. The `debug` and `sanitized` images also carry the CI tools: `gcovr`, pinned with hashes, and on `debug` `unzip`, `curl` and `gnupg` for the org CI's SonarQube step.",
+        "A second image, `ghcr.io/swarm-routing/ns3-protocol-dev`, is ns3-dev with the two modules every protocol builds on, **swarm-core and routing-bench**, already built at their newest releases, so a protocol's CI compiles only its own module. It comes in the two profiles CI uses, `debug` and `sanitized`.",
         "Automatic pipelines build only the release ns-3 supports (its latest), read from upstream's tags by `tools/ns3_matrix.py`, never a hand-typed version. Older releases are built on demand and kept as history. Four profiles: `default`, `debug` (CI), `sanitized` (ASan + LSan + UBSan) and `optimized` (ns-3's `release`, for campaigns only, never `-march=native`).",
         "**What is tested is what is tagged:** each image is built once, every test stage runs on that build by digest (structure, profile, smoke, integration, unit, Trivy security), and the published tags are a carbon copy of that digest, then signed and attested. A published number pins the immutable `:<ver>-<profile>-<sha7>` tag.",
         "The image pipeline itself is versioned: a release archives the Dockerfile, `ns3-build-contrib`, the test stages and `tools/` at a commit, while an image tag stays the ns-3 release it was built from. Before a `latest-*` tag moves, the downstream canary builds and tests every org module on the new image.",
         "**Renamed from ns3-containers on 2026-11-22** (ROADMAP phase 0); the image keeps its name `ghcr.io/swarm-routing/ns3-dev`. Other simulators' images follow ns-3 and Linux parity (ROADMAP decision 8), deferred with the simulator track (decision 23)."
       ],
       "links": [
-        [
-          "Repository",
-          "https://github.com/swarm-routing/sim-containers"
-        ],
-        [
-          "Image on GHCR",
-          "https://github.com/swarm-routing/sim-containers/pkgs/container/ns3-dev"
-        ],
-        [
-          "Every tag (images)",
-          "/images/"
-        ]
+        ["Repository", "https://github.com/swarm-routing/sim-containers"],
+        ["Which image", "https://github.com/swarm-routing/sim-containers/blob/v1.1.0/README.md#which-image"],
+        ["Image on GHCR", "https://github.com/swarm-routing/sim-containers/pkgs/container/ns3-dev"],
+        ["Every tag (images)", "/images/"]
       ],
       "facts": [
-        [
-          "Image",
-          "ghcr.io/swarm-routing/ns3-dev"
-        ],
-        [
-          "Profiles",
-          "default, debug, sanitized, optimized"
-        ],
-        [
-          "Bases",
-          "Ubuntu 24.04; Debian 13 (+ slim); Alpine (experimental)"
-        ],
-        [
-          "Tags",
-          ":latest-<profile>, :<ver>-<profile>, immutable -<sha7>"
-        ]
+        ["Images", "ghcr.io/swarm-routing/ns3-dev; ns3-protocol-dev (with swarm-core and routing-bench prebuilt)"],
+        ["Profiles", "default, debug, sanitized, optimized"],
+        ["Bases", "Ubuntu 24.04; Debian 13 (+ slim); Alpine (experimental)"],
+        ["Tags", ":latest-<profile>, :<ver>-<profile>, immutable -<sha7>"]
       ],
       "tree": [
-        [
-          "docker/Dockerfile",
-          "BASE_IMAGE x NS3_VERSION x BUILD_PROFILE image",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docker/gcovr-requirements.{in,txt}",
-          "gcovr's pin and hashed lock, for the debug and sanitized images",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docker/scripts/build-contrib.sh",
-          "/usr/local/bin/ns3-build-contrib: --strict-warnings, --coverage, --quality-modules",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/",
-          "ns3_matrix.py (supported vs on-demand releases, base digests, tags), pr_tests.py, pass_markers.py, cache_tags.py",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/release/",
-          "dist.sh: the release asset, the pipeline's source tarball",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/run.sh",
-          "every test stage against one image ref (the candidate digest in CI)",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/{structure,profile,smoke,integration,unit}.sh",
-          "the image contract, the profile's promise, incremental build, ns-3 simulates, ns-3's own suites",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/downstream.sh",
-          "the downstream canary: every org module built and tested on the image (gates latest-*)",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/{downstream,ns3-suites,known-failures}.txt",
-          "test data: the canary's org modules, the unit suites per profile, expected upstream failures (one ns-3 version each)",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "test/fixtures/",
-          "swarm-hello (C++17..C++23 module), manet-canary, profile-probe",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          ".github/workflows/",
-          "release.yml (releases through the org workflow); publish-images.yml (resolve, build once, test by digest, promote, sign, attest); container-security.yml, candidates-cleanup.yml",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/",
-          "layout.md (every file, flag, stage and job), adr/, references.bib",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["docker/Dockerfile", "BASE_IMAGE x NS3_VERSION x BUILD_PROFILE image", "MIT OR GPL-2.0-only", "present"],
+        ["docker/gcovr-requirements.{in,txt}", "gcovr's pin and hashed lock, for the debug and sanitized images", "MIT OR GPL-2.0-only", "present"],
+        ["docker/scripts/build-contrib.sh", "/usr/local/bin/ns3-build-contrib: --strict-warnings, --coverage, --quality-modules", "MIT OR GPL-2.0-only", "present"],
+        ["docker/protocol/Dockerfile", "ns3-protocol-dev: ns3-dev by digest, with swarm-core and routing-bench prebuilt", "MIT OR GPL-2.0-only", "present"],
+        ["tools/", "ns3_matrix.py (supported vs on-demand releases, base digests, tags), protocol_images.py (ns3-protocol-dev's inputs and tags), pr_tests.py, pass_markers.py, cache_tags.py", "MIT OR GPL-2.0-only", "present"],
+        ["tools/release/", "dist.sh: the release asset, the pipeline's source tarball", "MIT OR GPL-2.0-only", "present"],
+        ["test/run.sh", "every test stage against one image ref (the candidate digest in CI)", "MIT OR GPL-2.0-only", "present"],
+        ["test/{structure,profile,smoke,integration,unit,protocol}.sh", "the image contract, the profile's promise, incremental build, ns-3 simulates, ns-3's own suites, ns3-protocol-dev's record and warm build", "MIT OR GPL-2.0-only", "present"],
+        ["test/downstream.sh", "the downstream canary: every org module built and tested on the image (gates latest-*)", "MIT OR GPL-2.0-only", "present"],
+        ["test/{downstream,ns3-suites,known-failures}.txt", "test data: the canary's org modules, the unit suites per profile, expected upstream failures (one ns-3 version each)", "GPL-2.0-only", "present"],
+        ["test/fixtures/", "swarm-hello (C++17..C++23 module), manet-canary, profile-probe, protocol-hello (on swarm-core and routing-bench)", "GPL-2.0-only", "present"],
+        [".github/workflows/", "release.yml (releases through the org workflow); publish-images.yml (resolve, build once, test by digest, promote, sign, attest); publish-protocol-images.yml (ns3-protocol-dev); os-refresh.yml (a daily scan that rebuilds on an OS fix), container-security.yml, candidates-cleanup.yml", "MIT OR GPL-2.0-only", "present"],
+        ["docs/", "layout.md (every file, flag, stage and job), development.md, adr/, rcapa/, references.bib", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "sim-containers (then ns3-containers) AGENTS.md at v1.0.0: what the repository is, its layout",
-          "https://github.com/swarm-routing/sim-containers/blob/v1.0.0/AGENTS.md"
-        ],
-        [
-          "ns-3 network simulator",
-          "https://www.nsnam.org/"
-        ],
-        [
-          "swarm-routing ROADMAP.md: the renames and the deferred simulator track",
-          "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"
-        ]
+        ["sim-containers AGENTS.md at v1.1.0: what the repository is, its layout", "https://github.com/swarm-routing/sim-containers/blob/v1.1.0/AGENTS.md"],
+        ["sim-containers README at v1.1.0: which image, the protocol-CI image", "https://github.com/swarm-routing/sim-containers/blob/v1.1.0/README.md"],
+        ["ns-3 network simulator", "https://www.nsnam.org/"],
+        ["swarm-routing ROADMAP.md: the renames and the deferred simulator track", "https://github.com/swarm-routing/.github/blob/main/ROADMAP.md#architecture-and-migration-decided-2026-11-22"]
       ],
       "name": "sim-containers"
     },
@@ -1294,7 +1006,7 @@
       "tagline": "Immutable, reproducible benchmark datasets: every number traceable to its image, commits and seeds.",
       "summary": [
         "benchmarks holds the org's evidence: the raw marker lines of every 20-seed run (`##CONFIG##`, `##RUN##`, `##PROV##`, …), the paired statistical verdicts recomputed from them, and a **manifest** for every run pinning the base `ns3-dev` image by tag and digest, the campaign image by digest, every module commit, the harness, the scenarios, the seeds and the exact commands. A validator (`tools/validate_run.py`) checks every run against the manifest schema on every PR. No manifest, no merge.",
-        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository; pre-org AntHocNet cells are kept apart as a frozen `legacy/` archive, imported from AntHocNet's release tags (ADR-0003). Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. The paired verdicts, release-triggered runs and suites are planned, and the Colony Arena's leaderboard (site#12) will be regenerated from the verdicts by a script, never typed by hand."
+        "Merged data is **immutable**: a correction is a new run that names the one it supersedes. Campaigns run on the `optimized` image; CI legs use `debug` and `sanitized`. It records **released versions only** (ADR-0002); change tests stay in each protocol repository; pre-org AntHocNet cells are kept apart as a frozen `legacy/` archive, imported from AntHocNet's release tags (ADR-0003). Each dataset release archives its runs with a DOI, and a number is cited by that DOI and its run directory. A protocol's release starts a run of a **suite** (`suites/`), and `tools/verdicts.py` recomputes every run's paired verdict into `verdicts/` with sim-tools' pinned reader; the Colony Arena's leaderboard (site#12) will be regenerated from those verdicts by a script, never typed by hand."
       ],
       "links": [
         [
@@ -1341,60 +1053,19 @@
         ]
       ],
       "tree": [
-        [
-          "runs/<yyyy-mm-dd>-<campaign>/",
-          "one run: manifest.json + every file it lists (cells/<cell>.txt: raw marker lines; the pre-registration), immutable once merged",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "verdicts/",
-          "paired comparison tables, recomputed from runs/ by ns3-tool",
-          "GPL-2.0-only",
-          "planned"
-        ],
-        [
-          "schemas/",
-          "manifest.schema.json (the run manifest), markers/v<N>.json (the marker-line contract versions), examples/",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/",
-          "validate_run.py (the validator CI runs) and its tests; import_anthocnet.py (one family of AntHocNet's cells into legacy/); release/ (dist.sh, runs_notes.py: each release's runs into CHANGELOG.md)",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "legacy/<source>/<cell>/",
-          "pre-org cells, each the file an AntHocNet release tag published + its manifest (ADR-0003); verdicts never read it",
-          "GPL-2.0-only",
-          "present"
-        ],
-        [
-          "docs/adr/",
-          "architecture decisions, ADR-0002: released versions only",
-          "GPL-2.0-only",
-          "present"
-        ]
+        ["runs/<yyyy-mm-dd>-<campaign>/", "one run: manifest.json + every file it lists (cells/<cell>.txt: raw marker lines; the pre-registration), immutable once merged", "GPL-2.0-only", "present"],
+        ["verdicts/", "index.json (every run and its pins), <run>.json (each run's paired verdict), latest.json, history.json; generated, a drift fails CI", "GPL-2.0-only", "present"],
+        ["suites/", "the suites a release runs: families, seeds, arms, budget", "GPL-2.0-only", "present"],
+        ["schemas/", "manifest.schema.json (the run manifest), markers/v<N>.json (the marker-line contract versions), examples/", "GPL-2.0-only", "present"],
+        ["tools/", "validate_run.py (the validator CI runs), verdicts.py, overview.py and release_run.py (a release into a run) and their tests; import_anthocnet.py (one family of AntHocNet's cells into legacy/); release/ (dist.sh, runs_notes.py: each release's runs into CHANGELOG.md)", "MIT OR GPL-2.0-only", "present"],
+        ["legacy/<source>/<cell>/", "pre-org cells, each the file an AntHocNet release tag published + its manifest (ADR-0003); verdicts never read it", "GPL-2.0-only", "present"],
+        ["docs/adr/", "architecture decisions, ADR-0002: released versions only", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "AntHocNet docs: benchmark methodology",
-          "/AntHocNet/docs/benchmarks/methodology/"
-        ],
-        [
-          "benchmarks AGENTS.md at v0.1.0: what the repository is, its layout and rules",
-          "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/AGENTS.md"
-        ],
-        [
-          "benchmarks AGENTS.md on main after v0.1.0 (d16e205): legacy/, ADR-0003",
-          "https://github.com/swarm-routing/benchmarks/blob/d16e205a66cdbed7f594089379a2d9ed9c53f0dd/AGENTS.md"
-        ],
-        [
-          "benchmarks CHANGELOG.md at v0.1.0: the first dataset release and how to cite a number",
-          "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/CHANGELOG.md"
-        ]
+        ["AntHocNet docs: benchmark methodology", "/AntHocNet/docs/benchmarks/methodology/"],
+        ["benchmarks AGENTS.md at v0.1.0: what the repository is, its layout and rules", "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/AGENTS.md"],
+        ["benchmarks AGENTS.md on main (96a1dfd): verdicts/, suites/, legacy/, its layout and rules", "https://github.com/swarm-routing/benchmarks/blob/96a1dfdb0ff18800071cb90a2289d4688ae0d06a/AGENTS.md"],
+        ["benchmarks CHANGELOG.md at v0.1.0: the first dataset release and how to cite a number", "https://github.com/swarm-routing/benchmarks/blob/v0.1.0/CHANGELOG.md"]
       ]
     },
     {
@@ -1406,8 +1077,8 @@
       "glyph": "pantry",
       "tagline": "The org's vcpkg registry: each released simulator-free C++ core as a port, for consumers outside the org.",
       "summary": [
-        "The org's **vcpkg git registry**: one port per simulator-free C++ core the org releases, `swarm-core` first and then each protocol's `core/` on the `swarm-core` port, the `versions/` database vcpkg reads, and CI that installs every port on `x64-linux` and `wasm32-emscripten` and builds a `find_package` consumer.",
-        "A port downloads a published release asset and checks it by SHA512; a release of the library opens the bump PR here, and `tools/port_bump.py` writes the bump and each port's description from its upstream repository. A protocol core waits in `templates/` until its repository's first release installs `core/` as a CMake package, then moves into `ports/`. The ns-3 modules are not ports, and the org's own repositories take swarm-core by release lock, not through this registry."
+        "The org's **vcpkg git registry**: one port per simulator-free C++ core the org releases, `swarm-core` first and then each protocol's `core/` on the `swarm-core` port, ns-3 itself and the org's ns-3 modules on it, the `versions/` database vcpkg reads, and CI that installs every port on `x64-linux` and, for the cores, `wasm32-emscripten` and builds a `find_package` consumer.",
+        "A port downloads a published release asset and checks it by SHA512; a release of the library opens the bump PR here, and `tools/port_bump.py` writes the bump and each port's description from its upstream repository. A protocol core waits in `templates/` until its repository's first release installs `core/` as a CMake package, then moves into `ports/`. The `ns3` port is stock ns-3 with an upstream fix applied only where the source still has the bug; `sim-tools-ns3` and `swarm-adapter-ns3` build on it. The org's own repositories name their swarm-core by a release lock."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/vcpkg-registry"],
@@ -1415,15 +1086,14 @@
         ["Epic .github#436", "https://github.com/swarm-routing/.github/issues/436"]
       ],
       "facts": [
-        ["Ports", "swarm-core, anthocnet-core, ara-core, beeadhoc-core"],
-        ["Waiting in templates/", "hopnet-core, termite-core"],
+        ["Ports", "swarm-core; anthocnet-core, ara-core, beeadhoc-core, termite-core, hopnet-core, posant-core, beesensor-core, q-swarm-core"],
+        ["ns-3 ports", "ns3, sim-tools-ns3, swarm-adapter-ns3 (x64-linux only)"],
         ["Triplets", "x64-linux, wasm32-emscripten"],
         ["Integrity", "each release asset checked by SHA512"]
       ],
       "tree": [
-        ["ports/<port>/", "vcpkg.json, portfile.cmake, usage: one port per library", "MIT OR GPL-2.0-only", "present"],
+        ["ports/<port>/", "vcpkg.json, portfile.cmake, usage: one port per library; ports/ns3/patches/ holds ns-3's own fixes (GPL-2.0-only)", "MIT OR GPL-2.0-only", "present"],
         ["versions/", "baseline.json and the per-port version files vcpkg reads", "MIT OR GPL-2.0-only", "present"],
-        ["templates/<port>/", "a port not released yet, moved into ports/ on its repository's first package release", "MIT OR GPL-2.0-only", "present"],
         ["tools/", "port_bump.py: renders a bump from a release, checks versions/ against ports/", "MIT OR GPL-2.0-only", "present"],
         ["test/consumer/", "the scratch project CI builds with find_package against every port", "MIT OR GPL-2.0-only", "present"],
         ["docs/", "roadmap.md (the release ladder), development.md, adr/, rcapa/, references.bib", "GPL-2.0-only", "present"]
@@ -1431,7 +1101,7 @@
       "sources": [
         ["vcpkg-registry AGENTS.md: what the repository is, its layout", "https://github.com/swarm-routing/vcpkg-registry/blob/main/AGENTS.md"],
         ["vcpkg-registry README: the ports and the templates", "https://github.com/swarm-routing/vcpkg-registry/blob/main/README.md"],
-        ["vcpkg-registry ports/ and templates/ on main (checked 2026-11-24)", "https://github.com/swarm-routing/vcpkg-registry/tree/main/ports"],
+        ["vcpkg-registry ports/ on main (checked 2026-12-25)", "https://github.com/swarm-routing/vcpkg-registry/tree/main/ports"],
         ["vcpkg-registry LICENSING.md", "https://github.com/swarm-routing/vcpkg-registry/blob/main/LICENSING.md"]
       ]
     },
@@ -1445,7 +1115,7 @@
       "tagline": "The web workbench: offline replay of run bundles with paired-delta charts, then a local control plane.",
       "summary": [
         "swarm-web-ui will be the org's unified web frontend. First an **offline replay** of standardized run bundles (`probes.v1.jsonl`, `summary.v1.json`), with a canvas that plays back the topology and its mobility and paired-delta KPI charts; then a lightweight daemon to author scenarios and run them in sim-containers images.",
-        "**Planned and deferred** (ROADMAP decision 23): nothing is built yet. The whole repository is `MIT OR GPL-2.0-only`."
+        "**A skeleton so far**: `frontend/` holds the React, TypeScript and Vite shell; the rest waits until the maintainer re-plans it (ROADMAP decision 23). The whole repository is `MIT OR GPL-2.0-only`."
       ],
       "links": [
         ["Repository", "https://github.com/swarm-routing/swarm-web-ui"],
@@ -1456,9 +1126,10 @@
         ["Layer", "4. Infrastructure and tooling"],
         ["First", "offline replay of run bundles, paired-delta charts"],
         ["Then", "a local control plane that runs scenarios in sim-containers"],
-        ["State", "deferred (decision 23); no code yet"]
+        ["State", "a skeleton; the workbench itself deferred (decision 23)"]
       ],
       "tree": [
+        ["frontend/", "the web client's shell: React, TypeScript, Vite, with its tests", "MIT OR GPL-2.0-only", "present"],
         ["docs/", "adr/, development.md, rcapa/, references.bib", "MIT OR GPL-2.0-only", "present"]
       ],
       "sources": [
@@ -1476,7 +1147,7 @@
       "glyph": "hall",
       "tagline": "The rules every repository shares: licence gate, reusable workflows, labels, templates and agent skills.",
       "summary": [
-        "`swarm-routing/.github` holds the org-wide defaults: the profile page, issue forms and PR template, the label taxonomy (`labels.json`), the C++ style, and the reusable workflows other repositories call (`reusable-ns3-ci.yml`, `reusable-licence-check.yml`, `reusable-python-ci.yml`, `reusable-pr-title.yml`, `sync-labels.yml`). Callers pin `@main`, so those inputs are a public contract.",
+        "`swarm-routing/.github` holds the org-wide defaults: the profile page, issue forms and PR template, the label taxonomy (`labels.json`), the C++ style, and the reusable workflows other repositories call (`reusable-ns3-ci.yml`, `reusable-ns3-image.yml`, `reusable-release.yml`, `reusable-benchmark-cell.yml`, `reusable-python-ci.yml`, `reusable-go-ci.yml`, `reusable-doxygen.yml`, `reusable-licence-check.yml`, `reusable-pr-title.yml`, `sync-labels.yml`). **Callers pin them by commit** (ADR-0004): the one each repository's `.github/org-sync.lock` names, moved only by org-bot's refresh pull request, and the org-sync check fails on any other reference. Their inputs are a public contract: only added, with compatible defaults.",
         "`tools/org-sync` renders `templates/` into each repository (AGENTS/CLAUDE org sections, badges, SECURITY, licence files, ADR template, Makefile targets) and checks drift in CI. The org's two AI repositories sit beside it: `swarm-routing/skills`, the agent skills shipped as the `swarm-routing` Claude Code plugin (and as plain Agent Skills), each a procedure over a script here, script first; and `swarm-routing/swarm-mcp`, the org's local, read-only MCP server over the same scripts, bundled in that plugin (skills ADR-0002, `.github` ADR-0005)."
       ],
       "links": [
@@ -1506,78 +1177,27 @@
         ]
       ],
       "facts": [
-        [
-          "Licence gate",
-          "cmd/check-headers (Go)"
-        ],
-        [
-          "Reusable CI",
-          "ns-3, Python, PR title, licence, org-sync"
-        ],
-        [
-          "Taxonomy",
-          "labels.json via sync-labels"
-        ],
-        [
-          "Skills",
-          "swarm-routing plugin (swarm-routing/skills)"
-        ],
-        [
-          "MCP",
-          "swarm-mcp, read-only (swarm-routing/swarm-mcp)"
-        ]
+        ["Licence gate", "cmd/check-headers (Go)"],
+        ["Reusable CI", "ns-3, images, releases, benchmark cells, Python, Go, Doxygen, PR title, licence, org-sync"],
+        ["Taxonomy", "labels.json via sync-labels"],
+        ["Skills", "swarm-routing plugin (swarm-routing/skills)"],
+        ["MCP", "swarm-mcp, read-only (swarm-routing/swarm-mcp)"],
+        ["Pinning", "callers name a commit, moved by org-sync (ADR-0004)"]
       ],
       "tree": [
-        [
-          ".github/workflows/",
-          "reusable-ns3-ci, reusable-python-ci, reusable-pr-title, reusable-licence-check, reusable-org-sync-check, sync-labels",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "cmd/check-headers/",
-          "the licence-header gate (Go; tools/checks/check-headers.sh runs it locally)",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "tools/org-sync/",
-          "applies templates/ to a repo and checks drift",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "templates/",
-          "what org-sync renders",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ISSUE_TEMPLATE/, labels.json",
-          "issue forms and the label taxonomy",
-          "MIT OR GPL-2.0-only",
-          "present"
-        ],
-        [
-          "ROADMAP.md, CONTRIBUTING.md",
-          "the phases and the org invariants",
-          "GPL-2.0-only",
-          "present"
-        ]
+        [".github/workflows/", "the reusable workflows (reusable-*.yml: ns-3 CI and images, releases, benchmark cells, Python, Go, Doxygen, PR title, licence, DCO, review gate, org-sync check), sync-labels, the org's own CI and bots", "MIT OR GPL-2.0-only", "present"],
+        ["cmd/", "the pipeline tools in Go (ADR-0002), check-headers the licence-header gate (tools/checks/check-headers.sh runs it locally)", "MIT OR GPL-2.0-only", "present"],
+        ["tools/org-sync/", "applies templates/ to a repo and checks drift", "MIT OR GPL-2.0-only", "present"],
+        ["templates/", "what org-sync renders", "MIT OR GPL-2.0-only", "present"],
+        ["ISSUE_TEMPLATE/, labels.json", "issue forms and the label taxonomy", "MIT OR GPL-2.0-only", "present"],
+        ["ROADMAP.md, CONTRIBUTING.md", "the phases and the org invariants", "GPL-2.0-only", "present"]
       ],
       "sources": [
-        [
-          "swarm-routing CONTRIBUTING.md",
-          "https://github.com/swarm-routing/.github/blob/main/CONTRIBUTING.md"
-        ],
-        [
-          "skills ADR-0002: swarm-mcp",
-          "https://github.com/swarm-routing/skills/blob/main/docs/adr/0002-swarm-mcp-is-a-local-read-only-mcp-server.md"
-        ],
-        [
-          ".github ADR-0005: MCP and agent tooling",
-          "https://github.com/swarm-routing/.github/blob/main/docs/adr/0005-the-mcp-and-agent-tooling-standard.md"
-        ]
+        ["swarm-routing CONTRIBUTING.md", "https://github.com/swarm-routing/.github/blob/main/CONTRIBUTING.md"],
+        [".github ADR-0004: callers pin the org's reusable workflows and actions by commit", "https://github.com/swarm-routing/.github/blob/main/docs/adr/0004-callers-pin-the-org-workflows-by-commit.md"],
+        ["swarm-routing/.github AGENTS.md: what the repository is, its layout", "https://github.com/swarm-routing/.github/blob/main/AGENTS.md"],
+        ["skills ADR-0002: swarm-mcp", "https://github.com/swarm-routing/skills/blob/main/docs/adr/0002-swarm-mcp-is-a-local-read-only-mcp-server.md"],
+        [".github ADR-0005: MCP and agent tooling", "https://github.com/swarm-routing/.github/blob/main/docs/adr/0005-the-mcp-and-agent-tooling-standard.md"]
       ]
     },
     {
@@ -1628,43 +1248,19 @@
       "tagline": "The org's MCP server: local, read-only, each tool one command of an org script, its summary capped.",
       "summary": [
         "swarm-mcp is a local, read-only [Model Context Protocol](https://modelcontextprotocol.io) server (stdio, Python stdlib) whose tools each run one read-only command of a `swarm-routing/.github` script: a fidelity sheet's checks, the golden-rule checks on a diff, a release's readiness and aftercare, a release lock. Each returns the script's own summary, capped; exit 1 means findings.",
-        "The Claude Code plugin `swarm-routing` from swarm-routing/skills starts it at the commit its `swarm-mcp.lock` pins; any other MCP client runs it the same way. Skills hold the procedures, this repository the server, each versioned and released on its own. Every tool's schema is closed and no argument can start with `-`; the server runs a fixed table of commands, never a shell, opens no connection and reads no token."
+        "The Claude Code plugin `swarm-routing` from swarm-routing/skills starts it at the commit its `swarm-mcp.lock` pins; any other MCP client runs it the same way. Skills hold the procedures, this repository the server, each versioned and released on its own. Every tool's schema is closed and no argument can start with `-`; the server runs a fixed table of commands, never a shell, opens no connection and reads no token. A client's cancellation stops the tool that is running."
       ],
       "links": [
-        [
-          "Repository",
-          "https://github.com/swarm-routing/swarm-mcp"
-        ],
-        [
-          "ADR-0002: the design",
-          "https://github.com/swarm-routing/swarm-mcp/blob/main/docs/adr/0002-swarm-mcp-is-a-local-read-only-mcp-server.md"
-        ],
-        [
-          "skills (the plugin that starts it)",
-          "https://github.com/swarm-routing/skills"
-        ]
+        ["Repository", "https://github.com/swarm-routing/swarm-mcp"],
+        ["ADR-0002: the design", "https://github.com/swarm-routing/swarm-mcp/blob/v0.2.0/docs/adr/0002-swarm-mcp-is-a-local-read-only-mcp-server.md"],
+        ["skills (the plugin that starts it)", "https://github.com/swarm-routing/skills"]
       ],
       "facts": [
-        [
-          "Tools",
-          "7, read-only: fidelity_check, fidelity_row, fidelity_verify, protocol_review, release_ready, release_after, lock_verify"
-        ],
-        [
-          "Transport",
-          "stdio only, JSON-RPC 2.0; no network transport, no authentication"
-        ],
-        [
-          "Runtime",
-          "Python stdlib; the scripts it runs need Python 3.11+"
-        ],
-        [
-          "Scripts",
-          "swarm-routing/.github tools/, from a snapshot of its main (ORG_TOOLS_REF) or ORG_TOOLS_DIR"
-        ],
-        [
-          "Licence",
-          "tools/: MIT OR GPL-2.0-only; the rest GPL-2.0-only"
-        ]
+        ["Tools", "7, read-only: fidelity_check, fidelity_row, fidelity_verify, protocol_review, release_ready, release_after, lock_verify"],
+        ["Transport", "stdio only, JSON-RPC 2.0; no network transport, no authentication"],
+        ["Runtime", "Python stdlib; the scripts it runs need Python 3.11+"],
+        ["Scripts", "swarm-routing/.github tools/, from a snapshot of the commit its org-sync.lock pins (or ORG_TOOLS_REF), or ORG_TOOLS_DIR"],
+        ["Licence", "tools/: MIT OR GPL-2.0-only; the rest GPL-2.0-only"]
       ],
       "tree": [
         [
@@ -1693,18 +1289,10 @@
         ]
       ],
       "sources": [
-        [
-          "swarm-mcp AGENTS.md",
-          "https://github.com/swarm-routing/swarm-mcp/blob/v0.1.0/AGENTS.md"
-        ],
-        [
-          "swarm-mcp README",
-          "https://github.com/swarm-routing/swarm-mcp/blob/v0.1.0/README.md"
-        ],
-        [
-          "swarm-mcp LICENSING.md",
-          "https://github.com/swarm-routing/swarm-mcp/blob/v0.1.0/LICENSING.md"
-        ]
+        ["swarm-mcp AGENTS.md at v0.2.0", "https://github.com/swarm-routing/swarm-mcp/blob/v0.2.0/AGENTS.md"],
+        ["swarm-mcp README at v0.2.0", "https://github.com/swarm-routing/swarm-mcp/blob/v0.2.0/README.md"],
+        ["swarm-mcp LICENSING.md", "https://github.com/swarm-routing/swarm-mcp/blob/v0.2.0/LICENSING.md"],
+        ["swarm-mcp CHANGELOG.md at v0.2.0: the pinned scripts, cancellation", "https://github.com/swarm-routing/swarm-mcp/blob/v0.2.0/CHANGELOG.md"]
       ]
     },
     {
@@ -1720,40 +1308,16 @@
         "Each skill is a procedure over a script in `swarm-routing/.github` `tools/` (or this repository's own `tools/`), script first: the script does the work and runs without the skill, the skill says when and in what order. The plugin also bundles swarm-mcp, the org's read-only MCP server, at the commit `swarm-mcp.lock` pins, and a one-repository subagent, `org-worker`. A merged skill runs with the permissions of every session that enables the marketplace, so every change is a reviewed pull request."
       ],
       "links": [
-        [
-          "Repository",
-          "https://github.com/swarm-routing/skills"
-        ],
-        [
-          "Install (README)",
-          "https://github.com/swarm-routing/skills#install"
-        ],
-        [
-          "swarm-mcp (the MCP server it bundles)",
-          "https://github.com/swarm-routing/swarm-mcp"
-        ]
+        ["Repository", "https://github.com/swarm-routing/skills"],
+        ["Install (README)", "https://github.com/swarm-routing/skills/blob/v0.35.2/README.md#install"],
+        ["swarm-mcp (the MCP server it bundles)", "https://github.com/swarm-routing/swarm-mcp"]
       ],
       "facts": [
-        [
-          "Skills",
-          "12: org-repo, fidelity-sheet, protocol-review, docs-review, pr-shepherd, lit-search, references, token-audit, bestpractices, dependency-bump, release, sonar-triage"
-        ],
-        [
-          "Install",
-          "npx skills add swarm-routing/skills (any agent); /plugin install swarm-routing --marketplace swarm-routing/skills (Claude Code)"
-        ],
-        [
-          "MCP server",
-          "swarm-mcp, run from .mcp.json at the commit swarm-mcp.lock pins (v0.1.0)"
-        ],
-        [
-          "Format",
-          "Agent Skills spec: skills/<name>/SKILL.md, scripts/ thin wrappers only, evals/ test cases"
-        ],
-        [
-          "Licence",
-          "MIT OR GPL-2.0-only"
-        ]
+        ["Skills", "12: org-repo, fidelity-sheet, protocol-review, docs-review, pr-shepherd, lit-search, references, token-audit, bestpractices, dependency-bump, release, sonar-triage"],
+        ["Install", "npx skills add swarm-routing/skills (any agent); /plugin install swarm-routing --marketplace swarm-routing/skills (Claude Code)"],
+        ["MCP server", "swarm-mcp, run from .mcp.json at the commit swarm-mcp.lock pins"],
+        ["Format", "Agent Skills spec: skills/<name>/SKILL.md, scripts/ thin wrappers only, evals/ test cases"],
+        ["Licence", "MIT OR GPL-2.0-only"]
       ],
       "tree": [
         [
@@ -1788,18 +1352,9 @@
         ]
       ],
       "sources": [
-        [
-          "skills AGENTS.md",
-          "https://github.com/swarm-routing/skills/blob/v0.35.0/AGENTS.md"
-        ],
-        [
-          "skills README",
-          "https://github.com/swarm-routing/skills/blob/v0.35.0/README.md"
-        ],
-        [
-          "skills LICENSING.md",
-          "https://github.com/swarm-routing/skills/blob/v0.35.0/LICENSING.md"
-        ]
+        ["skills AGENTS.md at v0.35.2", "https://github.com/swarm-routing/skills/blob/v0.35.2/AGENTS.md"],
+        ["skills README at v0.35.2", "https://github.com/swarm-routing/skills/blob/v0.35.2/README.md"],
+        ["skills LICENSING.md", "https://github.com/swarm-routing/skills/blob/v0.35.2/LICENSING.md"]
       ]
     }
   ],
@@ -1810,11 +1365,11 @@
       "visibility": "public",
       "layer": "1. Core",
       "space": "swarm-core",
-      "role": "simulator-free C++23 ports and primitives, the wire helpers and the testbench, extracted from swarm-adapter-ns3's core/ with its history (released v2.0.0); the protocol contract tests planned; no OS or simulator header",
+      "role": "simulator-free C++23 ports and primitives, the wire helpers and envelope, the testbench and the protocol contract tests, extracted from swarm-adapter-ns3's core/ with its history; no OS or simulator header",
       "packages": [
         "core/ ports and primitives (CMake package swarm-core)",
-        "core/testbench/",
-        "core/test/, core/bench/",
+        "core/testbench/ (with the contract suite)",
+        "core/test/, core/fuzz/, core/bench/",
         "tools/ checks, release"
       ],
       "licence": "MIT OR GPL-2.0-only"
@@ -1841,7 +1396,8 @@
       "deferred": true,
       "role": "the Linux daemon: protocol cores over real sockets, rtnetlink and TUN; CORE/EMANE and Shadow run it",
       "packages": [
-        "empty (planned)"
+        "src/, test/ (a skeleton)",
+        "docs/ (install.md, roadmap.md, threat-model.md)"
       ],
       "licence": "MIT OR GPL-2.0-only"
     },
@@ -1853,7 +1409,7 @@
       "deferred": true,
       "role": "the OMNeT++/INET adapter of swarm-core's ports (decision 24)",
       "packages": [
-        "empty (planned)"
+        "docs/ (roadmap.md); no code yet"
       ],
       "licence": "GPL-2.0-only"
     },
@@ -1972,7 +1528,7 @@
       "role": "org defaults, reusable CI, labels, templates, org-sync",
       "packages": [
         ".github/workflows/ (reusable-*)",
-        "cmd/check-headers/",
+        "cmd/ (Go tools, check-headers)",
         "tools/org-sync/, templates/",
         "ISSUE_TEMPLATE/, labels.json, ROADMAP.md"
       ],
@@ -1983,10 +1539,10 @@
       "visibility": "public",
       "layer": "4. Infrastructure and tooling",
       "space": "sim-containers",
-      "role": "ghcr.io/swarm-routing/ns3-dev images, and the versioned pipeline that builds them (was ns3-containers)",
+      "role": "ghcr.io/swarm-routing/ns3-dev and ns3-protocol-dev images, and the versioned pipeline that builds them (was ns3-containers)",
       "packages": [
-        "docker/Dockerfile, docker/scripts/ (ns3-build-contrib)",
-        "tools/ (ns3_matrix.py, release/)",
+        "docker/Dockerfile, docker/protocol/Dockerfile, docker/scripts/ (ns3-build-contrib)",
+        "tools/ (ns3_matrix.py, protocol_images.py, release/)",
         "test/ stages, downstream canary, fixtures"
       ],
       "licence": "docker/, test/*.sh, tools/, .github/workflows/: MIT OR GPL-2.0-only; rest GPL-2.0-only"
@@ -2002,22 +1558,22 @@
         "python/ns3_tool (CLI, readers, statistics, ns3-campaign)",
         "campaigns/ (plans)",
         "scenarios/ (the network-family catalogue)",
-        "ns3/patches/ (patches to upstream ns-3)",
+        "ns3/patches/, omnetpp/patches/ (patches to upstream simulators)",
         "ns3/arms/<name> (planned)",
         "tools/checks/, tools/release/"
       ],
-      "licence": "python/, tools/: MIT OR GPL-2.0-only; ns3/, scenarios/: GPL-2.0-only"
+      "licence": "python/, tools/: MIT OR GPL-2.0-only; ns3/, omnetpp/, scenarios/: GPL-2.0-only"
     },
     {
       "repo": "vcpkg-registry",
       "visibility": "public",
       "layer": "4. Infrastructure and tooling",
       "space": "vcpkg-registry",
-      "role": "the org's vcpkg git registry: one port per simulator-free C++ core the org releases, for consumers outside the org",
+      "role": "the org's vcpkg git registry: one port per simulator-free C++ core the org releases, and ns-3 with the org's modules, for consumers outside the org",
       "packages": [
-        "ports/ (swarm-core, anthocnet-core, ara-core, beeadhoc-core)",
+        "ports/ (swarm-core, the eight protocol cores, ns3, sim-tools-ns3, swarm-adapter-ns3)",
         "versions/ (the database vcpkg reads)",
-        "templates/ (hopnet-core, termite-core: not released as a package yet), tools/port_bump.py, test/consumer/"
+        "tools/port_bump.py, test/consumer/"
       ],
       "licence": "ports, versions, tools, CI: MIT OR GPL-2.0-only; docs GPL-2.0-only"
     },
@@ -2029,8 +1585,8 @@
       "role": "immutable datasets, manifests, verdicts",
       "packages": [
         "runs/<date>-<campaign>/",
-        "verdicts/ (planned)",
-        "schemas/, legacy/, tools/validate_run.py, tools/release/"
+        "verdicts/, suites/",
+        "schemas/, legacy/, tools/ (validate_run.py, verdicts.py, release/)"
       ],
       "licence": "tools/: MIT OR GPL-2.0-only; data and docs: GPL-2.0-only"
     },
@@ -2056,7 +1612,8 @@
       "deferred": true,
       "role": "the workbench: offline replay of run bundles, then a local control plane",
       "packages": [
-        "empty (planned)"
+        "frontend/ (React shell, a skeleton)",
+        "docs/adr/"
       ],
       "licence": "MIT OR GPL-2.0-only"
     },
