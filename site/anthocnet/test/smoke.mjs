@@ -398,16 +398,35 @@ function zipNames(file) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
   const p = await ctx.newPage();
+  await p.goto(base + 'experiment.html');
+  await p.waitForFunction(() => window.experiment);
   await p.route('**/js/engine.js', async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = '[0-9a-f]*';$/m, "export const BUILD = 'feedfeedfeed';") });
   });
-  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10'; });
   const told = await p.waitForFunction(() => window.experiment && /updated after you opened/.test(document.getElementById('expStatus').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
   const left = await p.evaluate(() => ({ csv: !document.getElementById('expCsv').disabled, done: !!window.experiment?.done, on: document.querySelectorAll('#expProgress i.on').length }));
   if (!told || left.csv || left.done || left.on) fail(`experiment: a Worker of another build was not refused: told ${told}, ${JSON.stringify(left)}`);
   else console.log('ok: experiment — a Worker of another build is refused, with the reason and no CSV');
   await p.unrouteAll({ behavior: 'ignoreErrors' });  // the refusal asks for the files again
+  await ctx.close();
+}
+// 2f''. The page opened just after a deploy, with an older kit.js, bench.js, protocol.js and tunables.js still
+//      in the HTTP cache (Pages keeps files 10 minutes): they lack the names the new files import. The page
+//      starts, says so and asks for a reload (review of #577).
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.route(/\/js\/(kit|bench|protocol|tunables)\.js$/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = .*$/m, '').replace(/^export (?=const PAIRED_RUN|function (pairedScript|buildPairedKit)\b)/gm, '') });
+  });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  const told = await p.waitForFunction(() => window.experiment && /updated after you opened/.test(document.getElementById('expStatus').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  if (!told || await p.evaluate(() => !document.getElementById('expCsv').disabled || !!window.experiment.done)) fail(`experiment: a page with older files in the cache: told ${told}`);
+  else console.log('ok: experiment — a page with older files still in the cache starts and asks for a reload');
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
   await ctx.close();
 }
 // 2f'''. The kit fails after a finished run, the site is deployed, and the kit is asked for again: only the

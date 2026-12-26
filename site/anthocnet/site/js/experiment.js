@@ -7,10 +7,14 @@
 import { initPage } from '../shell/shell.js';
 import { initI18n, t, num, setScope } from './i18n.js';
 import { PROTOCOL } from './protocol.js';
-import { engine } from './engine.js';
+import { engine, BUILD as ENGINE } from './engine.js';
 import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
-import { sceneFrom, pairedScript, PAIRED_RUN, buildPairedKit, zip } from './kit.js';
+// As a whole, not by name: just after a deploy the HTTP cache may still give an older file, and one name it
+// lacks in an `import { }` would keep the page from starting at all. sameBuild tells of it instead.
+import * as kit from './kit.js';
+import * as benchFile from './bench.js';
+import * as protocolFile from './protocol.js';
 import {
   METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue, BUILD,
@@ -57,6 +61,7 @@ const build = document.querySelector('meta[name="swarm-site-build"]')?.content |
 // The build of the run code this page belongs to; a Worker of another one is refused (stale()).
 // Beside it, the module that code imports, for the CSV: "<name>.js?v=<hash>".
 const [runBuild, moduleUrl = ''] = (document.querySelector('meta[name="swarm-run-build"]')?.content || '').split(' ');
+const sameBuild = [ENGINE, BUILD, kit.BUILD, benchFile.BUILD, protocolFile.BUILD].every((b) => b === runBuild);
 // On a build that names none: no version, but never another protocol's module (its id is its module's name).
 const [modFile, core] = moduleUrl ? moduleUrl.split('.js?v=') : [PROTOCOL.id, ''];
 // The CSV's caveat is the world's line in English, whatever the page's language.
@@ -142,7 +147,7 @@ function newWorker() {
   const own = worker;
   worker.onmessage = ({ data }) => {
     if (worker !== own) return;  // a message still on its way when its Worker was ended
-    if (data.build !== runBuild || BUILD !== runBuild) { stale(); return; }
+    if (data.build !== runBuild) { stale(); return; }
     if (data.type === 'kit') { if (data.id === runId) gotScene(data); return; }
     if (data.id !== runId) return;
     if (data.type === 'cell') {
@@ -188,6 +193,7 @@ function stale() {
 }
 
 function refresh() {
+  fetch(location.pathname, { cache: 'reload' }).catch(() => {});
   for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit']) {
     fetch(new URL(`./${f}.js`, import.meta.url), { cache: 'reload' }).catch(() => {});
   }
@@ -205,6 +211,7 @@ function progressText() {
 }
 
 function start(s) {
+  if (!sameBuild) { refresh(); say(t('experiment.stale')); return; }  // the page itself has files of two builds
   stop();
   if (worker && owed) { worker.terminate(); worker = null; }  // the last experiment's scenes would run first
   if (!worker) newWorker();
@@ -275,10 +282,10 @@ function sceneOf(seed) {
   // sceneFrom reads a World; here it reads the Worker's copy of the same getters.
   const facade = Object.fromEntries(Object.keys(snap).map((k) => [k, () => snap[k]]));
   const { f, value } = kitChange();
-  return sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
+  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
 }
 
-const kitScript = () => pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
+const kitScript = () => kit.pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
 
 function showScript() {
   $('expCmd').firstChild.textContent = kitScript();
@@ -307,7 +314,7 @@ function askKit() {
 function saveKit() {
   const { f, value, x } = kitChange();
   const name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seeds${spec.seeds[0]}-${spec.seeds[1]}-ns3`;
-  const bytes = zip(buildPairedKit(x.seeds.map(sceneOf), x).files, name);
+  const bytes = kit.zip(kit.buildPairedKit(x.seeds.map(sceneOf), x).files, name);
   kitAsked = false;
   for (const id of ['expTake', 'expKit']) $(id).disabled = false;
   $('expKitSay').textContent = t('experiment.kitSaved', { file: `${name}.zip`, mb: num(bytes.length / 1e6, 1) });
@@ -489,7 +496,7 @@ if (!meta) {
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
   $('expCsv').addEventListener('click', () => download(`${modFile}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
   if (KIT) {
-    $('expCmdCopy').addEventListener('click', () => copy(PAIRED_RUN, 'kit.copied'));
+    $('expCmdCopy').addEventListener('click', () => copy(kit.PAIRED_RUN, 'kit.copied'));
     $('expKit').addEventListener('click', askKit);
   }
   // The protocol the page runs: its own name, from js/protocol.js.
