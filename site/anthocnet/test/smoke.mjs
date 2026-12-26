@@ -1338,17 +1338,17 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 //     before it, as Pages allows (max-age=600): the next visit gets the deployed
 //     files, the new build's offline cache holds them too, an unchanged file
 //     costs a 304, and the core, named by its content, is not asked for again
-//     (#579). A server of its own: the one above sends no cache headers.
+//     (#579). A server of its own, before the one above, which sends no cache headers.
 {
   const deployed = new Map();  // path -> the text of the new build's file
   const asked = [];
-  const pages = http.createServer((req, res) => {
-    const p = req.url.split('?')[0].replace(/\/$/, '/index.html'), f = path.join(siteRoot, path.normalize(p));
-    if (!f.startsWith(siteRoot + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
+  const pages = http.createServer(async (req, res) => {
+    const p = new URL(req.url, base).pathname.replace(/\/$/, '/index.html'), from = await fetch(new URL(p, base));
+    if (!from.ok) { res.writeHead(404); res.end(); return; }
     const etag = deployed.has(p) ? '"new"' : '"old"', same = req.headers['if-none-match'] === etag;
     asked.push([p, same ? 304 : 200]);
-    res.writeHead(same ? 304 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag });
-    res.end(same ? undefined : deployed.get(p) ?? fs.readFileSync(f));
+    res.writeHead(same ? 304 : 200, { 'content-type': from.headers.get('content-type'), 'cache-control': 'max-age=600', etag });
+    res.end(same ? undefined : deployed.get(p) ?? Buffer.from(await from.arrayBuffer()));
   });
   await new Promise((ok) => pages.listen(0, '127.0.0.1', ok));
   const at = `http://127.0.0.1:${pages.address().port}/`;
@@ -1366,10 +1366,10 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
   const started = () => p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 20000 }).then(() => true).catch(() => false);
   await p.goto(at + '#manet?seed=1');
   const ready = await started() && await until(() => !!navigator.serviceWorker.controller);
-  const old = (f) => fs.readFileSync(path.join(siteRoot, f), 'utf8');
-  deployed.set('/js/app.js', old('js/app.js') + '\nwindow.deployed = true;\n');
-  deployed.set('/js/workshop.js', old('js/workshop.js') + '\n// deployed\n');  // not on this page: only the new worker's install asks for it
-  deployed.set('/sw.js', old('sw.js').replace(/^const BUILD = .*;$/m, "const BUILD = 'the-next-build';"));
+  const old = (f) => fetch(base + f).then((r) => r.text());
+  deployed.set('/js/app.js', await old('js/app.js') + '\nwindow.deployed = true;\n');
+  deployed.set('/js/workshop.js', await old('js/workshop.js') + '\n// deployed\n');  // not on this page: only the new worker's install asks for it
+  deployed.set('/sw.js', (await old('sw.js')).replace(/^const BUILD = .*;$/m, "const BUILD = 'the-next-build';"));
   asked.length = 0;
   await p.goto('about:blank');
   await p.goto(at + '#manet?seed=1');
