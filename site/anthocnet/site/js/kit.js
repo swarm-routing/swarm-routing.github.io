@@ -7,6 +7,9 @@
 // builds the very same kit in Node for CI.
 import { t } from './i18n.js';
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 /** Simulated seconds between position samples. */
 export const SAMPLE_STEP = 0.5;
 /** Samples kept (10 minutes at 0.5 s, both ends); a longer run exports its first 10. */
@@ -190,6 +193,8 @@ export function pairedScript(scene, x) {
     'KIT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)',
     'cd "${NS3DIR:?set NS3DIR to your ns-3 tree}"',
     'mkdir -p "$KIT/out"',
+    'mkdir "$KIT/out/lock" 2>/dev/null || { echo "Another run is using this kit. If none is, remove $KIT/out/lock." >&2; exit 1; }', // i18n-ok: a shell script
+    'trap \'rmdir "$KIT/out/lock"\' EXIT', // i18n-ok: a shell script
     '# An earlier run\'s results go first: a run that stops halfway never leaves a pair from two runs.', // i18n-ok: a shell script
     'rm -f "$KIT/out/default.txt" "$KIT/out/changed.txt"', // i18n-ok: a shell script
     '',

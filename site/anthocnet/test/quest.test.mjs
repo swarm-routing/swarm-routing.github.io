@@ -5,7 +5,7 @@
 // Usage: node web/test/quest.test.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { parseDoctor, testsPassed, testsFailed, STEPS } from '../site/js/install-steps.js';
-import { useStrings } from '../site/js/i18n.js';
+import { t, useStrings } from '../site/js/i18n.js';
 
 useStrings(JSON.parse(readFileSync(new URL('../site/i18n/en.json', import.meta.url), 'utf8')));
 
@@ -51,7 +51,7 @@ const [lo, hi] = existsSync(script) ? ['MIN', 'MAX'].map((k) => Number(readFileS
 const tree = (minor) => STEPS[0].status(parseDoctor(`##DOCTOR## v=1 ns3=3.${minor} contrib=writable`));
 eq(`the tested range is 3.${lo}-3.${hi}`, [lo - 1, lo, hi, hi + 1].map((m) => tree(m)[0]), ['warn', 'ok', 'ok', 'warn']);
 eq('and the note says so', tree(lo - 1)[1].includes(`3.${lo}–3.${hi}`), true);
-eq('a read-only contrib/ is told before an untested version', STEPS[0].status(parseDoctor('##DOCTOR## v=1 ns3=3.42 contrib=readonly'))[0], 'fail');
+eq('a read-only contrib/ is told before an untested version', STEPS[0].status(parseDoctor('##DOCTOR## v=1 ns3=3.42 contrib=readonly')), ['fail', t('quest.tree.note.readonly')]);
 // A missing compiler.
 eq('no compiler', STEPS[1].status(parseDoctor('##DOCTOR## v=1 ns3=3.42 cmake=3.28.3 cxx=missing python=3.11 contrib=writable'))[0], 'fail');
 // Test output.

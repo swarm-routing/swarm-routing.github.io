@@ -219,6 +219,12 @@ echo "anthocnet 1.0 1.0 1.0 1.0 1.0"
     let stopped = false;
     try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch { stopped = true; }
     check(`a run that stops halfway leaves no earlier arm to compare with (${what})`, stopped && fs.existsSync(path.join(dir, 'kit/out/default.txt')) && !fs.existsSync(path.join(dir, 'kit/out/changed.txt')));
+    // A second run beside a first one: it stops, and the first one's files stay (review of #577).
+    const lock = path.join(dir, 'kit/out/lock'), free = !fs.existsSync(lock);
+    fs.mkdirSync(lock, { recursive: true });
+    let busy = '';
+    try { execFileSync('bash', [path.join(dir, 'kit/run.sh')], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NS3DIR: path.join(dir, 'ns-3'), PATH: plain } }); } catch (e) { busy = e.stderr; }
+    check(`two runs never share the kit's results, and a stopped one frees them (${what})`, free && /Another run/.test(busy) && fs.existsSync(lock) && fs.existsSync(path.join(dir, 'kit/out/default.txt')), busy);
     // Its text pasted into a shell has no folder of its own: it must touch nothing where the shell stands.
     const here = path.join(dir, 'elsewhere'), kept = path.join(here, 'out/default.txt');
     fs.mkdirSync(path.dirname(kept), { recursive: true });

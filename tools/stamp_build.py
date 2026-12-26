@@ -46,8 +46,8 @@ import urllib.request
 NAME = "swarm-site-build"
 MARK = re.compile(r'<meta name="swarm-site-build" content="([^"]*)">')
 PIN = re.compile(r'<meta name="swarm-core-pin" content="[^"]*">(<meta name="swarm-run-build" content="[^"]*">)?')
-# What decides a run's numbers; each file says its build in a line BUILD matches. (kit.js only records.)
-RUN = ("engine.js", "experiment-worker.js", "experiment-lib.js", "bench.js", "protocol.js", "tunables.js")
+# What decides a run's numbers and its ns-3 kit; each file says its build in a line BUILD matches.
+RUN = ("engine.js", "experiment-worker.js", "experiment-lib.js", "bench.js", "protocol.js", "tunables.js", "kit.js")
 MODULE = re.compile(r"'\.\./([a-z0-9]+\.js\?v=[0-9a-f]+)'")
 BUILD = re.compile(r"^((?:export )?const BUILD = )'[0-9a-f]*';$", re.MULTILINE)
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)

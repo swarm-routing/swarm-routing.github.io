@@ -11,12 +11,15 @@
 import { engine, BUILD as ENGINE } from './engine.js';
 import { KitRecorder, SAMPLE_STEP } from './kit.js';
 import { runWorld, seedList, configOf, BUILD as LIB } from './experiment-lib.js';
-import { PROTOCOL, BUILD as OWN } from './protocol.js';
-import { BUILD as BENCH } from './bench.js';
-import { BUILD as TUNABLES } from './tunables.js';
+import { PROTOCOL } from './protocol.js';
+// As a whole, not by name: an older file with no BUILD must be told of, not keep this one from starting.
+import * as kitFile from './kit.js';
+import * as protocolFile from './protocol.js';
+import * as benchFile from './bench.js';
+import * as tunablesFile from './tunables.js';
 
 const BUILD = '';
-const build = [ENGINE, LIB, OWN, BENCH, TUNABLES].every((b) => b === BUILD) ? BUILD : 'mixed';
+const build = [ENGINE, LIB, ...[kitFile, protocolFile, benchFile, tunablesFile].map((f) => f.BUILD)].every((b) => b === BUILD) ? BUILD : 'mixed';
 const send = (message) => self.postMessage({ ...message, build });
 
 async function run({ id, spec }) {
