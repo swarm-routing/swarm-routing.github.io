@@ -1810,7 +1810,8 @@ compares {"it" if len(absent) == 1 else "them"} with the reference.</p></section
 minus the reference, averaged over the paired seeds, with its 95% interval below it.</p>
 <p class="note" data-leaderboard="{E(lb["commit"])}">Copied by <code>tools/leaderboard.py</code> from the verdicts of
 <a href="{src}/tree/{E(lb["commit"])}/verdicts">swarm-routing/benchmarks at <code>{E(lb["commit"][:7])}</code></a>, never typed.
-Each run links its manifest: the image, the commits, the scenario, the seeds and the commands that rebuild it.</p></div></section>
+Each run links its manifest: the image, the commits, the scenario, the seeds and the commands that rebuild it.</p>
+<p class="cta"><a class="button" href="{root}results/">Explore every seed</a></p></div></section>
 <section aria-labelledby="lb-how"><h2 id="lb-how">How to read it</h2>
 <ul><li>A row is paired with the reference <strong>inside its own run</strong>. Two rows from different runs come from
 different builds, and sometimes different ns-3 releases, so the difference between them is not a measured result. Rows are listed by
@@ -2523,7 +2524,10 @@ def main(argv) -> int:
     write("arena", redirect(f"../{PROJECTS}/", "Projects — Colony Arena"))
     write("references", references_page(sink))
     write("images", images_page(load_images(), data))
-    write("leaderboard", leaderboard_page(load_leaderboard(), data))
+    board = load_leaderboard()
+    write("leaderboard", leaderboard_page(board, data))
+    import results_page  # tools/results_page.py (#56), which renders through this module's page()
+    results_page.write(out, data, board)
     with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
         f.write(not_found(data))
     # The favicon, the link-preview image, robots.txt and the sitemaps (#29).
@@ -2535,7 +2539,7 @@ def main(argv) -> int:
         favicon = ico(f.read())
     with open(os.path.join(out, "favicon.ico"), "wb") as f:
         f.write(favicon)
-    paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/", "leaderboard/"]
+    paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/", "leaderboard/", "results/"]
     # AntHocNet's half, when this build has it: the game and the API reference here, its docs in mkdocs' own sitemap.
     paths += [rel for rel in ("AntHocNet/", "AntHocNet/api/") if os.path.isfile(os.path.join(out, rel, "index.html"))]
     # Every other pinned protocol's play page, when this build has it (tools/protocol_page.py writes it first).
@@ -2554,7 +2558,7 @@ def main(argv) -> int:
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(text)
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "
-          f"({len(sink)} works), the images page, the leaderboard and {len(old)} redirects from old addresses in {out}")
+          f"({len(sink)} works), the images page, the leaderboard, the results explorer and {len(old)} redirects from old addresses in {out}")
     return 0
 
 

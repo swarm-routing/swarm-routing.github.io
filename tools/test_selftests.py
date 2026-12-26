@@ -25,6 +25,8 @@ TOOLS = [
     "hub_data.py",
     "images_data.py",
     "leaderboard.py",
+    "results_data.py",
+    "results_page.py",
     "release_sync.py",
     "render_hub.py",
     "llms_txt.py",

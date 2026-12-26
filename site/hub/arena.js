@@ -1,4 +1,4 @@
-// Colony Arena: the map's focus card, copy buttons, the reference filter, ants walking the trails.
+// Colony Arena: the map's focus card, copy buttons, the reference filter, the results' selectors, ants walking the trails.
 // (Day/night and the top bar's menu are the site shell's: site/anthocnet/shell/shell.js.)
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
@@ -72,6 +72,46 @@
     var first = sec.querySelector('h3, .refs');
     sec.insertBefore(q, first);
   });
+
+  // /results/: selectors that hide the charts not asked for. The choice is in the address, to share.
+  var pick = document.getElementById('rs-pick');
+  if (pick && document.querySelector('.rs')) {
+    var asked = new URLSearchParams(location.search);
+    var sels = [['family', 'Scenario', 'families'], ['metric', 'Measure', 'metrics'], ['a', 'Protocol', 'as'], ['b', 'Against', 'bs']].map(function (d) {
+      var opts = JSON.parse(pick.dataset[d[2]]);
+      var lab = document.createElement('label');
+      var sel = document.createElement('select');
+      lab.textContent = d[1];
+      sel.name = d[0];
+      sel.add(new Option('All', ''));
+      Object.keys(opts).forEach(function (k) { sel.add(new Option(opts[k], k)); });
+      var want = asked.get(d[0]);
+      // first visit: one scenario and one measure, every protocol
+      sel.value = want === null ? (d[0] === 'family' ? Object.keys(opts)[0] : d[0] === 'metric' ? 'pdr' : '') : want;
+      if (sel.selectedIndex < 0) sel.value = '';
+      sel.addEventListener('change', function () { choose(true); });
+      lab.append(sel);
+      pick.append(lab);
+      return sel;
+    });
+    var choose = function (byHand) {
+      var n = 0;
+      var charts = document.querySelectorAll('.rs');
+      charts.forEach(function (c) {
+        c.hidden = sels.some(function (s) { return s.value && c.dataset[s.name] !== s.value; });
+        if (!c.hidden) n++;
+      });
+      document.querySelectorAll('.rs-fam').forEach(function (f) { f.hidden = !f.querySelector('.rs:not([hidden])'); });
+      document.getElementById('rs-say').textContent = n ? 'Showing ' + n + ' of ' + charts.length + ' charts.'
+        : 'No recorded run pairs these two on that scenario.';
+      if (byHand) history.replaceState(null, '', '?' + new URLSearchParams(sels.map(function (s) { return [s.name, s.value]; })) + location.hash);
+    };
+    // a link to one chart shows it, whatever the selectors would hide
+    var linked = location.hash && document.getElementById(location.hash.slice(1));
+    if (linked && linked.classList.contains('rs')) sels.forEach(function (s) { s.value = linked.dataset[s.name]; });
+    choose(false);
+    if (linked) linked.scrollIntoView();
+  }
 
   // Ants: a few per live trail, none when the visitor asked for less motion.
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
