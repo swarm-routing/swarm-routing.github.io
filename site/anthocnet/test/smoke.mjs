@@ -467,10 +467,33 @@ for (const scheme of ['light', 'dark']) {
     .catch(() => fail('hub: focus does not start on Play'));
   const teach = await p.locator('#hub [data-i18n-html="ui.hub.teach"]').evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 20 }));
   if (teach.h > teach.lh * 2.5) fail(`hub: the teaching sentence breaks into ${Math.round(teach.h / teach.lh)} lines at 1280 px`);
+  // Hello rings are off by default (#372), on in the level that teaches hellos, and off again after it.
+  const hellos = () => p.locator('#ovHello').isChecked();
+  if (await hellos()) fail('overlays: hellos should be off by default');
+  if (!await p.locator('#ovPheromone').isChecked()) fail('overlays: pheromone should be on by default');
+  // The world runs behind the card, and stands still there for a visitor who asked for less motion (#93).
+  const moved = (q) => q.evaluate(async () => {
+    const { playground } = await import('./js/app.js');
+    const t0 = playground.world.now(); await new Promise((ok) => setTimeout(ok, 800));
+    return playground.world.now() - t0;
+  });
+  if (!(await moved(p) > 0)) fail('hub: the world does not run behind the start card');
+  {
+    const q = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+    await q.goto(base);
+    await q.waitForFunction(() => document.activeElement && document.activeElement.id === 'hubPlay', null, { timeout: 10000 });
+    if (await moved(q) !== 0) fail('hub: reduced motion should pause the world behind the start card');
+    await q.getByRole('button', { name: 'Free play' }).click();
+    if (!(await moved(q) > 0)) fail('hub: under reduced motion, Free play should start the world');
+    await q.close();
+  }
   await p.locator('#hubPlay').click();
   await p.waitForFunction(() => /1\.1/.test(document.getElementById('worldTitle')?.textContent || ''), null, { timeout: 8000 })
     .catch(() => fail('hub: Play did not start level 1.1 in one click'));
   if (await p.locator('#hub').isVisible()) fail('hub: Play did not close it');
+  if (!await hellos()) fail('overlays: level 1.1 teaches hellos and should show them');
+  await p.evaluate(async () => { const { playground } = await import('./js/app.js'); await playground.load('line', 1); });
+  if (await hellos()) fail('overlays: hellos should go back to off after level 1.1');
   await p.goto(base);
   await p.getByRole('button', { name: 'Free play' }).click();
   if (await p.locator('#hub').isVisible()) fail('hub: Free play did not close it');

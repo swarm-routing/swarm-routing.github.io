@@ -87,7 +87,7 @@ export function initMissions(pg) {
     body.replaceChildren(el('p', {}, m.intro), goal, bar, status, ask,
       el('div', { class: 'choices' }, hintBtn, back), hintText);
 
-    await pg.load(m.world, m.seed, { config: m.config || {} });
+    await pg.load(m.world, m.seed, { config: m.config || {}, hellos: m.hellos });
     if (m.config && Object.keys(m.config).length) {
       pg.toast(t('missions.knob', { knobs: Object.entries(m.config).map(([k, v]) => `${k} = ${v}`).join(', ') }), 5000);
     }

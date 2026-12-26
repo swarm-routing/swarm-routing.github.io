@@ -206,7 +206,7 @@ export function initCampaign(pg) {
     const chapter = CHAPTERS.find((c) => c.n === l.chapter);
     const read = l.debrief.links.find(([, h]) => h.startsWith('docs/') && !h.startsWith('docs/benchmarks/'));
     await pg.load(null, 1, {
-      world: run.world, plan: true,
+      world: run.world, plan: true, hellos: l.hellos,
       meta: {
         title: t('campaign.level', { id: l.id, title: l.title }), sprite: 'phone', sprites: spritesFor(),
         blurb: ups.length ? `${l.story} ${t('campaign.upgradesOn', { list: ups.map((id) => upgradeName(UPGRADES.find((u) => u.id === id))).join(', ') })}` : l.story,

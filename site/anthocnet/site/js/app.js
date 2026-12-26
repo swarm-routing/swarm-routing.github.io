@@ -89,10 +89,18 @@ function onTheme() {
 }
 
 // --- world lifecycle ---------------------------------------------------------------
+let helloBefore = null;  // the hello overlay before a level or drill about hellos turned it on
 async function load(worldId, seed, opts = {}) {
   const M = playground.M || (playground.M = await engine());
   if (playground.world && playground.world !== opts.world) playground.world.delete();
   playground.custom = opts.meta || null;
+  // Hello rings are off by default (#372). A level or drill about hellos shows
+  // them; the next world gets the player's own setting back.
+  const hello = $('ovHello');
+  if (hello) {
+    if (helloBefore !== null) { hello.checked = helloBefore; helloBefore = null; }
+    if (opts.hellos) { helloBefore = hello.checked; hello.checked = true; }
+  }
   playground.worldId = opts.meta ? 'level' : worldById(worldId).id;
   playground.seed = seed;
   playground.planning = !!opts.plan;
@@ -923,8 +931,16 @@ function buildLegend() {
 // "Free play" goes straight to the game. The brand link (./) brings it back.
 function hub(fresh) {
   const card = $('hub');
-  const close = () => { card.hidden = true; document.body.classList.remove('hub-open'); };
-  const open = () => { card.hidden = false; document.body.classList.add('hub-open'); $('hubPlay').focus({ preventScroll: true }); };
+  let paused = null;  // the speed to go back to
+  const close = () => {
+    card.hidden = true; document.body.classList.remove('hub-open');
+    if (paused !== null) { setSpeed(paused); paused = null; }
+  };
+  const open = () => {
+    // The world runs behind the card, unless the visitor asked for less motion (#93).
+    if (reduceMotion.matches) { paused = playground.speed; setSpeed(0); }
+    card.hidden = false; document.body.classList.add('hub-open'); $('hubPlay').focus({ preventScroll: true });
+  };
   const free = () => { close(); mapEl.focus({ preventScroll: true }); };
   $('hubFree')?.addEventListener('click', free);
   if (playground.campaign) {
