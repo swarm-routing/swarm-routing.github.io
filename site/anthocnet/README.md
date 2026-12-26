@@ -317,19 +317,31 @@ which type is a hello, and the CSV has both counts (`hello_tx`,
 (the formulas, table and interpolation of swarm-routing/ns3-tools
 `python/ns3_tool/stats_util.py`: `t975`, `sample_sd`, `t_halfwidth`, `t_ci`),
 the experiment as a URL fragment
-(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<repo>@<commit>`; opening
-the link runs it; a time value is a whole number of milliseconds, so the ns-3
+(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<repo>@<commit>&run=<build of the run code>`;
+opening the link runs it, and says so when this page's core or run code is another; a time value is a whole number of milliseconds, so the ns-3
 kit names the value that ran), and the CSV (one row per arm and seed; its header names the
 world, the seeds, the core's commit, its `anthocnet.js?v=` hash, the site
 build and the world's teaching-radio line). The commit is the pin in the site's
 `protocols.lock`: `tools/build-site.sh` writes it into the page
 (`tools/stamp_build.py pins`, the `swarm-core-pin` meta tag). A build made
 without that step, as AntHocNet's own CI makes, says "commit unknown". The same
-step stamps the run code (`BUILD` in `engine.js`, `experiment-worker.js` and
-`experiment-lib.js`) with a hash of its content; the Worker sends it with every
-message, and a page left open across a deploy refuses a Worker of another build
-rather than export its numbers under the wrong commit. The ns-3 command and kit for a chosen value are
-`kit.js`'s, from the first seed's scene.
+step stamps the run code (`BUILD` in `RUN`'s files) with a hash of its content and
+names it, with the module it imports, in the page. The Worker sends the hash with
+every message, and a page left open across a deploy refuses a Worker of another
+build rather than export its numbers under the wrong commit; a finished run and
+its CSV stay when only the kit is refused.
+
+The ns-3 kit for a chosen value is the same comparison (`kit.js`,
+`buildPairedKit`): the default and the value on every seed of the experiment,
+each seed's own scene in `run-<n>/`, and a `run.sh` that runs both arms seed
+by seed (`--firstRun=<n> --runs=1`) and ends with `ns3-tool compare`, the
+paired verdict. The scene does not depend on the `Config` (the test checks
+it), so both arms replay the same files; they are recorded when the kit is
+asked for, about 6 MB for 20 seeds of 120 s. The satellite world has no
+trace: `leo-walker` draws its own traffic from each run number, the same in both
+arms, and the kit says so. The kit runs in AntHocNet's image
+(`ghcr.io/swarm-routing/anthocnet`) as its README tells; that image has no
+`ns3-tool`, so there `run.sh` ends by naming the verdict's command.
 
 `web/test/experiment.test.mjs` holds it: the mean and interval equal
 `stats_util.py`'s on fixed data sets (committed numbers produced by running

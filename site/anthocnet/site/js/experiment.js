@@ -7,10 +7,14 @@
 import { initPage } from '../shell/shell.js';
 import { initI18n, t, num, setScope } from './i18n.js';
 import { PROTOCOL } from './protocol.js';
-import { engine } from './engine.js';
+import { engine, BUILD as ENGINE } from './engine.js';
 import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
-import { sceneFrom, buildKit, zip } from './kit.js';
+// As a whole, not by name: just after a deploy the HTTP cache may still give an older file, and one name it
+// lacks in an `import { }` would keep the page from starting at all. sameBuild tells of it instead.
+import * as kit from './kit.js';
+import * as benchFile from './bench.js';
+import * as protocolFile from './protocol.js';
 import {
   METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue, BUILD,
@@ -53,14 +57,13 @@ try {
 } catch { /* reported below */ }
 // The core's commit, from protocols.lock at build time (#110); null on a build that names none.
 const pin = readPin(document.querySelector('meta[name="swarm-core-pin"]')?.content);
-// The page's module and its build: the file and the hash the build puts on engine.js's import.
-// no-cache: asked anew, so it is the build this page came with.
-const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url), { cache: 'no-cache' }).then((r) => r.text())
-  .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : [PROTOCOL.id, '']; })
-  .catch(() => [PROTOCOL.id, '']);  // no version, but never another protocol's module: its id is its module's name
 const build = document.querySelector('meta[name="swarm-site-build"]')?.content || '';
 // The build of the run code this page belongs to; a Worker of another one is refused (stale()).
-const runBuild = document.querySelector('meta[name="swarm-run-build"]')?.content || '';
+// Beside it, the module that code imports, for the CSV: "<name>.js?v=<hash>".
+const [runBuild, moduleUrl = ''] = (document.querySelector('meta[name="swarm-run-build"]')?.content || '').split(' ');
+const sameBuild = [ENGINE, BUILD, kit.BUILD, benchFile.BUILD, protocolFile.BUILD].every((b) => b === runBuild);
+// On a build that names none: no version, but never another protocol's module (its id is its module's name).
+const [modFile, core] = moduleUrl ? moduleUrl.split('.js?v=') : [PROTOCOL.id, ''];
 // The CSV's caveat is the world's line in English, whatever the page's language.
 const english = await fetch(new URL('../i18n/en.json', import.meta.url)).then((r) => r.json()).catch(() => null);
 const worldIds = WORLDS.map((w) => w.id);
@@ -73,7 +76,9 @@ let spec = null;        // the experiment on screen (running or finished)
 let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
 let done = 0, running = false, runId = 0, tookMs = 0;
 let M = 0;              // the metric shown
-let worker = null, kit = null;
+let worker = null;
+// The scenes recorded for the kit, by seed, whether the whole kit was asked for, and how many the Worker still owes.
+let snaps = new Map(), kitAsked = false, owed = 0;
 
 const shown = (f, v) => (f.kind === 'bool' ? t(v ? 'bench.on' : 'bench.off')
   : `${num(v, Number.isInteger(v) ? 0 : Math.min(4, String(v).split('.')[1]?.length || 0))}${f.kind === 'time' ? ' s' : ''}`);
@@ -137,12 +142,13 @@ const say = (text) => { $('expStatus').textContent = text; };
 
 // --- running -------------------------------------------------------------------------------
 function newWorker() {
+  owed = 0;
   worker = new Worker(new URL('./experiment-worker.js', import.meta.url), { type: 'module' });
   const own = worker;
   worker.onmessage = ({ data }) => {
     if (worker !== own) return;  // a message still on its way when its Worker was ended
-    if (data.build !== runBuild || BUILD !== runBuild) { stale(); return; }
-    if (data.type === 'kit') { if (data.id === runId) gotKit(data); return; }
+    if (data.build !== runBuild) { stale(); return; }
+    if (data.type === 'kit') { if (data.id === runId) gotScene(data); return; }
     if (data.id !== runId) return;
     if (data.type === 'cell') {
       if (!Number.isInteger(data.arm) || !Number.isInteger(data.k) || !cells[data.arm] || data.k < 0 || data.k >= cells[data.arm].length) return;
@@ -162,21 +168,32 @@ function newWorker() {
 // rejected, so the next run or kit starts a fresh one.
 function failed(err) {
   if (worker) worker.terminate();
-  worker = null; running = false;
+  worker = null; running = false; kitAsked = false;
+  if (KIT && complete()) for (const id of ['expTake', 'expKit']) $(id).disabled = false;
   renderRun(); say(t('experiment.failed', { err }));
 }
 
 // The site was deployed after this page was opened: the Worker runs another
 // build's core, and its numbers must not carry this page's commit. Nothing of
-// the run is kept. The files are asked for past the HTTP cache (Pages keeps
+// that run is kept. The files are asked for past the HTTP cache (Pages keeps
 // them 10 minutes), so that a reload gets one build.
 function stale() {
+  refresh();
+  // A finished run came from this page's own build and stays, with its CSV; only the kit is refused.
+  const kitOnly = !running && complete();
   worker.terminate();
-  worker = null; running = false; done = 0;
+  worker = null; running = false; kitAsked = false;
+  if (kitOnly) { $('expKit').disabled = true; $('expTake').disabled = false; $('expKitSay').textContent = t('experiment.staleKit'); return; }
+  done = 0;
   cells = cells.map((row) => row.map(() => null));
   $('expCsv').disabled = true;
+  if (KIT) { snaps.clear(); for (const id of ['expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true; }
   for (const i of $('expProgress').querySelectorAll('i.on')) i.classList.remove('on');
   renderRun(); draw(); say(t('experiment.stale'));
+}
+
+function refresh() {
+  fetch(location.pathname, { cache: 'reload' }).catch(() => {});
   for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit']) {
     fetch(new URL(`./${f}.js`, import.meta.url), { cache: 'reload' }).catch(() => {});
   }
@@ -194,9 +211,11 @@ function progressText() {
 }
 
 function start(s) {
+  if (!sameBuild) { refresh(); say(t('experiment.stale')); return; }  // the page itself has files of two builds
   stop();
+  if (worker && owed) { worker.terminate(); worker = null; }  // the last experiment's scenes would run first
   if (!worker) newWorker();
-  spec = s; kit = null; done = 0; running = true; runId++;
+  spec = s; snaps = new Map(); kitAsked = false; done = 0; running = true; runId++;
   const seeds = seedList(s), f = fieldOf(meta, s.param);
   cells = [null, ...s.values].map(() => new Array(seeds.length).fill(null));
   $('expProgress').replaceChildren(...[null, ...s.values].map((v) => {
@@ -209,7 +228,7 @@ function start(s) {
     row.append(Object.assign(document.createElement('span'), { textContent: v === null ? t('experiment.armDefault') : shown(f, v) }), grid);
     return row;
   }));
-  const hash = toHash(s, pin?.id);
+  const hash = toHash(s, pin?.id, runBuild);
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('expLink').textContent = location.href;
   $('expCopy').disabled = false;
@@ -218,6 +237,7 @@ function start(s) {
     $('expTake').replaceChildren(...s.values.map((v) => Object.assign(document.createElement('option'), { value: v, textContent: `${f.key} = ${shown(f, v)}` })));
     for (const id of ['expTake', 'expKit', 'expCmdCopy']) $(id).disabled = true;
     $('expCmd').firstChild.textContent = t('experiment.noCmd');
+    $('expKitSay').textContent = '';
   }
   renderRun(); progressText(); draw();
   worker.postMessage({ type: 'run', id: runId, spec: s });
@@ -236,29 +256,69 @@ function finished() {
   $('expCsv').disabled = false;
   if (!KIT) return;
   $('expTake').disabled = false;
-  askKit();
+  askScenes([spec.seeds[0]]);
 }
 
-// --- the ns-3 kit for one value (kit.js) ----------------------------------------------
-function askKit() {
-  kit = null;
-  $('expKit').disabled = true; $('expCmdCopy').disabled = true;
+// --- the ns-3 kit: the default and one value on every seed (kit.js) ----------------------
+// The first seed's scene gives the commands; the other seeds are recorded when the kit is
+// asked for, since each is a whole run of the world.
+function askScenes(seeds) {
   if (!worker) newWorker();
-  worker.postMessage({ type: 'kit', id: runId, spec, value: Number($('expTake').value) });
+  owed += seeds.length;
+  worker.postMessage({ type: 'kit', id: runId, spec, seeds });
 }
 
-function gotKit({ value, seed, snap }) {
-  if (value !== Number($('expTake').value)) return;
-  const f = fieldOf(meta, spec.param), w = worldById(spec.world);
+/** What the ns-3 run changes, for the value chosen. */
+function kitChange() {
+  const f = fieldOf(meta, spec.param), value = Number($('expTake').value);
+  return { f, value, x: {
+    time: spec.time, seeds: seedList(spec), attrs: ns3Line(meta, { [f.key]: benchValue(f, value) }),
+    param: f.key, value: shown(f, value), base: shown(f, Number(f.default)),
+  } };
+}
+
+function sceneOf(seed) {
+  const w = worldById(spec.world), snap = snaps.get(seed);
   // sceneFrom reads a World; here it reads the Worker's copy of the same getters.
   const facade = Object.fromEntries(Object.keys(snap).map((k) => [k, () => snap[k]]));
-  kit = buildKit(sceneFrom(facade, { samples: snap.samples }, {
-    worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, results: w.results,
-    ranges: spec.world === 'town', attrs: ns3Line(meta, { [f.key]: benchValue(f, value) }),
-  }));
-  kit.name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seed${seed}-ns3`;
-  $('expCmd').firstChild.textContent = kit.command.replace(/\$KIT\//g, '');
-  $('expKit').disabled = false; $('expCmdCopy').disabled = false;
+  const { f, value } = kitChange();
+  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
+}
+
+const kitScript = () => kit.pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
+
+function showScript() {
+  $('expCmd').firstChild.textContent = kitScript();
+  $('expKit').disabled = kitAsked; $('expCmdCopy').disabled = false;
+}
+
+function gotScene({ seed, snap }) {
+  owed--;
+  snaps.set(seed, snap);
+  if (snaps.size === 1) showScript();
+  if (!kitAsked) return;
+  const total = seedList(spec).length;
+  $('expKitSay').textContent = t('experiment.kitRecording', { done: snaps.size, total });
+  if (snaps.size === total) saveKit();
+}
+
+function askKit() {
+  const missing = seedList(spec).filter((s) => !snaps.has(s));
+  if (!missing.length) { saveKit(); return; }
+  kitAsked = true;
+  // The value stays the one asked for until the kit is saved.
+  for (const id of ['expTake', 'expKit']) $(id).disabled = true;
+  askScenes(missing);
+}
+
+function saveKit() {
+  const { f, value, x } = kitChange();
+  const name = `anthocnet-experiment-${spec.world}-${f.key}-${value}-seeds${spec.seeds[0]}-${spec.seeds[1]}-ns3`;
+  const bytes = kit.zip(kit.buildPairedKit(x.seeds.map(sceneOf), x).files, name);
+  kitAsked = false;
+  for (const id of ['expTake', 'expKit']) $(id).disabled = false;
+  $('expKitSay').textContent = t('experiment.kitSaved', { file: `${name}.zip`, mb: num(bytes.length / 1e6, 1) });
+  download(`${name}.zip`, 'application/zip', bytes);
 }
 
 function download(name, type, data) {
@@ -273,7 +333,7 @@ function download(name, type, data) {
 /** The finished experiment's CSV (also what the smoke compares between runs). */
 function csv() {
   const caveat = english?.world?.[spec.world]?.honest || worldById(spec.world).honest;
-  return toCsv(spec, meta, cells, { pin, core, build, caveat, name: PROTOCOL.name, module: modFile });
+  return toCsv(spec, meta, cells, { pin, run: runBuild, core, build, caveat, name: PROTOCOL.name, module: modFile });
 }
 
 // --- the result: chart, table ------------------------------------------------------------
@@ -429,15 +489,15 @@ if (!meta) {
     if (s) start(s);
     else say(t('experiment.invalid', LIMITS));
   });
-  if (KIT) $('expTake').addEventListener('change', askKit);
+  if (KIT) $('expTake').addEventListener('change', () => { if (snaps.size) showScript(); });
   const copy = async (text, ok) => {
     try { await navigator.clipboard.writeText(text); $('expKeepSay').textContent = t(ok); } catch { $('expKeepSay').textContent = text; }
   };
   $('expCopy').addEventListener('click', () => copy(location.href, 'experiment.copied'));
   $('expCsv').addEventListener('click', () => download(`${modFile}-experiment-${spec.world}-${spec.param}.csv`, 'text/csv', csv()));
   if (KIT) {
-    $('expCmdCopy').addEventListener('click', () => copy(kit.command.replace(/\$KIT\//g, ''), 'kit.copied'));
-    $('expKit').addEventListener('click', () => download(`${kit.name}.zip`, 'application/zip', zip(kit.files, kit.name)));
+    $('expCmdCopy').addEventListener('click', () => copy(kit.PAIRED_RUN, 'kit.copied'));
+    $('expKit').addEventListener('click', askKit);
   }
   // The protocol the page runs: its own name, from js/protocol.js.
   $('expProto').replaceChildren(new Option(PROTOCOL.name));
@@ -451,13 +511,15 @@ if (!meta) {
     const from = fromHash(location.hash, meta, worldIds);
     if (!from) return false;
     // A link made before #110 carries the module's hash: the same hash is the same core.
-    $('expCoreNote').hidden = !from.core || from.core === pin?.id || from.core === core;
-    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
+    const sameCore = !from.core || from.core === pin?.id || from.core === core;
+    $('expCoreNote').hidden = sameCore && (!from.run || from.run === runBuild);
+    $('expCoreNote').textContent = sameCore ? t('experiment.otherRun')
+      : t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
     fillForm(from.spec);
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id)) open(); });
+  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id, runBuild)) open(); });
   if (!open()) {
     if (location.hash.length > 1) say(t('experiment.badLink'));
     form.values = suggest(fieldOf(meta, form.param));

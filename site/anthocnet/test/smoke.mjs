@@ -298,6 +298,13 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.close();
 }
 
+/** The names in a (stored) zip, from its local headers. */
+function zipNames(file) {
+  const bytes = fs.readFileSync(file), names = [];
+  for (let i = bytes.indexOf('PK\x03\x04'); i >= 0; i = bytes.indexOf('PK\x03\x04', i + 4)) names.push(bytes.subarray(i + 30, i + 30 + bytes.readUInt16LE(i + 26)).toString());
+  return names;
+}
+
 // 2e. Take it to ns-3 (#640): after a few seconds of a world, "Export to
 //     ns-3" downloads a zip holding the four kit files, built in the page.
 {
@@ -307,11 +314,7 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.waitForTimeout(4000);
   const [download] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('#kitExport').click()]);
   const file = await download.path();
-  const bytes = fs.readFileSync(file);
-  const names = [];
-  for (let i = 0; i + 30 < bytes.length; i++) {
-    if (bytes.readUInt32LE(i) === 0x04034b50) names.push(bytes.subarray(i + 30, i + 30 + bytes.readUInt16LE(i + 26)).toString());
-  }
+  const names = zipNames(file);
   const want = ['mobility.ns_movements', 'flows.txt', 'run.sh', 'README.md'];
   const ok = want.every((n) => names.some((x) => x.endsWith('/' + n)));
   if (!ok || !download.suggestedFilename().endsWith('.zip')) fail(`export: ${download.suggestedFilename()} holds ${names.join(', ')}`);
@@ -374,7 +377,12 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
     if (csv && csv.split('\n').filter((l) => /^(default|changed),/.test(l)).length !== 60) problems.push('CSV does not have 60 rows');
     if (first !== null && csv !== first) problems.push('the same link gave a different CSV the second time');
     first = first ?? csv;
-    if (!cmd.includes('--ns3::anthocnet::RoutingProtocol::HelloInterval=500ms')) problems.push(`ns-3 command "${cmd.trim()}"`);
+    // The ns-3 kit is the same comparison (#111): both arms, every seed's scene.
+    for (const need of ['seq 1 20', 'arm default ""', 'arm changed "--ns3::anthocnet::RoutingProtocol::HelloInterval=500ms"', 'ns3-tool compare']) if (!cmd.includes(need)) problems.push(`the ns-3 commands lack "${need}"`);
+    const [kit] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.locator('#expKit').click()]);
+    const inKit = zipNames(await kit.path());
+    const lost = ['run.sh', 'README.md', ...Array.from({ length: 20 }, (_, k) => [`run-${k + 1}/mobility.ns_movements`, `run-${k + 1}/flows.txt`]).flat()].filter((n) => !inKit.some((x) => x.endsWith('/' + n)));
+    if (lost.length) problems.push(`the ns-3 kit ${kit.suggestedFilename()} lacks ${lost.join(', ')}`);
     await p.addScriptTag({ content: axeSource });
     const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
       .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
@@ -390,17 +398,113 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
   const p = await ctx.newPage();
+  await p.goto(base + 'experiment.html');
+  await p.waitForFunction(() => window.experiment);
   await p.route('**/js/engine.js', async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = '[0-9a-f]*';$/m, "export const BUILD = 'feedfeedfeed';") });
   });
-  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10'; });
   const told = await p.waitForFunction(() => window.experiment && /updated after you opened/.test(document.getElementById('expStatus').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
   const left = await p.evaluate(() => ({ csv: !document.getElementById('expCsv').disabled, done: !!window.experiment?.done, on: document.querySelectorAll('#expProgress i.on').length }));
   if (!told || left.csv || left.done || left.on) fail(`experiment: a Worker of another build was not refused: told ${told}, ${JSON.stringify(left)}`);
   else console.log('ok: experiment — a Worker of another build is refused, with the reason and no CSV');
   await p.unrouteAll({ behavior: 'ignoreErrors' });  // the refusal asks for the files again
   await ctx.close();
+}
+// 2f''. The page opened just after a deploy, with an older kit.js, bench.js, protocol.js and tunables.js still
+//      in the HTTP cache (Pages keeps files 10 minutes): they lack the names the new files import. The page
+//      starts, says so and asks for a reload (review of #577).
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.route(/\/js\/(kit|bench|protocol|tunables)\.js$/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = .*$/m, '').replace(/^export (?=const PAIRED_RUN|function (pairedScript|buildPairedKit)\b)/gm, '') });
+  });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  const told = await p.waitForFunction(() => window.experiment && /updated after you opened/.test(document.getElementById('expStatus').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  if (!told || await p.evaluate(() => !document.getElementById('expCsv').disabled || !!window.experiment.done)) fail(`experiment: a page with older files in the cache: told ${told}`);
+  else console.log('ok: experiment — a page with older files still in the cache starts and asks for a reload');
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await ctx.close();
+}
+// 2f'''. The kit fails after a finished run, the site is deployed, and the kit is asked for again: only the
+//       kit is refused, the results and the CSV stay (review of #572).
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { const W = window.Worker; window.Worker = class extends W { constructor(...a) { super(...a); window.lastWorker = this; } }; });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  await p.waitForFunction(() => window.experiment?.done && !document.getElementById('expKit').disabled, null, { timeout: 60000 });
+  const before = await p.evaluate(() => window.experiment.csv());
+  await p.evaluate(() => window.lastWorker.dispatchEvent(new ErrorEvent('error', { message: 'smoke' })));
+  await p.route('**/js/engine.js', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = '[0-9a-f]*';$/m, "export const BUILD = 'feedfeedfeed';") });
+  });
+  await p.locator('#expKit').click();
+  const told = await p.waitForFunction(() => /the kit was not made/.test(document.getElementById('expKitSay').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const kept = await p.evaluate(() => ({ csv: window.experiment.csv(), button: !document.getElementById('expCsv').disabled }));
+  if (!told || !kept.button || kept.csv !== before) fail(`experiment: a refused kit retry: told ${told}, CSV button ${kept.button}, CSV kept ${kept.csv === before}`);
+  else console.log('ok: experiment — a kit retry on another build is refused alone, the results and the CSV stay');
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await ctx.close();
+}
+// 2f''''. The kit's first scene fails: the kit can still be asked for, and the value cannot change while it is
+//        recorded, so the file saved is the one asked for (review of #577).
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.addInitScript(() => {
+    const W = window.Worker;
+    window.workers = 0;
+    window.Worker = class extends W {
+      constructor(...a) { super(...a); window.workers++; }
+      postMessage(m) {
+        if (m.type === 'kit' && !window.kitFailed) { window.kitFailed = true; this.dispatchEvent(new ErrorEvent('error', { message: 'smoke' })); } else super.postMessage(m);
+      }
+    };
+  });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=10');
+  await p.waitForFunction(() => window.experiment?.done && window.kitFailed, null, { timeout: 60000 });
+  const open = await p.evaluate(() => ({ kit: !document.getElementById('expKit').disabled, csv: !document.getElementById('expCsv').disabled }));
+  if (!open.kit || !open.csv) fail(`experiment: after the first scene failed: kit button ${open.kit}, CSV button ${open.csv}`);
+  else {
+    await p.locator('#expTake').selectOption('2');
+    const [file, held] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }),
+      p.evaluate(() => { document.getElementById('expKit').click(); return document.getElementById('expTake').disabled; })]);
+    const free = await p.evaluate(() => !document.getElementById('expTake').disabled);
+    if (!held || !free || !/helloInterval-2-/.test(file.suggestedFilename())) fail(`experiment kit: value held while recording ${held}, free after ${free}, saved ${file.suggestedFilename()}`);
+    else console.log('ok: experiment — a kit whose first scene failed can be asked for again, for the value chosen');
+    // A new experiment ends the recording of the last one's scenes instead of waiting behind them.
+    await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=0.5&seeds=1-100&t=10'; });
+    await p.waitForFunction(() => window.experiment.done && !document.getElementById('expKit').disabled && /seq 1 100/.test(document.getElementById('expCmd').textContent), null, { timeout: 120000 });
+    const before = await p.evaluate(() => { document.getElementById('expKit').click(); return window.workers; });
+    await p.evaluate(() => { location.hash = 'w=manet&p=helloInterval&v=2&seeds=1-20&t=10'; });
+    await p.waitForFunction(() => window.experiment.done && /seq 1 20\b/.test(document.getElementById('expCmd').textContent), null, { timeout: 60000 });
+    const after = await p.evaluate(() => window.workers);
+    if (after !== before + 1) fail(`experiment: a new run during a kit's recording: ${after - before} new Workers, expected 1`);
+    else console.log('ok: experiment — a new run does not wait for the last one\'s scenes');
+  }
+  await p.close();
+}
+// 2f". A shared link says when what runs it has changed, though the core's commit has not (review of #572).
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await p.goto(base + 'experiment.html');
+  await p.waitForFunction(() => window.experiment);
+  const note = async (run) => {
+    await p.evaluate((h) => { location.hash = h; }, `w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10${run ? `&run=${run}` : ''}`);
+    await p.waitForFunction(() => window.experiment.done, null, { timeout: 60000 });
+    return p.locator('#expCoreNote').evaluate((e) => (e.hidden ? '' : e.textContent));
+  };
+  const other = await note('feedfeedfeed');
+  const own = await p.evaluate(() => document.querySelector('meta[name="swarm-run-build"]')?.content.split(' ')[0] || '');
+  await p.goto('about:blank'); await p.goto(base + 'experiment.html'); await p.waitForFunction(() => window.experiment);
+  const same = await note(own);
+  if (!/the core is the same/.test(other) || same) fail(`experiment link: note for another run code "${other}", for this one "${same}"`);
+  else console.log('ok: experiment link — says when the code that runs it has changed, silent when it has not');
+  await p.close();
 }
 // 2g. Experiment mode recovers: the core fails to load once (the .wasm request
 //     is refused), the page says so, and the next Run starts a fresh Worker
@@ -663,7 +767,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     await p.locator('#nest .chamber[data-id="store"]').click();
     await p.locator('#chamberBody .ws-classes a', { hasText: 'PheromoneTable' }).waitFor();
     const href = await p.locator('#chamberBody .ws-classes a', { hasText: 'PheromoneTable' }).getAttribute('href');
-    await p.fill('#questPaste', '##DOCTOR## v=1 ns3=3.42 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=yes verdict=ok');
+    await p.fill('#questPaste', '##DOCTOR## v=1 ns3=3.49 cmake=3.28.3 cxx=g++-13.3.0 python=3.11.15 contrib=writable module=installed baselines=aomdv:ok,gpsr:ok,oracle:ok built=yes verdict=ok');
     await p.click('#questCheck');
     const score = (await p.locator('#questScore').textContent()).trim();
     if (chambers !== 8) fail(`workshop: ${chambers} chambers drawn, expected 8`);

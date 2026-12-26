@@ -23,7 +23,8 @@ export const testsFailed = (text) => /FAIL: TestSuite anthocnet\b/.test(String(t
 
 import { localized, t } from './i18n.js';
 
-const supported = (v) => { const m = /^3\.(\d+)$/.exec(v || ''); return m && +m[1] >= 36 && +m[1] <= 48; };
+// ns3/doctor.sh's tested range at the pin (test/quest.test.mjs compares them); quest.tree.note.untested names it.
+const supported = (v) => { const m = /^3\.(\d+)$/.exec(v || ''); return m && +m[1] >= 46 && +m[1] <= 49; };
 
 // Step titles and notes are i18n keys quest.<id>.* (#622); the commands stay
 // here, where check-site-links.py reads them.
@@ -33,8 +34,8 @@ export const STEPS = [
     status(d) {
       if (!d) return ['todo', t('quest.tree.note.todo')];
       if (d.ns3 === 'unknown' || d.contrib === 'missing') return ['fail', t('quest.tree.note.notTree')];
-      if (!supported(d.ns3)) return ['warn', t('quest.tree.note.untested', { v: d.ns3 })];
       if (d.contrib !== 'writable') return ['fail', t('quest.tree.note.readonly')];
+      if (!supported(d.ns3)) return ['warn', t('quest.tree.note.untested', { v: d.ns3 })];
       return ['ok', t('quest.tree.note.ok', { v: d.ns3 })];
     },
   },

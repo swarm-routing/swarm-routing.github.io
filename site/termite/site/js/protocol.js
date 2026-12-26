@@ -10,6 +10,9 @@
 // core/termite-packet.h: PacketType; 1 is data).
 const HELLO = 2, SEED = 3, RREQ = 4, RREP = 5;
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 export const PROTOCOL = {
   id: 'termite',
   name: 'Termite',
