@@ -33,6 +33,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
+import { openPage } from '../site/anthocnet/test/open-page.mjs';
 
 const NAME = process.argv[3];
 if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usage: protocol-smoke.mjs <site-root> <Name>'); process.exit(2); }
@@ -116,9 +117,13 @@ async function open(options, url = base, ready = '#hubPlay') {
   p.on('request', (r) => { const h = moduleHash(r.url()); if (h) loaded = h; });
   const deadline = Date.now() + 5 * 60 * 1000;
   for (;;) {
-    loaded = '';
-    await p.goto(url);
-    await p.locator(ready).waitFor({ timeout: 15000 });
+    // Live, a page the CDN answered with a 5xx is opened again (#493); one that does not come up without one fails here.
+    const r = await openPage(p, url, ready, { attempts: LIVE ? 3 : 1, before: () => { loaded = ''; errors.length = 0; } });
+    if (!r.ready) {
+      fail(`${NAME}: ${ready} not shown at ${url}: ${[...new Set([...r.faults, ...errors])].join(' | ') || 'no failed request, no page error'}`);
+      console.log(`${low} smoke: FAIL (${failed})`);
+      process.exit(1);
+    }
     if (!want || ready !== '#hubPlay' || loaded === want) break;
     if (Date.now() > deadline) { errors.push(`the page loads ${low}.js ${loaded || '(none)'}, expected ${want}`); break; }
     await new Promise((ok) => setTimeout(ok, 20000));
