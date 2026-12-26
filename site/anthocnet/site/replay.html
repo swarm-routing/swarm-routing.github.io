@@ -14,6 +14,7 @@
 </head>
 <body class="replay">
   <!--AHN-TOPBAR lab-->
+  <main>
   <div class="ahn-crumbbar pagehead">
     <nav class="ahn-crumb" data-i18n-attr="aria-label:crumb.label" aria-label="Breadcrumb"><ol>
       <li><a href="/" data-i18n="crumb.site">Colony Arena</a></li>
@@ -23,9 +24,9 @@
     </ol></nav>
     <a class="ahn-pair" href="/projects/AntHocNet/"><span aria-hidden="true">ⓘ</span> <span data-i18n="crumb.about">About the project</span></a>
   </div>
-  <main class="rp">
+  <div class="rp">
     <section class="window rp-stage" aria-labelledby="rpTitle">
-      <div class="titlebar"><span id="rpTitle" data-i18n="replay.heading">Watch the ns-3 run</span>
+      <div class="titlebar"><span id="rpTitle" role="heading" aria-level="1" data-i18n="replay.heading">Watch the ns-3 run</span>
         <select id="rpCell" class="rp-pick" data-i18n-attr="aria-label:replay.cell" aria-label="Network"></select></div>
       <div class="rp-map"><canvas id="rpView" role="img" data-i18n-attr="aria-label:replay.mapLabel" aria-label="The replayed network: nodes, links and the strongest route of each flow"></canvas></div>
       <div class="rp-controls">
@@ -41,6 +42,7 @@
       <div class="titlebar" id="rpAboutTitle" data-i18n="replay.aboutTitle">What you are watching</div>
       <div class="body" id="rpAbout"><p data-i18n="replay.loading">Loading the trace…</p></div>
     </section>
+  </div>
   </main>
 </body>
 </html>

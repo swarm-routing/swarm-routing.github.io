@@ -22,6 +22,7 @@
   <a class="skip" href="#map" data-i18n="ui.skip">Skip to the map</a>
 
   <!--AHN-TOPBAR-->
+  <main>
   <div class="ahn-crumbbar pagehead">
     <nav class="ahn-crumb" data-i18n-attr="aria-label:crumb.label" aria-label="Breadcrumb"><ol>
       <li><a href="/" data-i18n="crumb.site">Colony Arena</a></li>
@@ -71,7 +72,7 @@
     </article>
   </section>
 
-  <main class="desk">
+  <div class="desk">
     <nav class="toolbox window" data-i18n-attr="aria-label:ui.tools" aria-label="Tools">
       <div class="titlebar" data-i18n="ui.tools">Tools</div>
       <div class="tools" role="toolbar" data-i18n-attr="aria-label:ui.mapTools" aria-label="Map tools" id="tools">
@@ -104,7 +105,7 @@
     </nav>
 
     <section class="mapwin window" data-i18n-attr="aria-label:ui.mapWin" aria-label="Map">
-      <div class="titlebar" id="mapTitle"></div>
+      <div class="titlebar" id="mapTitle" role="heading" aria-level="1"></div>
       <div class="map" id="map" tabindex="0" role="application" data-i18n-attr="aria-label:ui.map" aria-label="Network map" aria-describedby="mapHelp">
         <canvas id="view"></canvas>
         <div class="hud" id="hud" role="region" data-i18n-attr="aria-label:ui.hud" aria-label="Level" hidden></div>
@@ -170,6 +171,7 @@
         <ul class="body legend" id="legend"></ul>
       </section>
     </aside>
+  </div>
   </main>
 
   <section class="window logwin" aria-labelledby="logTitle">
