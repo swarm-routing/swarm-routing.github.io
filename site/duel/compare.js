@@ -13,7 +13,7 @@ import { METRICS, compare, runSeed, toCsv } from './paired.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMITS = { seedsMin: 20, seedsMax: 100, timeMin: 10, timeMax: 600 };  // Experiment mode's (experiment-lib.js)
-const LABEL = { pdr: 'Delivered (%)', delay: 'Delay (ms)', ants: 'Control per delivered packet' };
+const LABEL = { pdr: 'Delivered (%)', delay: 'Delay (ms)', ants: 'Control per delivered packet, hellos not counted' };
 const READ = { better: 'right better', worse: 'right worse', noise: 'no difference shown', none: 'too few seeds' };
 const fmt = (x, d = 2) => (x == null ? '—' : Number(x).toFixed(d));
 
@@ -35,7 +35,8 @@ const loaded = new Map();
 async function core(name) {
   const p = byName.get(name);
   if (!loaded.has(p.module)) {
-    const pending = import(p.module).then((m) => m.default());
+    const pending = Promise.all([import(p.module).then((m) => m.default()), import(p.protocol)])
+      .then(([M, { PROTOCOL }]) => ({ M, antKind: PROTOCOL.antKind }));
     pending.catch(() => { if (loaded.get(p.module) === pending) loaded.delete(p.module); });
     loaded.set(p.module, pending);
   }

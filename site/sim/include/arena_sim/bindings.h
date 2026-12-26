@@ -296,6 +296,15 @@ inline void bindWorld() {
         .function("antTransmissions", optional_override([](const World& w) {
                       return static_cast<double>(w.antTransmissions());
                   }))
+        // [type, count, type, count, ...], types ascending
+        .function("antTransmissionsByType", optional_override([](const World& w) {
+                      std::vector<double> z;
+                      for (const auto& [type, n] : w.antTransmissionsByType()) {
+                          z.push_back(type);
+                          z.push_back(static_cast<double>(n));
+                      }
+                      return val::global("Float64Array").new_(typed_memory_view(z.size(), z.data()));
+                  }))
         .function("antBytes", &antBytes)
         .function("channel",
                   optional_override([](const World& w) { return static_cast<int>(w.channel()); }))

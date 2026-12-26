@@ -309,16 +309,26 @@ each seed's paired difference (changed minus default) as a dot, the mean with
 its 95 % confidence interval (Student's t), and a verdict in words that is
 "within noise" whenever the interval contains zero. The three metrics come
 from the core's counters: delivery ratio and mean delay from `flowStats()`,
-and ant transmissions (`antTransmissions()`, hellos included) per delivered
-packet. `js/experiment-lib.js` holds what has no page in it: the statistics
+and ant transmissions per delivered packet, hellos not counted: hellos follow
+no traffic, so they would hide what finding routes costs. The adapter counts
+transmissions by ant type (`antTransmissionsByType()`), `js/protocol.js` says
+which type is a hello, and the CSV has both counts (`hello_tx`,
+`route_ant_tx`). `js/experiment-lib.js` holds what has no page in it: the statistics
 (the formulas, table and interpolation of swarm-routing/ns3-tools
 `python/ns3_tool/stats_util.py`: `t975`, `sample_sd`, `t_halfwidth`, `t_ci`),
 the experiment as a URL fragment
-(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<hash>`; opening
+(`#w=<world>&p=<field>&v=<values>&seeds=<a>-<b>&t=<s>&core=<repo>@<commit>`; opening
 the link runs it; a time value is a whole number of milliseconds, so the ns-3
 kit names the value that ran), and the CSV (one row per arm and seed; its header names the
-world, the seeds, the core's `anthocnet.js?v=` hash, the site build and the
-world's teaching-radio line). The ns-3 command and kit for a chosen value are
+world, the seeds, the core's commit, its `anthocnet.js?v=` hash, the site
+build and the world's teaching-radio line). The commit is the pin in the site's
+`protocols.lock`: `tools/build-site.sh` writes it into the page
+(`tools/stamp_build.py pins`, the `swarm-core-pin` meta tag). A build made
+without that step, as AntHocNet's own CI makes, says "commit unknown". The same
+step stamps the run code (`BUILD` in `engine.js`, `experiment-worker.js` and
+`experiment-lib.js`) with a hash of its content; the Worker sends it with every
+message, and a page left open across a deploy refuses a Worker of another build
+rather than export its numbers under the wrong commit. The ns-3 command and kit for a chosen value are
 `kit.js`'s, from the first seed's scene.
 
 `web/test/experiment.test.mjs` holds it: the mean and interval equal

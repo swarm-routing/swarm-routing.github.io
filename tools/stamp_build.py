@@ -14,6 +14,12 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
 
     stamp_build.py stamp <site-dir> <commit>   write the marker into every .html (replacing an older one)
     stamp_build.py check <site-dir> <commit>   exit 1 unless every .html carries exactly that marker
+    stamp_build.py pins <site-dir>             write into each protocol's experiment page the commit its core was
+                                               built from, as protocols.lock pins it (#110):
+                                               <meta name="swarm-core-pin" content="<repo>@<commit> <tag or ->">
+                                               and which build of the run code it belongs to, there and in the run
+                                               code itself (RUN), so that a page left open across a deploy refuses
+                                               the new build's Worker: <meta name="swarm-run-build" content="<hash>">
     stamp_build.py live <base-url> <commit> [--wait SECONDS] [PATH ...]
                                                fetch the pages (default: the hub, the project index, the game,
                                                its docs and its API, and every other protocol's page, one per
@@ -26,6 +32,7 @@ Stdlib only.
 """
 from __future__ import annotations
 
+import hashlib
 import http.server
 import os
 import re
@@ -38,6 +45,10 @@ import urllib.request
 
 NAME = "swarm-site-build"
 MARK = re.compile(r'<meta name="swarm-site-build" content="([^"]*)">')
+PIN = re.compile(r'<meta name="swarm-core-pin" content="[^"]*">(<meta name="swarm-run-build" content="[^"]*">)?')
+RUN = ("engine.js", "experiment-worker.js", "experiment-lib.js")  # each says its build in a line BUILD matches
+RUN_ALSO = ("bench.js", "protocol.js", "tunables.js")  # what they import that decides a run's numbers
+BUILD = re.compile(r"^((?:export )?const BUILD = )'[0-9a-f]*';$", re.MULTILINE)
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 SHA = re.compile(r"[0-9a-f]{40}")
 LIVE_PATHS = ("", "projects/", "AntHocNet/", "AntHocNet/docs/", "AntHocNet/api/")
@@ -97,6 +108,55 @@ def check(site: str, commit: str) -> list[str]:
             errs.append(f"{os.path.relpath(path, site)}: marker {found or 'missing'}, expected {commit}")
     if not pages(site):
         errs.append("no pages found")
+    return errs
+
+
+def run_build(js: str) -> str:
+    """Write into each RUN file of `js` which build of the run code it is of, and return it: a hash of the files'
+    content, engine.js's import naming the module by its own hash. Not the site's commit: a deploy that leaves the
+    run code as it is keeps an offline copy, whose files may come from two deploys, usable."""
+    text, h = {}, hashlib.sha256()
+    for name in RUN + RUN_ALSO:
+        with open(os.path.join(js, name), encoding="utf-8") as f:
+            text[name] = f.read()
+        if name in RUN:
+            text[name], n = BUILD.subn(r"\1'';", text[name])
+            if n != 1:
+                raise ValueError(f"{name}: {n} BUILD lines, expected 1")
+        h.update(name.encode() + b"\0" + text[name].encode() + b"\0")
+    run = h.hexdigest()[:12]
+    for name in RUN:
+        with open(os.path.join(js, name), "w", encoding="utf-8") as f:
+            f.write(BUILD.sub(rf"\1'{run}';", text[name]))
+    return run
+
+
+def pins(site: str, lock: str | None = None) -> list[str]:
+    """Write each protocol's pin into its experiment page, which puts it in the CSV and the shared link
+    (site/anthocnet/site/js/experiment.js); return the problems. A protocol this build has no page for is skipped."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lock as lockfile  # tools/lock.py, stdlib only
+
+    errs = []
+    for name, pin in (lockfile.read(lock) if lock else lockfile.read()).items():
+        path = os.path.join(site, name, "experiment.html")
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = PIN.sub("", f.read())
+        try:
+            run = run_build(os.path.join(site, name, "js"))
+        except (OSError, ValueError) as e:
+            errs.append(f"{name}: {e}")
+            continue
+        tag = f'<meta name="swarm-core-pin" content="{pin["repo"]}@{pin["commit"]} {pin["tag"]}">'
+        tag += f'<meta name="swarm-run-build" content="{run}">'
+        new = HEAD.sub(lambda m, tag=tag: m.group(0) + tag, text, count=1)
+        if new == text:
+            errs.append(f"{name}/experiment.html: no <head> to carry the pin")
+            continue
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new)
     return errs
 
 
@@ -170,6 +230,31 @@ def self_test() -> None:
                 f.write(f'<html><head><meta name="{NAME}" content="{b}"></head></html>')
             stale = live(base, a, ("", "ARA/"), wait=0)
             assert len(stale) == 1 and stale[0] == f"{base}ARA/: marker {b}, expected {a}", stale
+            # each protocol's experiment page names its pin, written once; one this build lacks is skipped (#110)
+            exp = os.path.join(d, "ARA", "experiment.html")
+            with open(exp, "w", encoding="utf-8") as f:
+                f.write("<html><head><title>x</title></head></html>")
+            js = os.path.join(d, "ARA", "js")
+            assert len(pins(d, lock)) == 1  # a page without its run code
+            os.makedirs(js)
+            for n in RUN + RUN_ALSO:
+                with open(os.path.join(js, n), "w", encoding="utf-8") as f:
+                    f.write(f"// {n}\nexport const BUILD = '';\n" if n in RUN else f"// {n}\n")
+            assert pins(d, lock) == [] and pins(d, lock) == []
+            with open(exp, encoding="utf-8") as f:
+                got = f.read()
+            run = run_build(js)  # the same content, stamped again: the same build
+            assert got == (f'<html><head><meta name="swarm-core-pin" content="o/ARA@{a} v1">'
+                           f'<meta name="swarm-run-build" content="{run}"><title>x</title></head></html>'), got
+            for n in RUN:
+                with open(os.path.join(js, n), encoding="utf-8") as f:
+                    assert f.read() == f"// {n}\nexport const BUILD = '{run}';\n"
+            with open(os.path.join(js, "protocol.js"), "a", encoding="utf-8") as f:
+                f.write("// changed\n")
+            assert run_build(js) != run
+            with open(exp, "w", encoding="utf-8") as f:
+                f.write("<p>no head</p>")
+            assert pins(d, lock) == ["ARA/experiment.html: no <head> to carry the pin"]
             assert all(p in live_paths() for p in ("ARA/", "BeeAdHoc/", "Termite/", "HOPNET/")), live_paths()
             # the class docs the build made are checked besides the defaults, once each (#334)
             assert also(("ARA/api/", "swarm-core/api/", "ARA/api/"), lock) == paths + ("ARA/api/", "swarm-core/api/")
@@ -189,6 +274,12 @@ def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         self_test()
         return 0
+    if len(argv) == 2 and argv[0] == "pins":
+        errs = pins(argv[1])
+        for e in errs:
+            print(e, file=sys.stderr)
+        print(f"stamp_build.py pins: {'FAIL' if errs else 'ok'}")
+        return 1 if errs else 0
     if len(argv) >= 3 and argv[0] in ("stamp", "check", "live") and SHA.fullmatch(argv[2]):
         cmd, where, commit, rest = argv[0], argv[1], argv[2], argv[3:]
         if cmd == "stamp" and not rest:

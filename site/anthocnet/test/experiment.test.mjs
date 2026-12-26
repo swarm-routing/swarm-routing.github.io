@@ -12,7 +12,8 @@
 //   3. determinism: the same experiment run twice gives a byte-identical CSV,
 //      and its link decodes back to the same experiment;
 //   4. the CSV's header names the world, the seeds, the core, the site build
-//      and the teaching-radio caveat.
+//      and the teaching-radio caveat;
+//   5. hello transmissions and every other ant's are counted apart, as the event log has them.
 // Usage: node web/test/experiment.test.mjs <assembled-site-root>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,7 @@ if (!root) { console.error('usage: experiment.test.mjs <site-root>'); process.ex
 const url = (p) => pathToFileURL(path.resolve(root, p)).href;
 const { default: createAntHocNet } = await import(url('anthocnet.js'));
 const lib = await import(url('js/experiment-lib.js'));
+const { PROTOCOL } = await import(url('js/protocol.js'));
 const M = await createAntHocNet();
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ': ' + detail}`); };
@@ -72,18 +74,19 @@ check('no interval, no verdict', lib.verdict(lib.summary([1]), true) === 'none')
 const meta = JSON.parse(fs.readFileSync(path.join(root, 'config-fields.json'), 'utf8'));
 const worlds = Array.from(M.scenarios());
 const spec = lib.checkSpec({ world: 'manet', param: 'helloInterval', values: [0.5, 2], seeds: [1, 20], time: 20 }, meta, worlds);
-const info = { core: 'abc123', build: 'f'.repeat(40), caveat: 'Teaching radio: unit disk.' };
+const PIN = `swarm-routing/AntHocNet@${'c'.repeat(40)}`;
+const info = { pin: { id: PIN, tag: 'v9.9.9' }, core: 'abc123', build: 'f'.repeat(40), caveat: 'Teaching radio: unit disk.' };
 const once = () => {
-  const cells = [null, ...spec.values].map((value) => lib.seedList(spec).map((seed) => lib.runWorld(M, spec.world, seed, value === null ? {} : lib.configOf(spec, value), spec.time)));
+  const cells = [null, ...spec.values].map((value) => lib.seedList(spec).map((seed) => lib.runWorld(M, spec.world, seed, value === null ? {} : lib.configOf(spec, value), spec.time, PROTOCOL.antKind)));
   return lib.toCsv(spec, meta, cells, info);
 };
 const a = once(), b = once();
 check('the same experiment twice gives a byte-identical CSV', a === b && a.length > 2000, `${a.length} vs ${b.length} bytes`);
 const rows = a.split('\n').filter((l) => l && !l.startsWith('#'));
 check('one row per arm and seed, after one header row', rows.length === 1 + 3 * 20, String(rows.length));
-check('a changed value changes what the core does', rows.some((r) => r.startsWith('changed,') && r.split(',').slice(10).some((d) => d !== '' && Number(d) !== 0)));
-const back = lib.fromHash(lib.toHash(spec, 'abc123'), meta, worlds);
-check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: 'abc123' }), JSON.stringify(back));
+check('a changed value changes what the core does', rows.some((r) => r.startsWith('changed,') && r.split(',').slice(11).some((d) => d !== '' && Number(d) !== 0)));
+const back = lib.fromHash(lib.toHash(spec, PIN), meta, worlds);
+check('the link decodes back to the same experiment', JSON.stringify(back) === JSON.stringify({ spec, core: PIN }), JSON.stringify(back));
 check('a link with an unknown field, world or too few seeds is refused',
   !lib.fromHash('#w=manet&p=nope&v=1', meta, worlds) && !lib.fromHash('#w=mars&p=alpha&v=0.5', meta, worlds) && !lib.fromHash('#w=manet&p=alpha&v=0.5&seeds=1-5', meta, worlds));
 const tryOn = (over) => lib.checkSpec({ world: 'manet', param: 'helloInterval', values: [0.5], seeds: [1, 20], time: 20, ...over }, meta, worlds);
@@ -113,9 +116,32 @@ check('a bool field is tried at its other value', lib.suggest(lib.fieldOf(meta, 
 
 // --- 4. the CSV header ---------------------------------------------------------------------
 const head = a.split('\n').filter((l) => l.startsWith('#')).join('\n');
-for (const [what, text] of [['the world', '# world: manet'], ['the seeds', '# seeds: 1-20 (20)'], ['the core', 'anthocnet.js?v=abc123'],
-  ['the site build', `# site build: ${'f'.repeat(40)}`], ['the teaching-radio caveat', 'Teaching radio: unit disk.'], ['the link', '# reproduce: experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=20&core=abc123']]) {
+for (const [what, text] of [['the world', '# world: manet'], ['the seeds', '# seeds: 1-20 (20)'], ['the core\'s commit', `# core: ${PIN} (v9.9.9), the commit protocols.lock pins`], ['the module\'s hash, as a hash', '# core module: anthocnet.js?v=abc123 (a hash'],
+  ['the site build', `# site build: ${'f'.repeat(40)}`], ['the teaching-radio caveat', 'Teaching radio: unit disk.'], ['the link', `# reproduce: experiment.html#w=manet&p=helloInterval&v=0.5,2&seeds=1-20&t=20&core=${PIN}`], ['what each ant column counts', '# hello_tx: hello transmissions; route_ant_tx: every other']]) {
   check(`the CSV header names ${what}`, head.includes(text), head);
+}
+
+const bare = lib.toCsv(spec, meta, [], { ...info, pin: null });
+check('a build with no pin says the commit is unknown, and its link names no core', bare.includes('# core: commit unknown') && !bare.includes('&core='), bare.slice(0, 600));
+check('a pin is read only in the shape the build writes', lib.readPin(`${PIN} v9.9.9`)?.id === PIN && lib.readPin(`${PIN} -`)?.tag === ''
+  && [undefined, '', 'abc123', `${PIN}`, 'swarm-routing/AntHocNet@abc v1'].every((x) => lib.readPin(x) === null));
+
+// --- 5. hellos and the other ants are counted apart (#112) ---------------------------------
+// On a fixed seed, against the event log: every control transmission, by the type it carries.
+{
+  const w = new M.World(1, 'manet');
+  w.start();
+  let hellos = 0, others = 0;
+  for (let k = 1; k <= 20; k++) {
+    w.advanceTo(k);
+    const e = w.drainEvents();
+    for (let i = 0; i < e.length; i += 7) if (e[i + 1] === 1) { if (e[i + 4] === 1) hellos++; else others++; }  // TxAnt; AntType::Hello
+  }
+  w.delete();
+  const cell = lib.runWorld(M, 'manet', 1, {}, 20, PROTOCOL.antKind);
+  check('hello_tx and route_ant_tx are the event log\'s counts', hellos > 0 && others > 0 && cell.hellos === hellos && cell.routeAnts === others,
+    `${JSON.stringify(cell)}, the log has ${hellos} hellos and ${others} others`);
+  check('the metric leaves hellos out', lib.metric(cell, 'ants') === others / cell.got);
 }
 
 console.log(failed ? `experiment: FAIL (${failed})` : 'experiment: PASS');

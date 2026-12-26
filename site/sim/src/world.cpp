@@ -234,7 +234,10 @@ void World::emit(double t, Ev kind, int node, int peer, int a, int b, double v,
         e.digest = h;
     }
     log_.push_back(e);
-    if (kind == Ev::TxAnt) ++antTx_;
+    if (kind == Ev::TxAnt) {
+        ++antTx_;
+        ++antTxByType_[a];
+    }
 }
 
 void World::advanceTo(double t) {

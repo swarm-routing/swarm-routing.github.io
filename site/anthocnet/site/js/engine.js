@@ -6,6 +6,9 @@
 import createAntHocNet from '../anthocnet.js';
 import { PROTOCOL } from './protocol.js';
 
+/** Which build of the run code this file is of (tools/stamp_build.py pins writes it; '' in a build outside the site's). */
+export const BUILD = '';
+
 export const Ev = Object.freeze({
   TxAnt: 1, RxAnt: 2, TxData: 3, Deliver: 4, Drop: 5, RouteAdd: 6,
   RouteDel: 7, Queue: 8, TxFail: 9, NodeDown: 10, NodeUp: 11,

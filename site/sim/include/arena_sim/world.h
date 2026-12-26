@@ -506,6 +506,9 @@ public:
     void clearLog() { log_.clear(); }
     /// Control-frame transmissions so far (control overhead).
     std::uint64_t antTransmissions() const { return antTx_; }
+    /// The same count by the protocol's own ant type (Frame::type): which of
+    /// them are hellos is the protocol's to say, not the world's (#112).
+    const std::map<int, std::uint64_t>& antTransmissionsByType() const { return antTxByType_; }
     /// X-ray (#637): how many control transmissions the ring keeps.
     static constexpr std::size_t kXrayRing = 512;
     /// X-ray (#637): the bytes of control transmission `id` -- the id-th
@@ -596,6 +599,7 @@ private:
     bool started_ = false;
     std::vector<LogEvent> log_;
     std::uint64_t antTx_ = 0;
+    std::map<int, std::uint64_t> antTxByType_;
     std::deque<std::pair<std::uint64_t, std::vector<std::uint8_t>>>
         xray_;  // (id, bytes), oldest first
 

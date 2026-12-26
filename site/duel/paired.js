@@ -12,9 +12,11 @@ import { METRICS, metric, paired, runWorld, summary, verdict } from './lib/exper
 
 export { METRICS };
 
-/** One seed: both protocols' counters, from their own cores. */
+/** One seed: both protocols' counters, from their own cores. A side is { M, antKind }: its module, and its
+ *  protocol.js's word for a control type (which ones are hellos, not counted in the control metric: #112). */
 export function runSeed(left, right, world, seed, time) {
-  return { seed, left: runWorld(left, world, seed, {}, time), right: runWorld(right, world, seed, {}, time) };
+  const one = ({ M, antKind }) => runWorld(M, world, seed, {}, time, antKind);
+  return { seed, left: one(left), right: one(right) };
 }
 
 /** Each metric over the runs: per seed the two values and right minus left, and the deltas' mean ± 95 % CI. */

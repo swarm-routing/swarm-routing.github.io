@@ -1541,8 +1541,10 @@
     "done": "{total} worlds done in {s} s.",
     "stopped": "Stopped at {done} of {total} worlds: no verdict from a part of the seeds.",
     "failed": "The experiment could not run: {err}",
+    "stale": "This site was updated after you opened this page, so the run was stopped: its numbers would name the wrong core. Reload the page and run it again.",
     "badLink": "This link does not hold a whole experiment; set one up below.",
     "otherCore": "This link was made with core {theirs}; this page runs core {ours}, so the numbers may differ from the ones its author saw.",
+    "noPin": "of an unknown commit",
     "bounds": "The core accepts {min} to {max}.",
     "honest": "A result here is a hypothesis to test in ns-3, not a number to publish.",
     "result": "Result",
@@ -1550,7 +1552,7 @@
     "metrics": {
       "pdr": "Delivery ratio",
       "delay": "Delay",
-      "ants": "Ants per packet"
+      "ants": "Ants per delivered packet, hellos not counted"
     },
     "empty": "No experiment yet. Choose a parameter and its values, then run: each value and the default play the same seeds.",
     "subUp": "{metric}, changed minus default, paired by seed. Above the dashed line is better.",

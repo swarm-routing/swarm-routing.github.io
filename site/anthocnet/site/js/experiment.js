@@ -12,8 +12,8 @@ import { WORLDS, worldById } from './worlds.js';
 import { ns3Line } from './bench.js';
 import { sceneFrom, buildKit, zip } from './kit.js';
 import {
-  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv,
-  seedList, fieldOf, benchValue,
+  METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
+  seedList, fieldOf, benchValue, BUILD,
 } from './experiment-lib.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,11 +51,16 @@ try {
     if (!meta.fields.length) meta = null;
   }
 } catch { /* reported below */ }
-// The page's module and its version: the file and the hash the build puts on engine.js's import.
-const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url)).then((r) => r.text())
+// The core's commit, from protocols.lock at build time (#110); null on a build that names none.
+const pin = readPin(document.querySelector('meta[name="swarm-core-pin"]')?.content);
+// The page's module and its build: the file and the hash the build puts on engine.js's import.
+// no-cache: asked anew, so it is the build this page came with.
+const [modFile, core] = await fetch(new URL('./engine.js', import.meta.url), { cache: 'no-cache' }).then((r) => r.text())
   .then((s) => { const m = s.match(/\.\.\/([a-z0-9]+)\.js\?v=([0-9a-f]+)/); return m ? [m[1], m[2]] : [PROTOCOL.id, '']; })
   .catch(() => [PROTOCOL.id, '']);  // no version, but never another protocol's module: its id is its module's name
 const build = document.querySelector('meta[name="swarm-site-build"]')?.content || '';
+// The build of the run code this page belongs to; a Worker of another one is refused (stale()).
+const runBuild = document.querySelector('meta[name="swarm-run-build"]')?.content || '';
 // The CSV's caveat is the world's line in English, whatever the page's language.
 const english = await fetch(new URL('../i18n/en.json', import.meta.url)).then((r) => r.json()).catch(() => null);
 const worldIds = WORLDS.map((w) => w.id);
@@ -133,7 +138,10 @@ const say = (text) => { $('expStatus').textContent = text; };
 // --- running -------------------------------------------------------------------------------
 function newWorker() {
   worker = new Worker(new URL('./experiment-worker.js', import.meta.url), { type: 'module' });
+  const own = worker;
   worker.onmessage = ({ data }) => {
+    if (worker !== own) return;  // a message still on its way when its Worker was ended
+    if (data.build !== runBuild || BUILD !== runBuild) { stale(); return; }
     if (data.type === 'kit') { if (data.id === runId) gotKit(data); return; }
     if (data.id !== runId) return;
     if (data.type === 'cell') {
@@ -156,6 +164,22 @@ function failed(err) {
   if (worker) worker.terminate();
   worker = null; running = false;
   renderRun(); say(t('experiment.failed', { err }));
+}
+
+// The site was deployed after this page was opened: the Worker runs another
+// build's core, and its numbers must not carry this page's commit. Nothing of
+// the run is kept. The files are asked for past the HTTP cache (Pages keeps
+// them 10 minutes), so that a reload gets one build.
+function stale() {
+  worker.terminate();
+  worker = null; running = false; done = 0;
+  cells = cells.map((row) => row.map(() => null));
+  $('expCsv').disabled = true;
+  for (const i of $('expProgress').querySelectorAll('i.on')) i.classList.remove('on');
+  renderRun(); draw(); say(t('experiment.stale'));
+  for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit']) {
+    fetch(new URL(`./${f}.js`, import.meta.url), { cache: 'reload' }).catch(() => {});
+  }
 }
 
 function progressText() {
@@ -185,7 +209,7 @@ function start(s) {
     row.append(Object.assign(document.createElement('span'), { textContent: v === null ? t('experiment.armDefault') : shown(f, v) }), grid);
     return row;
   }));
-  const hash = toHash(s, core);
+  const hash = toHash(s, pin?.id);
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('expLink').textContent = location.href;
   $('expCopy').disabled = false;
@@ -249,7 +273,7 @@ function download(name, type, data) {
 /** The finished experiment's CSV (also what the smoke compares between runs). */
 function csv() {
   const caveat = english?.world?.[spec.world]?.honest || worldById(spec.world).honest;
-  return toCsv(spec, meta, cells, { core, build, caveat, name: PROTOCOL.name, module: modFile });
+  return toCsv(spec, meta, cells, { pin, core, build, caveat, name: PROTOCOL.name, module: modFile });
 }
 
 // --- the result: chart, table ------------------------------------------------------------
@@ -426,13 +450,14 @@ if (!meta) {
   const open = () => {
     const from = fromHash(location.hash, meta, worldIds);
     if (!from) return false;
-    $('expCoreNote').hidden = !(from.core && core && from.core !== core);
-    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: core });
+    // A link made before #110 carries the module's hash: the same hash is the same core.
+    $('expCoreNote').hidden = !from.core || from.core === pin?.id || from.core === core;
+    $('expCoreNote').textContent = t('experiment.otherCore', { theirs: from.core, ours: pin?.id || t('experiment.noPin') });
     fillForm(from.spec);
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, core)) open(); });
+  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id)) open(); });
   if (!open()) {
     if (location.hash.length > 1) say(t('experiment.badLink'));
     form.values = suggest(fieldOf(meta, form.param));
