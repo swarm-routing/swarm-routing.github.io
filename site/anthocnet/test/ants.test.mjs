@@ -9,6 +9,7 @@
 //   3. on the largest built-in world (the 64-satellite shell) at 20x, no
 //      frame draws more sprites than the cap, and the overflow is non-zero
 //      at some point (so the density path is exercised);
+//   3b. a link whose pheromone the bench lowers gets a fainter trail;
 //   4. under prefers-reduced-motion the renderer is still and the counts
 //      still match (a still frame shows the ants; it does not drop them).
 // The counter is read-only: nothing in the page decides anything from it.
@@ -144,6 +145,43 @@ const KINDS = ['reactive', 'backward', 'proactive', 'repair', 'linkfail', 'hello
   check(`satellite, t=${c.from.toFixed(1)}..${c.to.toFixed(1)} s: asked to draw = logged with the cap in force (${JSON.stringify(c.logged)})`,
     same(c.logged, c.asked), `logged ${JSON.stringify(c.logged)} drawn ${JSON.stringify(c.asked)}`);
   check('satellite: no page errors', errors.length === 0, errors.join(' | '));
+  await p.close();
+}
+
+// 3b. A trail the bench weakens fades: the same world and seed, every pheromone lowered by a
+//     longer hop time, and the painted trail of every link that got weaker is fainter. A trail
+//     already at the faintest of drawTrails' six steps stays there, so weak trails still show.
+{
+  const [p, errors] = await open('#line?seed=1');
+  const trail = (value) => p.evaluate(async (value) => {
+    const { playground } = await import('./js/app.js');
+    const frames = (n) => new Promise((done) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : done()); step(); });
+    const R = playground.renderer;
+    if (value !== null) await playground.bench.set('hopTimeSec', value);
+    playground.setSpeed(20);
+    while (playground.world.now() < 30) await frames(1);
+    playground.setSpeed(0);
+    await new Promise((done) => setTimeout(done, 300));  // the table is read again every 200 ms
+    await frames(2);
+    const pos = playground.world.positions(), { canvas, edges } = R.trailLayer;
+    const g = canvas.getContext('2d'), out = {};
+    for (const e of edges) {
+      if (!(e.value > 0)) continue;
+      const [a, b] = R.trailEnds(pos, e.from, e.to);
+      const x = Math.round((a[0] + b[0]) / 2 * R.dpr), y = Math.round((a[1] + b[1]) / 2 * R.dpr);
+      const px = g.getImageData(x - 12, y - 12, 25, 25).data;
+      let ink = 0;
+      for (let i = 3; i < px.length; i += 4) ink += px[i];
+      out[`${e.from}-${e.to}`] = { value: Math.max(e.value, out[`${e.from}-${e.to}`]?.value || 0), ink, faintest: Math.pow(e.value / R.phPeak, 0.6) * 6 <= 1 };
+    }
+    return out;
+  }, value);
+  const before = await trail(null), after = await trail(0.01);
+  const weaker = Object.keys(before).filter((k) => !before[k].faintest && after[k] && after[k].value < 0.7 * before[k].value);
+  const bright = weaker.filter((k) => !(after[k].ink < 0.9 * before[k].ink));
+  check(`line: a longer hop time weakens ${weaker.length} links' pheromone, and each one's trail fades`, weaker.length >= 3 && !bright.length,
+    bright.map((k) => `${k}: pheromone ${before[k].value.toFixed(0)} -> ${after[k].value.toFixed(0)}, ink ${before[k].ink} -> ${after[k].ink}`).join('; ') || JSON.stringify([before, after]));
+  check('line: no page errors', errors.length === 0, errors.join(' | '));
   await p.close();
 }
 
