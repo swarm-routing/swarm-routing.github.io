@@ -217,6 +217,21 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 .lb-t td, .lb-t .img-n { text-align: left; }
 .lb-t td.img-n .img-sub, .lb-t td code { white-space: nowrap; }
 .lb-t td:last-child { min-width: 260px; }
+/* /results/ (tools/results_page.py): one dot per seed, the mean and its interval. */
+.rs-pick { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 20px; }
+.rs-pick label { display: grid; gap: 4px; font-size: .82rem; color: var(--ink-3); }
+.rs-pick select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; min-width: 130px; }
+.rs[hidden], .rs-fam[hidden] { display: none; }
+.rs h3 { margin: 0 0 4px; } .rs-sum { margin: 0 0 8px; color: var(--ink-2); } .rs-v { font-size: .82rem; }
+.rs summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.rs-n th, .rs-n td { text-align: right; font-variant-numeric: tabular-nums; }
+#rs-hist time { white-space: nowrap; }
+.rs-svg { display: block; width: 100%; max-width: 640px; min-width: 290px; height: auto; font-family: var(--font); }
+.rs-grid { stroke: var(--rule); } .rs-zero { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.rs-dot { fill: var(--dev); stroke: var(--surface); stroke-width: 1.5; }
+.rs-dot:hover { fill: var(--dev-2); stroke: var(--ink); }
+.rs-ci { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; } .rs-mean { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.rs-tick { fill: var(--ink-3); font-size: 13px; text-anchor: middle; } .rs-side { fill: var(--ink-2); font-size: 13px; }
 .img-old { margin: 10px 0; }
 .img-old summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .img-old summary .note { font-weight: 400; }

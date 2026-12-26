@@ -62,7 +62,12 @@ checkout, never one with work of your own in `web/`.
   swarm-routing/benchmarks' `verdicts/` at the commit the file names;
   `release-sync.yml` refreshes it. The full build runs
   `python3 tools/leaderboard.py --check`, which regenerates it at that commit
-  and fails on any difference, so never edit it by hand. The vcpkg plan
+  and fails on any difference, so never edit it by hand.
+- **Results data**: `data/results.json`, the `/results/` page's seeds, cost
+  and history, copied by `python3 tools/results_data.py` from benchmarks'
+  `runs/` at the commit `data/leaderboard.json` names, so run it after
+  `leaderboard.py`. It refuses a run benchmarks' own validator refuses, and
+  the full build checks it the same way (`--check`). The vcpkg plan
   (swarm-routing/.github#489) does not change how the site is built.
 
 ## Build

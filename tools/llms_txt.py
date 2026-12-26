@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_hub as rh
 
 SITE = "https://swarm-routing.github.io"
-PAGES = ["/", f"/{rh.PROJECTS}/", "/leaderboard/", "/references/", "/images/", "/pipeline/"]  # the hub first: its description is the summary
+PAGES = ["/", f"/{rh.PROJECTS}/", "/leaderboard/", "/results/", "/references/", "/images/", "/pipeline/"]  # the hub first: its description is the summary
 PORT = re.compile(r"`(I[A-Z][A-Za-z]+)`")
 SCHEMA = re.compile(r"schema|contract", re.IGNORECASE)
 TITLE = re.compile(r"<title>([^<]*)</title>")

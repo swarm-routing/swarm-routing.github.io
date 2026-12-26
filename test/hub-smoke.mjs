@@ -27,6 +27,9 @@
 //   4c. /leaderboard/ (data/leaderboard.json, tools/leaderboard.py): one row per
 //      comparison with its verdict and its run's manifest; without the file, the
 //      page says the results are not available;
+//   4d. /results/ (data/results.json, tools/results_data.py): a chart per
+//      comparison and measure, each with its verdict, a dot per seed and its
+//      run's manifest; the selectors filter them, and the address keeps the choice;
 //   5. checks the generated fields (#104): every project page shows a status;
 //      one computed from data/hub.json links the GitHub issues it came from,
 //      shows the data's date and lists the repository's epics as its quests;
@@ -118,7 +121,7 @@ async function axe(page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
 
-const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/'].concat(projects.map((p) => `projects/${p.id}/`));
+const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
@@ -446,6 +449,39 @@ for (const u of docsPages) {
     if (runs.length !== want.length || runs.some((h) => !manifest.test(h))) fail(`leaderboard/: a row without its run's manifest: ${runs}`);
     if (!failed) console.log(`ok: leaderboard — ${want.length} rows, each with its verdict and its run's manifest, benchmarks at ${pin.slice(0, 7)}`);
   } else if (pin !== 'none') fail('leaderboard/: no data/leaderboard.json, yet the page does not say the results are not available');
+  await page.close();
+}
+
+// /results/: the seeds behind the leaderboard's rows (#56).
+{
+  const { page } = await open('results/', 'light');
+  const pin = await page.locator('[data-results]').getAttribute('data-results');
+  if (leaderboard && pin !== 'none') {
+    const all = await page.locator('.rs').evaluateAll((as) => as.map((a) => ({
+      key: [a.dataset.family, a.dataset.a, a.dataset.b].join(), verdict: a.querySelector('.rs-v').textContent,
+      dots: a.querySelectorAll('.rs-dot').length, rows: a.querySelectorAll('tbody tr').length, run: a.querySelector('.note a').href, shown: !a.hidden })));
+    if (pin !== leaderboard.commit) fail(`results/: at ${pin}, the leaderboard at ${leaderboard.commit}`);
+    if (all.length !== 3 * leaderboard.rows.length) fail(`results/: ${all.length} charts, expected three per leaderboard row`);
+    for (const r of leaderboard.rows) {
+      const mine = all.filter((c) => c.key === [r.family, r.protocol, r.reference].join());
+      if (mine.length !== 3 || mine.some((c) => c.verdict !== r.verdict || c.dots < 1 || c.dots > r.n || c.rows !== r.n
+        || !c.run.endsWith(`/blob/${pin}/runs/${r.run}/manifest.json`))) fail(`results/: ${r.family} ${r.protocol}: ${JSON.stringify(mine)}`);
+    }
+    if (all.length) {
+      const first = all.filter((c) => c.shown).length;
+      if (!first || first === all.length) fail(`results/: ${first} of ${all.length} charts shown at first`);
+      const { family, protocol } = leaderboard.rows.at(-1);
+      await page.selectOption('#rs-pick select[name=family]', family);
+      await page.selectOption('#rs-pick select[name=metric]', 'nrl');
+      await page.selectOption('#rs-pick select[name=a]', protocol);
+      const shown = () => page.locator('.rs:visible').evaluateAll((as) => as.map((a) => [a.dataset.family, a.dataset.metric, a.dataset.a].join()).join(' '));
+      const want = [family, 'nrl', protocol].join();
+      if (await shown() !== want) fail(`results/: chose ${want}, shown ${await shown()}`);
+      await page.reload();
+      if (await shown() !== want) fail(`results/: the address does not keep the choice: ${page.url()}`);
+    }
+    if (!failed) console.log(`ok: results — ${all.length} charts, a dot per seed, each with its verdict and its run's manifest; the selectors filter them`);
+  } else if (leaderboard) fail('results/: data/leaderboard.json is there, yet the page has no results (python3 tools/results_data.py)');
   await page.close();
 }
 
