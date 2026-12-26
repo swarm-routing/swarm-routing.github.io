@@ -410,6 +410,28 @@ function zipNames(file) {
   await p.unrouteAll({ behavior: 'ignoreErrors' });  // the refusal asks for the files again
   await ctx.close();
 }
+// 2f'''. The kit fails after a finished run, the site is deployed, and the kit is asked for again: only the
+//       kit is refused, the results and the CSV stay (review of #572).
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { const W = window.Worker; window.Worker = class extends W { constructor(...a) { super(...a); window.lastWorker = this; } }; });
+  await p.goto(base + 'experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10');
+  await p.waitForFunction(() => window.experiment?.done && !document.getElementById('expKit').disabled, null, { timeout: 60000 });
+  const before = await p.evaluate(() => window.experiment.csv());
+  await p.evaluate(() => window.lastWorker.dispatchEvent(new ErrorEvent('error', { message: 'smoke' })));
+  await p.route('**/js/engine.js', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/^export const BUILD = '[0-9a-f]*';$/m, "export const BUILD = 'feedfeedfeed';") });
+  });
+  await p.locator('#expKit').click();
+  const told = await p.waitForFunction(() => /the kit was not made/.test(document.getElementById('expKitSay').textContent), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const kept = await p.evaluate(() => ({ csv: window.experiment.csv(), button: !document.getElementById('expCsv').disabled }));
+  if (!told || !kept.button || kept.csv !== before) fail(`experiment: a refused kit retry: told ${told}, CSV button ${kept.button}, CSV kept ${kept.csv === before}`);
+  else console.log('ok: experiment — a kit retry on another build is refused alone, the results and the CSV stay');
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await ctx.close();
+}
 // 2f". A shared link says when what runs it has changed, though the core's commit has not (review of #572).
 {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -421,7 +443,7 @@ function zipNames(file) {
     return p.locator('#expCoreNote').evaluate((e) => (e.hidden ? '' : e.textContent));
   };
   const other = await note('feedfeedfeed');
-  const own = await p.evaluate(() => document.querySelector('meta[name="swarm-run-build"]')?.content || '');
+  const own = await p.evaluate(() => document.querySelector('meta[name="swarm-run-build"]')?.content.split(' ')[0] || '');
   await p.goto('about:blank'); await p.goto(base + 'experiment.html'); await p.waitForFunction(() => window.experiment);
   const same = await note(own);
   if (!/the core is the same/.test(other) || same) fail(`experiment link: note for another run code "${other}", for this one "${same}"`);

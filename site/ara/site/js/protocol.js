@@ -9,6 +9,9 @@
 // ARA's two ants, as the event log carries them (ARA core/ara-ant.h: AntType).
 const FORWARD = 1, BACKWARD = 2;
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 export const PROTOCOL = {
   id: 'ara',
   name: 'ARA',

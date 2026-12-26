@@ -1552,6 +1552,7 @@
     "done": "{total} mundos prontos em {s} s.",
     "stopped": "Parou em {done} de {total} mundos: não há veredito com só uma parte das sementes.",
     "failed": "O experimento não pôde rodar: {err}",
+    "staleKit": "O site foi atualizado depois que você abriu esta página, então o kit não foi feito. Os resultados acima e o CSV continuam válidos; para o kit, recarregue a página e execute o experimento de novo.",
     "stale": "O site foi atualizado depois que você abriu esta página, então a execução foi interrompida: os números trariam o núcleo errado. Recarregue a página e execute de novo.",
     "badLink": "Este link não traz um experimento completo; monte um abaixo.",
     "otherCore": "Este link foi feito com o núcleo {theirs}; esta página roda o núcleo {ours}, então os números podem diferir dos que o autor viu.",

@@ -325,10 +325,11 @@ build and the world's teaching-radio line). The commit is the pin in the site's
 `protocols.lock`: `tools/build-site.sh` writes it into the page
 (`tools/stamp_build.py pins`, the `swarm-core-pin` meta tag). A build made
 without that step, as AntHocNet's own CI makes, says "commit unknown". The same
-step stamps the run code (`BUILD` in `engine.js`, `experiment-worker.js` and
-`experiment-lib.js`) with a hash of its content; the Worker sends it with every
-message, and a page left open across a deploy refuses a Worker of another build
-rather than export its numbers under the wrong commit.
+step stamps the run code (`BUILD` in `RUN`'s files) with a hash of its content and
+names it, with the module it imports, in the page. The Worker sends the hash with
+every message, and a page left open across a deploy refuses a Worker of another
+build rather than export its numbers under the wrong commit; a finished run and
+its CSV stay when only the kit is refused.
 
 The ns-3 kit for a chosen value is the same comparison (`kit.js`,
 `buildPairedKit`): the default and the value on every seed of the experiment,

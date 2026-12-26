@@ -16,6 +16,9 @@ const TYPE_WORD = { 1: 'hello', 2: 'reactive', 4: 'proactive', 8: 'repair', 16: 
 const DOCS_TYPES = 'docs/ant-types/';
 const HOP = 12; // int32 node + double
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 export const PROTOCOL = {
   id: 'anthocnet',
   name: 'AntHocNet',

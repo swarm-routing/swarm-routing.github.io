@@ -11,10 +11,12 @@
 import { engine, BUILD as ENGINE } from './engine.js';
 import { KitRecorder, SAMPLE_STEP } from './kit.js';
 import { runWorld, seedList, configOf, BUILD as LIB } from './experiment-lib.js';
-import { PROTOCOL } from './protocol.js';
+import { PROTOCOL, BUILD as OWN } from './protocol.js';
+import { BUILD as BENCH } from './bench.js';
+import { BUILD as TUNABLES } from './tunables.js';
 
 const BUILD = '';
-const build = ENGINE === BUILD && LIB === BUILD ? BUILD : 'mixed';
+const build = [ENGINE, LIB, OWN, BENCH, TUNABLES].every((b) => b === BUILD) ? BUILD : 'mixed';
 const send = (message) => self.postMessage({ ...message, build });
 
 async function run({ id, spec }) {

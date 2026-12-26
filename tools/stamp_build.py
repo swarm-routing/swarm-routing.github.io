@@ -19,7 +19,7 @@ and the live smoke requires the commit it just deployed on the pages it fetches.
                                                <meta name="swarm-core-pin" content="<repo>@<commit> <tag or ->">
                                                and which build of the run code it belongs to, there and in the run
                                                code itself (RUN), so that a page left open across a deploy refuses
-                                               the new build's Worker: <meta name="swarm-run-build" content="<hash>">
+                                               the new build's Worker: <meta name="swarm-run-build" content="<hash> <module>.js?v=<hash>">
     stamp_build.py live <base-url> <commit> [--wait SECONDS] [PATH ...]
                                                fetch the pages (default: the hub, the project index, the game,
                                                its docs and its API, and every other protocol's page, one per
@@ -46,8 +46,9 @@ import urllib.request
 NAME = "swarm-site-build"
 MARK = re.compile(r'<meta name="swarm-site-build" content="([^"]*)">')
 PIN = re.compile(r'<meta name="swarm-core-pin" content="[^"]*">(<meta name="swarm-run-build" content="[^"]*">)?')
-RUN = ("engine.js", "experiment-worker.js", "experiment-lib.js")  # each says its build in a line BUILD matches
-RUN_ALSO = ("bench.js", "protocol.js", "tunables.js")  # what they import that decides a run's numbers
+# What decides a run's numbers; each file says its build in a line BUILD matches. (kit.js only records.)
+RUN = ("engine.js", "experiment-worker.js", "experiment-lib.js", "bench.js", "protocol.js", "tunables.js")
+MODULE = re.compile(r"'\.\./([a-z0-9]+\.js\?v=[0-9a-f]+)'")
 BUILD = re.compile(r"^((?:export )?const BUILD = )'[0-9a-f]*';$", re.MULTILINE)
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -112,23 +113,24 @@ def check(site: str, commit: str) -> list[str]:
 
 
 def run_build(js: str) -> str:
-    """Write into each RUN file of `js` which build of the run code it is of, and return it: a hash of the files'
+    """Write into each RUN file of `js` which build of the run code it is of, and return it with the module that
+    engine.js imports (nothing for one with no version): a hash of the files'
     content, engine.js's import naming the module by its own hash. Not the site's commit: a deploy that leaves the
     run code as it is keeps an offline copy, whose files may come from two deploys, usable."""
     text, h = {}, hashlib.sha256()
-    for name in RUN + RUN_ALSO:
+    for name in RUN:
         with open(os.path.join(js, name), encoding="utf-8") as f:
             text[name] = f.read()
-        if name in RUN:
-            text[name], n = BUILD.subn(r"\1'';", text[name])
-            if n != 1:
-                raise ValueError(f"{name}: {n} BUILD lines, expected 1")
+        text[name], n = BUILD.subn(r"\1'';", text[name])
+        if n != 1:
+            raise ValueError(f"{name}: {n} BUILD lines, expected 1")
         h.update(name.encode() + b"\0" + text[name].encode() + b"\0")
     run = h.hexdigest()[:12]
     for name in RUN:
         with open(os.path.join(js, name), "w", encoding="utf-8") as f:
             f.write(BUILD.sub(rf"\1'{run}';", text[name]))
-    return run
+    module = MODULE.search(text["engine.js"])
+    return f"{run} {module.group(1)}" if module else run
 
 
 def pins(site: str, lock: str | None = None) -> list[str]:
@@ -237,18 +239,20 @@ def self_test() -> None:
             js = os.path.join(d, "ARA", "js")
             assert len(pins(d, lock)) == 1  # a page without its run code
             os.makedirs(js)
-            for n in RUN + RUN_ALSO:
+            tail = {"engine.js": "import create from '../ara.js?v=0123abcdef01';\n"}
+            for n in RUN:
                 with open(os.path.join(js, n), "w", encoding="utf-8") as f:
-                    f.write(f"// {n}\nexport const BUILD = '';\n" if n in RUN else f"// {n}\n")
+                    f.write(f"// {n}\nexport const BUILD = '';\n{tail.get(n, '')}")
             assert pins(d, lock) == [] and pins(d, lock) == []
             with open(exp, encoding="utf-8") as f:
                 got = f.read()
             run = run_build(js)  # the same content, stamped again: the same build
             assert got == (f'<html><head><meta name="swarm-core-pin" content="o/ARA@{a} v1">'
                            f'<meta name="swarm-run-build" content="{run}"><title>x</title></head></html>'), got
+            assert run.endswith(" ara.js?v=0123abcdef01"), run
             for n in RUN:
                 with open(os.path.join(js, n), encoding="utf-8") as f:
-                    assert f.read() == f"// {n}\nexport const BUILD = '{run}';\n"
+                    assert f.read() == f"// {n}\nexport const BUILD = '{run.split()[0]}';\n{tail.get(n, '')}"
             with open(os.path.join(js, "protocol.js"), "a", encoding="utf-8") as f:
                 f.write("// changed\n")
             assert run_build(js) != run

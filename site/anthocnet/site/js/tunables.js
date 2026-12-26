@@ -6,6 +6,9 @@
 // `setTunable(key, value)` writes one before the world starts. These two
 // helpers are all the pages use; neither knows a protocol's keys.
 
+/** As engine.js's BUILD: which build of the run code this file is of. */
+export const BUILD = '';
+
 /** Write `key` on world `w`, before `w.start()`. `value` is a number, a
  *  boolean (a switch), or the name of one of an enumerated tunable's options.
  *  Throws when the module refuses it: an unknown key, a value outside its
