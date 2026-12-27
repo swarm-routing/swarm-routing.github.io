@@ -44,6 +44,11 @@ export function initMissions(pg) {
     $('missionTitle').textContent = t('missions.title');
     const body = $('missionBody');
     body.replaceChildren();
+    // The campaign first (#372): its stars and the way back into it.
+    const total = starTotal(LEVELS, loadProgress());
+    const line = el('p', { class: 'muted small' }, el('b', { id: 'starTotal' }, t('campaign.totalStars', total)), ' ' + t('missions.total') + ' ');
+    if (pg.campaign) line.append(el('button', { class: 'bevel', type: 'button', onclick: () => pg.campaign.openMap() }, t('missions.campaignBtn')));
+    body.append(line);
     // The stars are the campaign's; a drill shows its best try and the level
     // it practises.
     const practice = loadPractice();
@@ -61,10 +66,6 @@ export function initMissions(pg) {
       }
       body.append(ul);
     }
-    const total = starTotal(LEVELS, loadProgress());
-    const line = el('p', { class: 'muted small' }, el('b', { id: 'starTotal' }, t('campaign.totalStars', total)), ' ' + t('missions.total') + ' ');
-    if (pg.campaign) line.append(el('button', { class: 'bevel', type: 'button', onclick: () => pg.campaign.openMap() }, t('missions.campaignBtn')));
-    body.append(line);
   }
 
   // --- running one mission ------------------------------------------------------

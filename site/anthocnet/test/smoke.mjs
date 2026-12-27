@@ -39,6 +39,7 @@ const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const siteRoot = root;
 let gone = '';  // a path whose requests get no answer (5c)
+let prelude = '';  // what sw.js is served with in front (5c)
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
   if (p === gone) { req.destroy(); return; }
@@ -50,6 +51,7 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(siteRoot + path.sep)) { res.writeHead(404); res.end(); return; }  // before any fs call
   if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+  if (prelude && p === '/sw.js') res.write(prelude);
   fs.createReadStream(f).pipe(res);
 });
 // Loopback only; with a host, listen() resolves it first, so wait for it.
@@ -608,6 +610,12 @@ for (const scheme of ['light', 'dark']) {
       await q.waitForFunction((v) => location.hash.includes(v), value);
       if (await moved(q) !== 0) fail(`hub: under reduced motion, another ${id} should wait behind the start card`);
     }
+    // A Pause chosen beside the card is the visitor's: closing the card keeps it (#584).
+    await q.locator('.speeds [data-speed="0"]').click();
+    await q.getByRole('button', { name: 'Free play' }).click();
+    if (await moved(q) !== 0) fail('hub: under reduced motion, a chosen Pause should stay when the start card closes');
+    await q.goto(base);
+    await q.locator('#hubPlay').waitFor();
     await q.getByRole('button', { name: 'Free play' }).click();
     if (!(await moved(q) > 0)) fail('hub: under reduced motion, Free play should start the world');
     await q.close();
@@ -622,6 +630,7 @@ for (const scheme of ['light', 'dark']) {
   await p.goto(base);
   await p.getByRole('button', { name: 'Free play' }).click();
   if (await p.locator('#hub').isVisible()) fail('hub: Free play did not close it');
+  if (!await p.evaluate(() => { const [c, d] = ['#missionBody #starTotal', '#missionBody .missions'].map((q) => document.querySelector(q)); return c && d && !!(c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING); })) fail('panel: the campaign should come before the drills');
   if (await titles() !== 1) fail(`hub: ${await titles()} first-level headings with the start card closed`);
   await p.goto(base + '#play');
   await p.waitForTimeout(500);
@@ -1452,35 +1461,43 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 
 // 5c. A new build keeps the languages the old one had kept (#428): an earlier
 //     build's cache holds Portuguese; an English visit installs this build, and
-//     Portuguese is in its cache before the old one is deleted: fetched anew,
-//     or, when the server does not answer for it, as the earlier build had it.
-for (const answers of [true, false]) {
-  gone = answers ? '' : '/i18n/pt-BR.json';
-  const what = answers ? 'new build' : 'new build, the language not answered';
+//     Portuguese is in its cache before the old one is deleted: fetched anew;
+//     or, when the server does not answer for it, as the earlier build had it;
+//     or, when that cannot be stored either (#584), still in the old cache,
+//     alone. The worker takes the page and Portuguese is there offline each time.
+for (const [what, answers, room] of [['fetched anew', true, true], ['as it was, when the server does not answer for it', false, true], ['in the old cache, when there is no room for a copy', false, false]]) {
+  const pt = '/i18n/pt-BR.json';
+  gone = answers ? '' : pt;
+  prelude = room ? '' : `{ const put = Cache.prototype.put; Cache.prototype.put = function (r, x) { return new URL(r.url || r).pathname === '${pt}' ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : put.call(this, r, x); }; }\n`;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const p = await ctx.newPage();
   await p.goto(base + 'img/icon.svg');  // this origin, and no service worker yet
-  await p.evaluate(async (url) => {
-    await (await caches.open('ahn-game-an-earlier-build')).put(url, new Response('{}', { headers: { 'content-type': 'application/json' } }));
-  }, base + 'i18n/pt-BR.json');
+  await p.evaluate(async (urls) => {
+    const c = await caches.open('ahn-game-an-earlier-build');
+    for (const url of urls) await c.put(url, new Response('{}', { headers: { 'content-type': 'application/json' } }));
+  }, [base + 'js/app.js', base + 'i18n/pt-BR.json']);
   await p.goto(base + '#manet?seed=1');
   let state = null;
   for (let i = 0; i < 120 && !(state && state.claimed); i++) {
     state = await p.evaluate(async () => {
-      const keys = (await caches.keys()).filter((k) => k.startsWith('ahn-game-'));
-      const now = keys.find((k) => k !== 'ahn-game-an-earlier-build');
-      const hit = now && await (await caches.open(now)).match(new URL('i18n/pt-BR.json', location.href).href);
-      return { claimed: !!navigator.serviceWorker.controller, keys, kept: !!hit, real: hit ? (await hit.text()).length > 100 : false };
+      const old = 'ahn-game-an-earlier-build', keys = (await caches.keys()).filter((k) => k.startsWith('ahn-game-'));
+      const size = async (cacheName) => (await (await caches.match(new URL('i18n/pt-BR.json', location.href).href, { cacheName }))?.text())?.length;
+      return {
+        claimed: !!navigator.serviceWorker.controller, keys, now: await size(keys.find((k) => k !== old)),
+        old: keys.includes(old) ? [(await (await caches.open(old)).keys()).length, await size(old)] : null,
+      };
     }).catch(() => null);
     if (!(state && state.claimed)) await new Promise((r) => setTimeout(r, 250));
   }
-  if (!state || !state.claimed) fail(`offline (${what}): the service worker never took the page`);
-  else if (state.keys.length !== 1) fail(`offline (${what}): caches after the new build: ${state.keys.join(', ')}`);
-  else if (!state.kept || state.real !== answers) fail(`offline (${what}): Portuguese, kept by the earlier build, is not in the new build's cache as it should be: ${JSON.stringify(state)}`);
-  else console.log(`ok: offline — a new build keeps the language the earlier one had kept, ${answers ? 'fetched anew' : 'as it was when the server does not answer for it'}`);
+  await ctx.setOffline(true);
+  const offline = state?.claimed && await p.evaluate(() => fetch('i18n/pt-BR.json').then((r) => r.text()).catch(() => null));
+  const good = state && (answers ? state.now > 100 : room ? state.now === 2 : !state.now) && (room ? !state.old : String(state.old) === '1,2');
+  if (!state || !state.claimed) fail(`offline (new build, Portuguese ${what}): the service worker never took the page`);
+  else if (!good || !offline || (answers ? offline.length < 100 : offline !== '{}')) fail(`offline (new build, Portuguese ${what}): not so: ${JSON.stringify(state)}, offline ${offline?.slice(0, 20)}`);
+  else console.log(`ok: offline — a new build keeps the language the earlier one had kept: ${what}`);
   await ctx.close();
 }
-gone = '';
+gone = ''; prelude = '';
 
 // 5h. A deploy while the browser's HTTP cache still holds the files of the visit
 //     before it, as Pages allows (max-age=600): the next visit gets the deployed
