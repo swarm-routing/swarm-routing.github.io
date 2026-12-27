@@ -69,7 +69,7 @@
      row open under it. The bar scrolls away with the page. Without script
      (no .js on <html>, theme.js sets it) everything stays open and wraps. */
   .ahn-bar { position: relative; }
-  .ahn-row { flex-wrap: wrap; padding: 4px 10px; }
+  .ahn-row { flex-wrap: wrap; gap: 6px; padding: 4px 10px; }
   .ahn-brand { margin-right: auto; }
   .ahn-tops { order: 9; flex: 0 0 100%; flex-direction: column; align-items: stretch; padding: 4px 0 8px; }
   .ahn-top { padding: 10px 12px; border-radius: var(--r-md); }
