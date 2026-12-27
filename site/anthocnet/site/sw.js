@@ -42,15 +42,18 @@ self.addEventListener('activate', (e) => {
     .then(async (keys) => {
       const old = keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE);
       // A language the viewer had kept stays kept: fetched anew for this build
-      // before the old build's cache goes, or, when that fails, as that build had it.
+      // before the old build's cache goes, or, when that fails, as that build had
+      // it. When that cannot be stored either, the old cache stays with it alone.
       const fresh = await caches.open(CACHE);
       for (const k of old) {
         const c = await caches.open(k);
+        let left = false;
         for (const r of await c.keys()) {
-          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(fromServer(r.url)).catch(async () => fresh.put(r, await c.match(r)));
+          if (!lazyPaths.has(new URL(r.url).pathname)) await c.delete(r);
+          else await fresh.add(fromServer(r.url)).catch(async () => fresh.put(r, await c.match(r))).catch(() => { left = true; });
         }
+        if (!left) await caches.delete(k);
       }
-      await Promise.all(old.map((k) => caches.delete(k)));
     })
     .then(() => self.clients.claim()));
 });
@@ -80,5 +83,9 @@ self.addEventListener('fetch', (e) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(new URL(path, scope).href, copy)); }
       return res;
     })
-    .catch(() => caches.match(new URL(path, scope).href, { ignoreSearch: true })));
+    // This build's copy first; a language it could not take over is still in the old one's cache.
+    .catch(async () => {
+      const at = new URL(path, scope).href, opts = { ignoreSearch: true };
+      return await caches.match(at, { ...opts, cacheName: CACHE }) ?? caches.match(at, opts);
+    }));
 });

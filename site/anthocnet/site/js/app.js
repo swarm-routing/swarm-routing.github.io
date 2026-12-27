@@ -812,7 +812,7 @@ document.addEventListener('keydown', (ev) => {
   }
   const tools = ['inspect', 'move', 'build', 'bulldoze', 'flow'];
   if (ev.key >= '1' && ev.key <= '5') setTool(tools[Number(ev.key) - 1]);
-  else if (ev.key === ' ' && !ev.target.matches('button')) setSpeed(playground.speed > 0 ? 0 : (setSpeed.last || 0.25));
+  else if (ev.key === ' ' && !ev.target.matches('button')) { setSpeed(playground.speed > 0 ? 0 : (setSpeed.last || 0.25)); setSpeed.chosen = true; }
   else if (ev.key === '.') stepToTraffic();
   else if (ev.key === 'q' || ev.key === 'Q') R.rotateView(-1);
   else if (ev.key === 'e' || ev.key === 'E') R.rotateView(1);
@@ -879,7 +879,7 @@ for (const b of document.querySelectorAll('[data-speed]')) {
   b.addEventListener('click', () => {
     const s = Number(b.dataset.speed);
     if (s > 0) setSpeed.last = s;
-    setSpeed(s);
+    setSpeed(s); setSpeed.chosen = true;
   });
 }
 for (const b of document.querySelectorAll('button[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
@@ -932,13 +932,13 @@ function buildLegend() {
 function hub(fresh) {
   const card = $('hub');
   let paused = null;  // the speed to go back to
-  const pause = () => { paused = playground.speed; setSpeed(0); };
+  const pause = () => { paused = playground.speed; setSpeed(0); setSpeed.chosen = false; };
   // On a phone the settings are beside the card: a world chosen there waits too.
   playground.on((ev) => { if (ev.type === 'reset' && paused !== null) pause(); });
   const close = () => {
     card.hidden = true; document.body.classList.remove('hub-open');
     $('mapTitle').setAttribute('aria-level', '1');
-    if (paused !== null && playground.speed === 0) setSpeed(paused);  // else the visitor has set one
+    if (paused !== null && playground.speed === 0 && !setSpeed.chosen) setSpeed(paused);  // else the visitor has set one, Pause included
     paused = null;
   };
   const open = () => {
