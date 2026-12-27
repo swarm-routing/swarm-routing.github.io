@@ -1740,6 +1740,8 @@ def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
             d = json.load(f)
         if not re.fullmatch(r"[0-9a-f]{40}", d["commit"]) or any(r["run"] not in d["runs"] for r in d["rows"]):
             raise ValueError("no pinned commit, or a row without its run")
+        if not isinstance(d["repo"], str) or not isinstance(d["runs"], dict):  # with no row too
+            raise ValueError("no repo, or runs is no object")
         for r in d["rows"]:  # every field leaderboard_page reads
             run = d["runs"][r["run"]]
             text = [d["repo"], run["campaign_image"]["digest"], *(m[k] for m in run["modules"] for k in ("repo", "commit")),
@@ -2298,6 +2300,8 @@ def test_leaderboard_page() -> None:
         assert load_leaderboard(path) is None
         for text, want in ((json.dumps(lb), lb), ("{", None), ("[]", None), (json.dumps({**lb, "runs": {}}), None),
                            (json.dumps({k: v for k, v in lb.items() if k != "repo"}), None),
+                           *((json.dumps({**{k: v for k, v in lb.items() if k != gone}, "rows": []}), None) for gone in ("repo", "runs")),
+                           (json.dumps({**lb, "rows": [], "runs": []}), None),
                            *((json.dumps({**lb, "rows": [r("ant", 1.0, **kw)]}), None) for kw in
                              ({"metrics": {}}, {"verdict": "BEST"}, {"label": 3}, {"family": "not-in-the-run"})),
                            (json.dumps({**lb, "runs": {"r1": {}}}), None)):
