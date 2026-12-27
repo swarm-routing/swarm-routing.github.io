@@ -542,7 +542,7 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
 // (#602). The site ships no font, so the visitor's decide how wide the bar is: a wide and a narrow one. The game's bar is
 // also read in Portuguese, the longest.
 {
-  const kinds = ['', 'projects/ARA/', 'AntHocNet/', 'AntHocNet/experiment.html', 'AntHocNet/docs/', 'AntHocNet/api/', 'ARA/', 'ARA/docs/', 'ARA/api/', 'duel/']
+  const kinds = ['', 'projects/ARA/', 'AntHocNet/', 'AntHocNet/experiment.html', 'AntHocNet/docs/', 'AntHocNet/api/', 'ARA/', 'ARA/docs/', 'ARA/api/', 'duel/', 'duel/compare/']
     .filter((u) => fs.existsSync(path.join(ROOT, u, u.endsWith('.html') ? '' : 'index.html')));
   for (const font of ['DejaVu Sans', 'Liberation Sans']) for (const [u, locale] of kinds.map((k) => [k, 'en-US']).concat(kinds.includes('AntHocNet/') ? [['AntHocNet/', 'pt-BR'], ['AntHocNet/experiment.html', 'pt-BR']] : [])) {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, locale, serviceWorkers: 'block' });
