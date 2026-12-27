@@ -18,7 +18,11 @@ run the index does not hold, or holds as superseded, stops the script.
   python3 tools/leaderboard.py --commit <40-char sha>
   python3 tools/leaderboard.py --check    regenerate at the file's own pin and
                                           fail unless it is that, byte for byte
-                                          (tools/build-site.sh, so CI)
+                                          (tools/build-site.sh, so CI). When
+                                          benchmarks cannot be read, a file that
+                                          is the one on this repository's main
+                                          passes with a warning: its own PR's
+                                          gate checked it
   python3 tools/leaderboard.py --self-test
 
 A failed request writes nothing and exits non-zero. Stdlib only.
@@ -26,6 +30,8 @@ A failed request writes nothing and exits non-zero. Stdlib only.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -37,6 +43,7 @@ import urllib.error
 import urllib.request
 
 REPO = "swarm-routing/benchmarks"
+SITE = "swarm-routing/swarm-routing.github.io"
 RAW = "https://raw.githubusercontent.com"
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "leaderboard.json"))
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -52,6 +59,10 @@ class Bad(Exception):
     """What stops the script: nothing is written."""
 
 
+class Unreadable(Bad):
+    """benchmarks could not be read: it says nothing about the file."""
+
+
 def fetch(commit: str, path: str, tries: int = 3) -> bytes:
     url = f"{RAW}/{REPO}/{commit}/{path}"
     for left in range(tries - 1, -1, -1):
@@ -60,7 +71,7 @@ def fetch(commit: str, path: str, tries: int = 3) -> bytes:
                 return r.read()
         except (urllib.error.URLError, OSError) as e:
             if not left or (isinstance(e, urllib.error.HTTPError) and e.code == 404):
-                raise Bad(f"GET {url}: {e}") from None
+                raise Unreadable(f"GET {url}: {e}") from None
             time.sleep(2)
     raise AssertionError("unreachable")
 
@@ -149,9 +160,30 @@ def write(path: str, commit: str, get=fetch, keep: bool = False) -> str:
     return f"written ({len(d['rows'])} rows from {len(d['runs'])} runs, at {commit[:12]})"
 
 
-def check(path: str, get=fetch) -> str:
+def on_main() -> str:
+    """data/leaderboard.json on this repository's main (git, not the host fetch() reads), "" when it cannot be read."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for cmd in (["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{SITE}.git", tmp],
+                    ["git", "-C", tmp, "show", "HEAD:data/leaderboard.json"]):
+            try:
+                r = subprocess.run(cmd, capture_output=True, encoding="utf-8", timeout=120, check=False)
+            except subprocess.TimeoutExpired:
+                return ""
+            if r.returncode:
+                return ""
+        return r.stdout
+
+
+def check(path: str, get=fetch, published=on_main) -> str:
     text, old = read(path)
-    if text != render(build(str(old.get("commit")), get)):
+    try:
+        want = render(build(str(old.get("commit")), get))
+    except Unreadable as e:
+        if not text or text != published():
+            raise
+        print(f"::warning title=leaderboard data not checked::{e}", file=sys.stderr)
+        return f"is the file on main, NOT checked against {REPO}, which could not be read"
+    if text != want:
         raise Bad(f"{os.path.basename(path)} is not what {REPO} says at its pin: never edit it by hand, "
                   "run python3 tools/leaderboard.py")
     return f"is {REPO} at {old['commit'][:12]} ({len(old['rows'])} rows)"
@@ -177,7 +209,7 @@ def self_test() -> None:
     def getter(state, fail=""):
         def get(commit, path):
             if fail and path.endswith(fail):
-                raise Bad("GET: 503")
+                raise Unreadable("GET: 503")
             key = "runs" if path.endswith("index.json") else "rows"
             return json.dumps({"schema_version": state.get("v", 1), key: state[key]}).encode()
         return get
@@ -222,6 +254,13 @@ def self_test() -> None:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text.replace(old, new, 1))
             assert "never edit it by hand" in refused(check, path, getter(good)), old
+        # benchmarks unreadable: only the file main already has passes, with a warning; one that changed does not
+        down = getter(good, "index.json")
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            assert "NOT checked" in check(path, down, lambda: read(path)[0]) and "::warning" in err.getvalue()
+        for main_has in ("", first):
+            assert "503" in refused(check, path, down, lambda has=main_has: has)
+        assert "never edit it by hand" in refused(check, path, getter(good), lambda: read(path)[0]), "readable: main's file is no excuse"
         # a failed request writes nothing
         before = read(path)[0]
         assert "503" in refused(write, path, a, getter(good, "latest.json")) and read(path)[0] == before
