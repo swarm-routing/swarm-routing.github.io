@@ -31,6 +31,7 @@ A failed request writes nothing and exits non-zero. Stdlib only.
 from __future__ import annotations
 
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -69,7 +70,7 @@ def fetch(commit: str, path: str, tries: int = 3) -> bytes:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "leaderboard"}), timeout=30) as r:
                 return r.read()
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             if not left or (isinstance(e, urllib.error.HTTPError) and e.code == 404):
                 raise Unreadable(f"GET {url}: {e}") from None
             time.sleep(2)
@@ -220,6 +221,17 @@ def self_test() -> None:
         except Bad as e:
             return str(e)
         raise AssertionError("accepted")
+    class CutShort(io.BytesIO):
+        def read(self, *_args):
+            raise http.client.IncompleteRead(b"")
+    real, urllib.request.urlopen = urllib.request.urlopen, lambda *_args, **_kw: CutShort()
+    try:
+        fetch(a, "x", 1)
+        raise AssertionError("a response cut short was accepted")
+    except Unreadable as e:  # not only Bad: check() falls back to main's file on it
+        assert "IncompleteRead" in str(e), e
+    finally:
+        urllib.request.urlopen = real
     d = build(a, getter(good))
     assert [r["protocol"] for r in d["rows"]] == ["ant", "zed"] and d["rows"][0]["label"] == "anchor", d
     assert d["rows"][0]["metrics"]["pdr"] == {"delta": -1.25, "ci95_lo": -2.0, "ci95_hi": -0.5, "p": None}, d
