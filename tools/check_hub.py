@@ -321,7 +321,8 @@ def check_places(site: str) -> list[str]:
         seen.append(at)
         at = after.get(at)
     if navs and (len(seen) != len(navs) or at is not None):
-        errs.append(f"projects/: previous/next do not make one chain through the {len(navs)} projects (it reaches {len(seen)}{f", then {at} again" if at in seen else ""})")
+        again = f", then {at} again" if at in seen else ""
+        errs.append(f"projects/: previous/next do not make one chain through the {len(navs)} projects (it reaches {len(seen)}{again})")
     return errs
 
 
