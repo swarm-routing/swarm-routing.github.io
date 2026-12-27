@@ -45,7 +45,7 @@ jobs:
         with:
           egress-policy: audit
       # a docs-only change skips the steps below; the check still reports (swarm-routing/.github#581)
-      - uses: swarm-routing/.github/.github/actions/changes@262abffa3b55f928450be7824108f0736eded84b # main@2026-12-27
+      - uses: swarm-routing/.github/.github/actions/changes@c76f00455c036999ffb1ee59f2de9519d59caca4 # main@2026-12-27
         id: changes
         timeout-minutes: 2
         with:
@@ -285,7 +285,7 @@ jobs:
   # report-only, not a required check; the coverage goes to Codecov
   # (swarm-routing/.github#635). `ruff format` is not adopted here yet.
   python:
-    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@262abffa3b55f928450be7824108f0736eded84b # main@2026-12-27
+    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@c76f00455c036999ffb1ee59f2de9519d59caca4 # main@2026-12-27
     with:
       paths: tools
       ruff-format: false
@@ -300,7 +300,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@262abffa3b55f928450be7824108f0736eded84b # main@2026-12-27
+    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@c76f00455c036999ffb1ee59f2de9519d59caca4 # main@2026-12-27
     with:
       artifact: python-coverage
       flags: python
