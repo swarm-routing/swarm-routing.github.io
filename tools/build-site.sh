@@ -54,6 +54,7 @@ pin() {
 if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   # data/leaderboard.json is what benchmarks' verdicts/ say at its pinned commit
   # (#12, golden rule 12): regenerated and compared byte for byte, so a hand edit fails.
+  # benchmarks unreadable: main's own file passes with a warning, a changed one fails.
   python3 tools/leaderboard.py --check
   python3 tools/results_data.py --check  # the seeds behind it, at the same commit (#56)
   src=${AHN_SRC:-$ROOT/build/src/AntHocNet}

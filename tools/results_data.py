@@ -55,9 +55,12 @@ def checkout(commit: str, into: str) -> None:
     """benchmarks at `commit` in `into`."""
     for cmd in (["init", "-q"], ["fetch", "-q", "--depth", "1", f"https://github.com/{lb.REPO}.git", commit],
                 ["checkout", "-q", "FETCH_HEAD"]):
-        r = subprocess.run(["git", "-C", into, *cmd], capture_output=True, text=True, timeout=180, check=False)
+        try:
+            r = subprocess.run(["git", "-C", into, *cmd], capture_output=True, text=True, timeout=180, check=False)
+        except subprocess.TimeoutExpired as e:
+            raise lb.Unreadable(f"git {cmd[0]} {lb.REPO} at {commit}: {e}") from None
         if r.returncode:
-            raise Bad(f"git {cmd[0]} {lb.REPO} at {commit}: {r.stderr.strip()}")
+            raise lb.Unreadable(f"git {cmd[0]} {lb.REPO} at {commit}: {r.stderr.strip()}")
 
 
 def number(tok: str) -> float | int | None:
@@ -239,7 +242,11 @@ def main(argv: list[str]) -> int:
             os.replace(OUT + ".tmp", OUT)
         print(f"results_data.py: data/results.json {'is up to date' if same else 'written'} "
               f"({len(d['runs'])} runs, at {d['commit'][:12]})")
-    except Bad as e:
+    except lb.Bad as e:
+        if argv and isinstance(e, lb.Unreadable) and (text := lb.read(OUT)[0]) and text == lb.on_main("results.json"):
+            print(f"::warning title=results data not checked::{e}", file=sys.stderr)
+            print(f"results_data.py: data/results.json is the file on main, NOT checked against {lb.REPO}, which could not be read")
+            return 0
         print(f"results_data.py: {e}; nothing written", file=sys.stderr)
         return 1
     return 0
