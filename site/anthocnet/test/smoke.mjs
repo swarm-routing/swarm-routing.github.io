@@ -835,7 +835,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     if (!result.length && !errors.length) console.log(`ok: workshop (${scheme}) — ${chambers} chambers, PheromoneTable from the API index, quest ${score}, axe clean`);
     await p.close();
   }
-  // On a phone (#627's 720 px breakpoint): the game, a docs page and the
+  // On a phone (#627; Menu up to 860 px, #602): the game, a docs page and the
   // Workshop keep the top bar, never scroll sideways, and pass axe.
   for (const [name, url] of [['game', '#play'], ['running world', '#manet?seed=1'], ['docs page', 'docs/benchmarks/scenarios/vanet/'], ['workshop', 'workshop.html'], ['experiment', 'experiment.html']]) {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
