@@ -69,6 +69,8 @@ IMAGE_BUILD = f"{GH}/.github/blob/main/.github/workflows/reusable-ns3-image.yml"
 PACKAGES = [
     {"name": "ns3-dev", "repo": "sim-containers", "versions": "ns-3",
      "guide": ["Which image", f"{GH}/sim-containers#which-image"]},
+    {"name": "ns3-protocol-dev", "repo": "sim-containers", "versions": "ns-3",
+     "guide": ["The protocol-CI image", f"{GH}/sim-containers#the-protocol-ci-image-ns3-protocol-dev"]},
     {"name": "ns3-tools", "repo": "sim-tools", "versions": "release",
      "guide": ["How release images are built", IMAGE_BUILD]},
     {"name": "swarm-adapter-ns3", "repo": "swarm-adapter-ns3", "versions": "release",

@@ -880,6 +880,364 @@
    "versions": "ns-3"
   },
   {
+   "about": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.4, on swarm-core 2.3.0) and routing-bench 1.3.0 prebuilt: protocol CI compiles only its own module",
+   "aboutFrom": "label",
+   "current": "3.49",
+   "guide": [
+    "The protocol-CI image",
+    "https://github.com/swarm-routing/sim-containers#the-protocol-ci-image-ns3-protocol-dev"
+   ],
+   "image": "ghcr.io/swarm-routing/ns3-protocol-dev",
+   "images": [
+    {
+     "base": "ubuntu",
+     "created": "2026-11-26",
+     "description": "ns3-dev with swarm-core 2.1.1 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:082307f1d09494da7e58f2bd74046ae23c141901145dd7f17dbae2dfa33f31bf",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-debug-swarmcore2.1.1-routingbench1.1.4-5c58dfa",
+     "profile": "debug",
+     "revision": "5c58dfa7115ba75bd2cf26bf856f311f242691c3",
+     "rolling": [],
+     "size": 758233756,
+     "tags": [
+      "3.49-debug-swarmcore2.1.1-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-28",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.0, on swarm-core 2.1.0) and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:3eacaea61d0d67f4213b5fba102b3439621fdabb8f2508d02c17a70d6aaeb294",
+     "from": null,
+     "olderPins": 2,
+     "pin": "3.49-debug-adapter2.2.0-swarmcore2.1.0-routingbench1.1.4-29e749b",
+     "profile": "debug",
+     "revision": "29e749bfa4f9ff77c90d34f202535cc2b85cc69e",
+     "rolling": [],
+     "size": 758660758,
+     "tags": [
+      "3.49-debug-swarmcore2.2.0-routingbench1.1.4",
+      "3.49-debug-adapter2.2.0-swarmcore2.1.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-12",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.4, on swarm-core 2.3.0) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:904cfb9d164119107a63cf838a8a91701a4915632eccead4425b67740a9af7c1",
+     "from": null,
+     "olderPins": 7,
+     "pin": "3.49-debug-adapter2.2.4-swarmcore2.3.0-routingbench1.2.0-5740ad8",
+     "profile": "debug",
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 765346093,
+     "tags": [
+      "3.49-debug-swarmcore2.2.4-routingbench1.2.0",
+      "3.49-debug-adapter2.2.4-swarmcore2.3.0-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-25",
+     "description": "ns3-dev with swarm-core 2.0.0 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:a2ef0056bd6784588ae6c1dbe10340fef62c00338ec9630d97103a7bb331dada",
+     "from": null,
+     "olderPins": 1,
+     "pin": "3.49-debug-swarmcore2.0.0-routingbench1.1.4-0d9649c",
+     "profile": "debug",
+     "revision": "0d9649ce46811fc8f18ba62f20affef53b02de33",
+     "rolling": [],
+     "size": 757901478,
+     "tags": [
+      "3.49-debug-swarmcore2.0.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-25",
+     "description": "ns3-dev with swarm-core 2.1.0 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:a3200c3ca26fae4aedcb88796fde0d9b2a342972f57ec227208186041e689022",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-debug-swarmcore2.1.0-routingbench1.1.4-4c66fcd",
+     "profile": "debug",
+     "revision": "4c66fcd9fd8bd9795e4136ba1724f38beabec555",
+     "rolling": [],
+     "size": 757903916,
+     "tags": [
+      "3.49-debug-swarmcore2.1.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-02",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.2, on swarm-core 2.2.0) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:ab03855d055251ef895b3729ab6aa3c0bc0dfd90528edbba8dfecd2045957064",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-debug-adapter2.2.2-swarmcore2.2.0-routingbench1.2.0-cecc839",
+     "profile": "debug",
+     "revision": "cecc839c7ead4cb8e3cb0d86429c21495d49b12c",
+     "rolling": [],
+     "size": 761961306,
+     "tags": [
+      "3.49-debug-swarmcore2.2.2-routingbench1.2.0",
+      "3.49-debug-adapter2.2.2-swarmcore2.2.0-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-03",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.3, on swarm-core 2.2.1) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:b661bb0847a73922b8dd3bb508bf910f5dd5c330787a67754a78a5e62bebfb13",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-debug-adapter2.2.3-swarmcore2.2.1-routingbench1.2.0-04dbeb7",
+     "profile": "debug",
+     "revision": "04dbeb7d98ed83a4297462cb717b1ec202825e2d",
+     "rolling": [],
+     "size": 762007302,
+     "tags": [
+      "3.49-debug-swarmcore2.2.3-routingbench1.2.0",
+      "3.49-debug-adapter2.2.3-swarmcore2.2.1-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-26",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.4, on swarm-core 2.3.0) and routing-bench 1.3.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:da5e06a1abc67bcd33b8775620ef204a4e36e1984adffab6e192bd84b15d453d",
+     "from": null,
+     "olderPins": 9,
+     "pin": "3.49-debug-adapter2.2.4-swarmcore2.3.0-routingbench1.3.0-a05e92d",
+     "profile": "debug",
+     "revision": "a05e92da3587afb5faff17f12511affac7612e99",
+     "rolling": [
+      "latest-debug"
+     ],
+     "size": 768471138,
+     "tags": [
+      "3.49-debug",
+      "3.49-debug-swarmcore2.2.4-routingbench1.3.0",
+      "3.49-debug-adapter2.2.4-swarmcore2.3.0-routingbench1.3.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.1, on swarm-core 2.1.1) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:e66582e8b707eb94c91ad5582c3249102fa1b78926811cecc8e6d265edd728a4",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-debug-adapter2.2.1-swarmcore2.1.1-routingbench1.2.0-cecc839",
+     "profile": "debug",
+     "revision": "cecc839c7ead4cb8e3cb0d86429c21495d49b12c",
+     "rolling": [],
+     "size": 759496077,
+     "tags": [
+      "3.49-debug-swarmcore2.2.1-routingbench1.2.0",
+      "3.49-debug-adapter2.2.1-swarmcore2.1.1-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-28",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.0, on swarm-core 2.1.0) and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:099209cc88acf054959451bc329df7dcc95a1a50b6776d50eff9a4bfbbd969cd",
+     "from": null,
+     "olderPins": 2,
+     "pin": "3.49-sanitized-adapter2.2.0-swarmcore2.1.0-routingbench1.1.4-29e749b",
+     "profile": "sanitized",
+     "revision": "29e749bfa4f9ff77c90d34f202535cc2b85cc69e",
+     "rolling": [],
+     "size": 1160149157,
+     "tags": [
+      "3.49-sanitized-swarmcore2.2.0-routingbench1.1.4",
+      "3.49-sanitized-adapter2.2.0-swarmcore2.1.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-12",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.4, on swarm-core 2.3.0) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:0bf857b58c342f453fe7bfabea2c406b2b8a297be647633a05ed8c3ad1498149",
+     "from": null,
+     "olderPins": 7,
+     "pin": "3.49-sanitized-adapter2.2.4-swarmcore2.3.0-routingbench1.2.0-5740ad8",
+     "profile": "sanitized",
+     "revision": "5740ad835f2b4a4974c4ca39d7c5404fda7ca0cd",
+     "rolling": [],
+     "size": 1167474546,
+     "tags": [
+      "3.49-sanitized-swarmcore2.2.4-routingbench1.2.0",
+      "3.49-sanitized-adapter2.2.4-swarmcore2.3.0-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-29",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.1, on swarm-core 2.1.1) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:0e262a4b2932ab1a18d4a97a1b24115c3ab4fe3465e87f911f1ab3692845f688",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-sanitized-adapter2.2.1-swarmcore2.1.1-routingbench1.2.0-cecc839",
+     "profile": "sanitized",
+     "revision": "cecc839c7ead4cb8e3cb0d86429c21495d49b12c",
+     "rolling": [],
+     "size": 1161630908,
+     "tags": [
+      "3.49-sanitized-swarmcore2.2.1-routingbench1.2.0",
+      "3.49-sanitized-adapter2.2.1-swarmcore2.1.1-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-25",
+     "description": "ns3-dev with swarm-core 2.1.0 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:100f4e3c92b48d347d9dcfc301dcae36077aaacb96c71707a61722a447d2bc2e",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-sanitized-swarmcore2.1.0-routingbench1.1.4-4c66fcd",
+     "profile": "sanitized",
+     "revision": "4c66fcd9fd8bd9795e4136ba1724f38beabec555",
+     "rolling": [],
+     "size": 1159032816,
+     "tags": [
+      "3.49-sanitized-swarmcore2.1.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-26",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.4, on swarm-core 2.3.0) and routing-bench 1.3.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:2added34a6abdf35008957bef5b4b2fd4720b2490d9233ef5dab33ab8036ac0d",
+     "from": null,
+     "olderPins": 9,
+     "pin": "3.49-sanitized-adapter2.2.4-swarmcore2.3.0-routingbench1.3.0-a05e92d",
+     "profile": "sanitized",
+     "revision": "a05e92da3587afb5faff17f12511affac7612e99",
+     "rolling": [
+      "latest-sanitized"
+     ],
+     "size": 1172448475,
+     "tags": [
+      "3.49-sanitized",
+      "3.49-sanitized-swarmcore2.2.4-routingbench1.3.0",
+      "3.49-sanitized-adapter2.2.4-swarmcore2.3.0-routingbench1.3.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-26",
+     "description": "ns3-dev with swarm-core 2.1.1 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:3e89764506f5421ae58f112914cce7d4747f936fe512caa4f92ba75b72ef713a",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-sanitized-swarmcore2.1.1-routingbench1.1.4-5c58dfa",
+     "profile": "sanitized",
+     "revision": "5c58dfa7115ba75bd2cf26bf856f311f242691c3",
+     "rolling": [],
+     "size": 1159483946,
+     "tags": [
+      "3.49-sanitized-swarmcore2.1.1-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-03",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.3, on swarm-core 2.2.1) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:48ecaefcdb34108a96683baaf9d6b0e2d5a5324bb9d6c11afea2ac2287a4d72e",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-sanitized-adapter2.2.3-swarmcore2.2.1-routingbench1.2.0-04dbeb7",
+     "profile": "sanitized",
+     "revision": "04dbeb7d98ed83a4297462cb717b1ec202825e2d",
+     "rolling": [],
+     "size": 1164155289,
+     "tags": [
+      "3.49-sanitized-swarmcore2.2.3-routingbench1.2.0",
+      "3.49-sanitized-adapter2.2.3-swarmcore2.2.1-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-12-02",
+     "description": "ns3-dev with swarm-core (swarm-adapter-ns3 2.2.2, on swarm-core 2.2.0) and routing-bench 1.2.0 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:533493530cc71aba02821fa09d8b5ad7e28aee1c7c79bb70eae561a0c68e2f8e",
+     "from": null,
+     "olderPins": 0,
+     "pin": "3.49-sanitized-adapter2.2.2-swarmcore2.2.0-routingbench1.2.0-cecc839",
+     "profile": "sanitized",
+     "revision": "cecc839c7ead4cb8e3cb0d86429c21495d49b12c",
+     "rolling": [],
+     "size": 1164134454,
+     "tags": [
+      "3.49-sanitized-swarmcore2.2.2-routingbench1.2.0",
+      "3.49-sanitized-adapter2.2.2-swarmcore2.2.0-routingbench1.2.0"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    },
+    {
+     "base": "ubuntu",
+     "created": "2026-11-25",
+     "description": "ns3-dev with swarm-core 2.0.0 and routing-bench 1.1.4 prebuilt: protocol CI compiles only its own module",
+     "digest": "sha256:c874a5040bf74e0b4b4e7b73e5843e562685ba384bf5a5659760721914c8677f",
+     "from": null,
+     "olderPins": 1,
+     "pin": "3.49-sanitized-swarmcore2.0.0-routingbench1.1.4-0d9649c",
+     "profile": "sanitized",
+     "revision": "0d9649ce46811fc8f18ba62f20affef53b02de33",
+     "rolling": [],
+     "size": 1159029882,
+     "tags": [
+      "3.49-sanitized-swarmcore2.0.0-routingbench1.1.4"
+     ],
+     "title": "ns3-protocol-dev",
+     "version": "3.49"
+    }
+   ],
+   "name": "ns3-protocol-dev",
+   "package": "https://github.com/swarm-routing/sim-containers/pkgs/container/ns3-protocol-dev",
+   "repo": "sim-containers",
+   "versions": "ns-3"
+  },
+  {
    "about": "ns-3 3.49 (optimized) with routing-bench built and tested, FROM ghcr.io/swarm-routing/ns3-dev@sha256:b031a4366ba7f66b8fbc01d948a498c1c31663e03d1af1ac9a5c0b4e4af59b02",
    "aboutFrom": "label",
    "current": "v1.3.0",

@@ -659,7 +659,7 @@ def project_diagrams(p, pins) -> list[str]:
              {"key": "py", "name": "python/ns3_tool", "stereo": "MIT OR GPL-2.0-only", "col": 0, "row": 1,
               "rows": ["bench_parse, stats_util", "pool_runs, sweep_summary", "native / comparator views"]},
              {"key": "tests", "name": "python/tests", "stereo": "MIT OR GPL-2.0-only", "col": 1, "row": 1,
-              "rows": ["self-tests", "13 AntHocNet cells", "byte-identical output"]},
+              "rows": ["self-tests", "14 AntHocNet cells", "byte-identical output"]},
              {"key": "img", "name": "ns3-dev image", "stereo": "sim-containers", "col": 2, "row": 1,
               "rows": ["latest-debug", "latest-sanitized"], "cls": "d-ext"}],
             [("arms", "rb", "registers", "flow"), ("probe", "rb", "«use»", "use"), ("py", "rb", "parses lines", "use"),
@@ -697,11 +697,11 @@ def project_diagrams(p, pins) -> list[str]:
             "and a manifest land in runs; a script recomputes the paired verdicts; this site's CI regenerates "
             "the leaderboard from those verdicts.",
             "Every number on the leaderboard traces back to an image digest, protocol commits, a scenario and "
-            "its seeds. Dashed: planned (the verdicts; the leaderboard, site#12).",
-            # benchmarks v0.1.0 AGENTS.md: the format, its validator and a first run are in; verdicts/ is planned
+            "its seeds. Dashed: planned (the leaderboard, site#12).",
+            # benchmarks AGENTS.md: tools/verdicts.py writes verdicts/ from runs/, and CI fails on a drift
             [("campaign", ["ns3-dev:<ver>-", "optimized-<sha7>"], ""),
              ("runs/", ["marker lines", "manifest.json"], ""),
-             ("verdicts/", ["recomputed", "by script"], "d-planned d-good"),
+             ("verdicts/", ["recomputed", "by script"], "d-good"),
              ("leaderboard", ["this site's CI", "(site#12)"], "d-planned")], bw=170, wrap=4))
         out.append(manifest_classes())
     elif pid == "org-commons":
@@ -709,7 +709,7 @@ def project_diagrams(p, pins) -> list[str]:
             "commons-flow", "The org commons: how a rule reaches every repository",
             "A template change in swarm-routing/.github is rendered by org-sync into each repository; the "
             "org-sync check in each repository's CI turns red on drift until it applies the change; reusable "
-            "workflows are called at main by every repository.",
+            "workflows are called by every repository at the commit its org-sync lock pins (ADR-0004).",
             "One source of truth, checked in every repository's CI.",
             [("templates/", ["AGENTS/CLAUDE sections", "badges, SECURITY"], ""),
              ("org-sync apply", ["per repository", "(org-repo skill)"], ""),
@@ -748,17 +748,17 @@ def manifest_classes() -> str:
         "Class diagram of a run manifest (schema version 1): the base ns3-dev image by tag and digest, the "
         "campaign image by digest, every module at its commit, the harness, the scenarios with their arms, the "
         "seeds (at least twenty), the pre-registration, the exact commands and every file with its sha256; a run "
-        "may supersede an earlier one; a planned verdict refers to two arms paired by seed.",
+        "may supersede an earlier one; a verdict compares a protocol with the reference, paired by seed.",
         "The manifest of <code>schemas/manifest.schema.json</code>, simplified; every field shown is required "
-        "but <code>supersedes</code>: no manifest, no merge. Verdict: planned.",
+        "but <code>supersedes</code>: no manifest, no merge. Verdict: a row of <code>verdicts/latest.json</code>, simplified.",
         [("dataset", "GPL-2.0-only · data", 20, 20, 790, 330, [
             ("Manifest", None, ["+ base_image : ref, digest", "+ campaign_image : digest",
                                 "+ modules[] : repo, commit", "+ harness, scenarios[]",
                                 "+ seeds : int[≥ 20]", "+ preregistration", "+ commands[], files[]"], 40, 70),
             ("Run", None, ["+ cells : marker lines", "+ manifest : Manifest"], 305, 70),
-            ("Verdict", "planned", ["+ a, b : arms, paired by seed", "+ delta : per-seed Δ", "+ noise : verdict"], 570, 70),
+            ("Verdict", None, ["+ protocol, reference", "+ metric, n : seeds", "+ delta, ci95, p : paired", "+ verdict : PAIRED-*"], 570, 70),
             ("Supersedes", None, ["+ run : earlier run", "+ issue : why"], 305, 210)])],
-        [("Run", "Manifest", "use", "1"), ("Verdict", "Run", "use", "2"), ("Supersedes", "Run", "use", "")],
+        [("Run", "Manifest", "use", "1"), ("Verdict", "Run", "use", "1"), ("Supersedes", "Run", "use", "")],
         cw=230)
 
 
@@ -1789,8 +1789,10 @@ def images_page(img, data) -> str:
         for r in p["images"]:
             groups.setdefault(r["version"], []).append(r)
         ref = f'{img["registry"]}/{img["org"]}/{p["name"]}'
-        latest = next((r for r in p["images"] if "latest" in r["rolling"]), None)
-        pull = f'docker pull {ref}' + (":latest" if latest else f':{(p["images"][0]["tags"] or p["images"][0]["rolling"])[0]}')
+        # the tag that moves with each build: latest, else the first latest-<profile>, else the first image's
+        rolling = [t for r in p["images"] for t in r["rolling"]]
+        tag = "latest" if "latest" in rolling else (rolling or p["images"][0]["tags"])[0]
+        pull = f'docker pull {ref}:{tag}'
         proj = by_repo.get(p["repo"])
         links = [(f'{GH}/{p["repo"]}', f'Source: {p["repo"]}'), (p["guide"][1], p["guide"][0]),
                  (p["package"], "Package on GitHub")]
@@ -2073,6 +2075,8 @@ def self_test_images() -> None:
     assert out.count("<tbody>") == 3 and out.count('<tr><th scope="row">') == 3, out
     assert f'data-copy="ghcr.io/swarm-routing/dev@{d1}"' in out and f'<code title="{d1}">{d1[:19]}…</code>' in out, out
     assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest"' in out, out
+    img["packages"][0]["images"] = [r("3.49", ["3.49-debug-old"], [], d1), r("3.49", ["3.49-debug"], ["latest-debug"], d2)]
+    assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest-debug"' in images_page(img, projects), "no latest: a latest-*"
     assert 'ns-3 3.49 <span class="chip st-live">supported release</span>' in out, out
     assert '<details class="img-old"><summary>ns-3 3.48 <span class="chip st-lock">on demand' in out, out
     assert "pin <code>3.49-debug-abc1234</code> · 3 earlier builds pinned" in out, out
