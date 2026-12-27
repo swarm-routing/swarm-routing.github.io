@@ -2201,7 +2201,7 @@ def test_leaderboard_page() -> None:
 
     def r(proto, pdr, **kw):
         m = {"delta": pdr, "ci95_lo": pdr - 1, "ci95_hi": pdr + 1, "p": None}
-        return {"family": "static-mesh", "protocol": proto, "reference": "aodv", "metrics": dict.fromkeys(("pdr", "delay99", "nrl"), m),
+        return {"family": "static-mesh", "protocol": proto, "reference": "aodv", "metrics": {k: dict(m) for k in ("pdr", "delay99", "nrl")},
                 "n": 20, "verdict": "PAIRED-MIXED", "label": None, "protocol_commit": None, "ns3_version": "3.49", "run": "r1", **kw}
     lb = {"repo": "o/b", "commit": c, "rows": [r("olsr", -3.0), r("ant", 2.5, protocol_commit="e" * 40, label="a <label>"),
                                              r("qbee", 0.0, verdict="PAIRED-NOISE")],
