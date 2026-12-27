@@ -478,10 +478,10 @@ def self_test() -> None:
                 f.write(f"# X\n\n> x\n\n- [a]({SITE}/a/)\n- [g]({SITE}/AntHocNet/docs/)\n")
         # AntHocNet's half: the same bar plus its own row, the hub root-absolute
         os.makedirs(os.path.join(d, "AntHocNet", "docs"))
-        for rel, html in (("index.html", bar("/", "./", ' aria-current="page"', row2)),
+        for rel, text in (("index.html", bar("/", "./", ' aria-current="page"', row2)),
                           ("docs/index.html", bar("/", "../", ' aria-current="true"', row2.replace("./docs/", "./")))):
             with open(os.path.join(d, "AntHocNet", rel), "w") as f:
-                f.write(ahd(rel) + html)
+                f.write(ahd(rel) + text)
         assert check(d) == [], check(d)
         with open(os.path.join(d, "AntHocNet", "docs", "index.html"), "w") as f:
             f.write(ahd("index.html") + bar("/", "../", "", row2).replace("Play", "Jogar"))
