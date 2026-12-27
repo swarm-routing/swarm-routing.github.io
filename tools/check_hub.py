@@ -294,12 +294,13 @@ def check_places(site: str) -> list[str]:
                 navs[name] = {label: PLACE.findall(body) for label, body in NAV.findall(text)}
     errs = []
     after: dict[str, str] = {}
+    before: dict[str, list[str]] = {}
     for name, nav in navs.items():
         rel = f"projects/{name}/index.html"
         menu = nav.get("All projects", [])
         if sorted(n for n, _ in menu) != sorted(navs):
             errs.append(f"{rel}: its menu links {len(menu)} projects, the site has {len(navs)}")
-        if [n for n, a in menu if "aria-current" in a] != [name]:
+        if [n for n, a in menu if 'aria-current="page"' in a] != [name]:
             errs.append(f"{rel}: its menu does not mark this page as the current one")
         for n, _ in nav.get("Connected to", []):
             if name not in [m for m, _ in navs.get(n, {}).get("Connected to", [])]:
@@ -307,16 +308,20 @@ def check_places(site: str) -> list[str]:
         for n, a in nav.get("Previous and next project", []):
             if 'rel="next"' in a:
                 after[name] = n
-            elif (name, "next") not in [(m, "next" if 'rel="next"' in b else "") for m, b in navs.get(n, {}).get("Previous and next project", [])]:
-                errs.append(f"{rel}: its previous project is {n}, whose next one is another")
+            else:
+                before.setdefault(name, []).append(n)
+    for name in navs:
+        want = [n for n in after if after[n] == name]
+        if before.get(name, []) != want:
+            errs.append(f"projects/{name}/index.html: its previous project is {before.get(name, [])}, but the next link to it is on {want}")
     first = [n for n in navs if n not in after.values()]
     seen: list[str] = []
     at = first[0] if len(first) == 1 else None
     while at in navs and at not in seen:
         seen.append(at)
         at = after.get(at)
-    if navs and len(seen) != len(navs):
-        errs.append(f"projects/: previous/next do not make one chain through the {len(navs)} projects (it reaches {len(seen)})")
+    if navs and (len(seen) != len(navs) or at is not None):
+        errs.append(f"projects/: previous/next do not make one chain through the {len(navs)} projects (it reaches {len(seen)}{f", then {at} again" if at in seen else ""})")
     return errs
 
 
@@ -457,9 +462,17 @@ def test_places() -> None:
         ends = (a(prev, ' rel="prev"') if prev else "") + (a(nxt, ' rel="next"') if nxt else "")
         return (f'<nav aria-label="All projects">{m}</nav><nav class="x" aria-label="Connected to">{"".join(map(a, near))}</nav>'
                 f'<nav aria-label="Previous and next project">{ends}</nav>')
+    def mislabelled(site):  # a current page that is not marked as one
+        for name in good:
+            p = os.path.join(site, "projects", name, "index.html")
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text.replace('aria-current="page"', 'aria-current="false"'))
     good = {"A": ("ABC", "B", "", "B"), "B": ("ABC", "A", "A", "C"), "C": ("ABC", "", "B", "")}
     cases = [({}, None), ({"A": ("AB", "B", "", "B")}, "its menu links 2 projects"), ({"B": ("ABC", "", "A", "C")}, "not connected to it"),
-             ({"B": ("ABC", "A", "A", "")}, "one chain"), ({"C": ("ABC", "", "A", "")}, "whose next one is another"),
+             ({"B": ("ABC", "A", "A", "")}, "one chain"), ({"C": ("ABC", "", "A", "")}, "its previous project is ['A']"),
+             ({"B": ("ABC", "A", "", "C")}, "its previous project is []"), ({"C": ("ABC", "", "B", "B")}, "B again"),
              ({"C": ("ABC", "", "B", "A")}, "one chain")]
     for change, why in cases:
         with tempfile.TemporaryDirectory() as d:
@@ -472,6 +485,9 @@ def test_places() -> None:
                 f.write('<meta http-equiv="refresh" content="0; url=../A/">')
             got = check_places(d)
             assert (not got) if why is None else any(why in e for e in got), (why, got)
+            if not change:
+                mislabelled(d)
+                assert len([e for e in check_places(d) if "does not mark this page" in e]) == 3
 
 
 def self_test() -> None:
