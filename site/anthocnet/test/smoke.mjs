@@ -591,12 +591,21 @@ for (const scheme of ['light', 'dark']) {
     const t0 = playground.world.now(); await new Promise((ok) => setTimeout(ok, 800));
     return playground.world.now() - t0;
   });
+  const titles = () => p.getByRole('heading', { level: 1 }).count();
+  if (await titles() !== 1) fail(`hub: ${await titles()} first-level headings with the start card open`);
   if (!(await moved(p) > 0)) fail('hub: the world does not run behind the start card');
   {
     const q = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
     await q.goto(base);
     await q.waitForFunction(() => document.activeElement && document.activeElement.id === 'hubPlay', null, { timeout: 10000 });
     if (await moved(q) !== 0) fail('hub: reduced motion should pause the world behind the start card');
+    // A phone shows the settings beside the card: another seed or world waits as well (review of #582).
+    await q.setViewportSize({ width: 390, height: 800 });
+    for (const [id, value] of [['seed', '5'], ['world', 'mesh']]) {
+      await q.evaluate(([id, value]) => { const e = document.getElementById(id); e.value = value; e.dispatchEvent(new Event('change')); }, [id, value]);
+      await q.waitForFunction((v) => location.hash.includes(v), value);
+      if (await moved(q) !== 0) fail(`hub: under reduced motion, another ${id} should wait behind the start card`);
+    }
     await q.getByRole('button', { name: 'Free play' }).click();
     if (!(await moved(q) > 0)) fail('hub: under reduced motion, Free play should start the world');
     await q.close();
@@ -606,11 +615,12 @@ for (const scheme of ['light', 'dark']) {
     .catch(() => fail('hub: Play did not start level 1.1 in one click'));
   if (await p.locator('#hub').isVisible()) fail('hub: Play did not close it');
   if (!await hellos()) fail('overlays: level 1.1 teaches hellos and should show them');
-  await p.evaluate(async () => { const { playground } = await import('./js/app.js'); await playground.load('line', 1); });
+  await p.evaluate(async () => { const { playground } = await import('./js/app.js'); await playground.campaign.freePlay(); });
   if (await hellos()) fail('overlays: hellos should go back to off after level 1.1');
   await p.goto(base);
   await p.getByRole('button', { name: 'Free play' }).click();
   if (await p.locator('#hub').isVisible()) fail('hub: Free play did not close it');
+  if (await titles() !== 1) fail(`hub: ${await titles()} first-level headings with the start card closed`);
   await p.goto(base + '#play');
   await p.waitForTimeout(500);
   if (await p.locator('#hub').isVisible()) fail('hub: #play should open the game directly');

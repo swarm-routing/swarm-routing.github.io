@@ -932,13 +932,19 @@ function buildLegend() {
 function hub(fresh) {
   const card = $('hub');
   let paused = null;  // the speed to go back to
+  const pause = () => { paused = playground.speed; setSpeed(0); };
+  // On a phone the settings are beside the card: a world chosen there waits too.
+  playground.on((ev) => { if (ev.type === 'reset' && paused !== null) pause(); });
   const close = () => {
     card.hidden = true; document.body.classList.remove('hub-open');
-    if (paused !== null) { setSpeed(paused); paused = null; }
+    $('mapTitle').setAttribute('aria-level', '1');
+    if (paused !== null && playground.speed === 0) setSpeed(paused);  // else the visitor has set one
+    paused = null;
   };
   const open = () => {
     // The world runs behind the card, unless the visitor asked for less motion (#93).
-    if (reduceMotion.matches) { paused = playground.speed; setSpeed(0); }
+    if (reduceMotion.matches) pause();
+    $('mapTitle').setAttribute('aria-level', '2');  // the card's title is the page's heading while it is open
     card.hidden = false; document.body.classList.add('hub-open'); $('hubPlay').focus({ preventScroll: true });
   };
   const free = () => { close(); mapEl.focus({ preventScroll: true }); };
