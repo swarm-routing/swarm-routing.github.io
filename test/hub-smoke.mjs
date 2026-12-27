@@ -360,9 +360,9 @@ for (const u of urls) {
   const { page } = await open(u, 'light', { width: 320, height: 720 });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (over > 0) fail(`${u || '/'} at 320 px: ${over} px of horizontal page scroll`);
-  const bar = await page.locator('.ahn-bar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
-  if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar} px tall, expected at most 64 (#30)`);
-  if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${bar} px`);
+  const bar = await page.locator('.ahn-bar').evaluate((e) => e.getBoundingClientRect().height);
+  if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar.toFixed(2)} px tall, expected at most 64 (#30)`);
+  if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${Math.round(bar)} px`);
   await page.close();
 }
 // The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and
@@ -571,6 +571,30 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     const missing = projects.filter((p) => !text.includes(`](https://swarm-routing.github.io/projects/${p.id}/)`));
     if (missing.length) fail(`${name}: no link to ${missing.map((p) => p.id).join(', ')}`);
     else console.log(`ok: ${name} — a title, a summary and all ${projects.length} project pages`);
+  }
+}
+
+// No page scrolls sideways, and the folded bar is one row, at 320 px and around the widths where the layout changes
+// (#602). The site ships no font, so the visitor's decide how wide the bar is: a wide and a narrow one. The game's bar is
+// also read in Portuguese, the longest.
+{
+  const kinds = ['', 'projects/ARA/', 'AntHocNet/', 'AntHocNet/experiment.html', 'AntHocNet/docs/', 'AntHocNet/api/', 'ARA/', 'ARA/docs/', 'ARA/api/', 'duel/', 'duel/compare/']
+    .filter((u) => fs.existsSync(path.join(ROOT, u, u.endsWith('.html') ? '' : 'index.html')));
+  for (const font of ['DejaVu Sans', 'Liberation Sans']) for (const [u, locale] of kinds.map((k) => [k, 'en-US']).concat(kinds.includes('AntHocNet/') ? [['AntHocNet/', 'pt-BR'], ['AntHocNet/experiment.html', 'pt-BR']] : [])) {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, locale, serviceWorkers: 'block' });
+    const p = await ctx.newPage();
+    await p.goto(base + u);
+    await p.addStyleTag({ content: `:root:root:root { --font: "${font}", sans-serif; --font-display: "${font}", sans-serif; }` });
+    if (locale === 'pt-BR') await p.waitForFunction(() => document.documentElement.lang === 'pt-BR');
+    const bad = [];
+    for (const width of [320, 720, 721, 768, 860, 861]) {
+      await p.setViewportSize({ width, height: 720 });
+      const [over, row] = await p.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.querySelector('.ahn-bar .ahn-row').getBoundingClientRect().height]);
+      if (over > 0 || row > 60) bad.push(`${width} px: ${over} px of sideways scroll, the bar's row ${Math.round(row)} px tall`);
+    }
+    if (bad.length) fail(`/${u} (${locale}, ${font}): ${bad.join('; ')}`);
+    else console.log(`ok: /${u} (${locale}, ${font}) — no sideways scroll and a one-row bar from 320 to 861 px`);
+    await ctx.close();
   }
 }
 

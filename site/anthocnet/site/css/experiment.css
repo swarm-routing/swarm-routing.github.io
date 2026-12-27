@@ -71,3 +71,5 @@
   .exp-take { grid-template-columns: minmax(0, 1fr); }
   .exp-head h1 { font-size: 1.5rem; }
 }
+/* learn.css keeps the game's breadcrumb on one line on a phone; this one is longer (#602). */
+@media (max-width: 760px) { .experiment .pagehead .ahn-crumb ol { flex-wrap: wrap; } }
