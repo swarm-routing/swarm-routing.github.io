@@ -325,8 +325,9 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     const { page: ph } = await open(u, 'light', { width: 375, height: 720 });
     const h = await ph.locator('.ahn-bar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
     if (h > 60) fail(`${u || '/'} at 375 px: the top bar is ${h} px tall, expected one row (at most 60)`);
-    await ph.click('#ahn-menu');
-    if (!(await ph.locator('.ahn-bar .ahn-top[data-top="refs"]').isVisible())) fail(`${u || '/'} at 375 px: Menu did not open the places`);
+    await ph.locator('#ahn-menu').focus();  // from the keyboard (#30); the runs below click it
+    await ph.keyboard.press('Enter');
+    if (!(await ph.locator('.ahn-bar .ahn-top[data-top="refs"]').isVisible())) fail(`${u || '/'} at 375 px: Enter on Menu did not open the places`);
     await ph.keyboard.press('Escape');
     if (await ph.locator('.ahn-bar .ahn-top[data-top="refs"]').isVisible()) fail(`${u || '/'} at 375 px: Escape did not close the menu`);
     else console.log(`ok: ${u || '/'} at 375 px — top bar ${h} px, the places open from Menu and close with Escape`);
