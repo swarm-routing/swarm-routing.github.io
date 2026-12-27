@@ -221,11 +221,15 @@ def self_test() -> None:
         except Bad as e:
             return str(e)
         raise AssertionError("accepted")
-    def cut_short(*_args, **_kw):
-        raise http.client.IncompleteRead(b"")
-    real, urllib.request.urlopen = urllib.request.urlopen, cut_short
+    class CutShort(io.BytesIO):
+        def read(self, *_args):
+            raise http.client.IncompleteRead(b"")
+    real, urllib.request.urlopen = urllib.request.urlopen, lambda *_args, **_kw: CutShort()
     try:
-        assert "IncompleteRead" in refused(fetch, a, "x", 1), "a response cut short is an unreadable benchmarks"
+        fetch(a, "x", 1)
+        raise AssertionError("a response cut short was accepted")
+    except Unreadable as e:  # not only Bad: check() falls back to main's file on it
+        assert "IncompleteRead" in str(e), e
     finally:
         urllib.request.urlopen = real
     d = build(a, getter(good))
