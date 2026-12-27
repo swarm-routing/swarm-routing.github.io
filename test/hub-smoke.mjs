@@ -357,9 +357,9 @@ for (const u of urls) {
   const { page } = await open(u, 'light', { width: 320, height: 720 });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (over > 0) fail(`${u || '/'} at 320 px: ${over} px of horizontal page scroll`);
-  const bar = await page.locator('.ahn-bar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
-  if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar} px tall, expected at most 64 (#30)`);
-  if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${bar} px`);
+  const bar = await page.locator('.ahn-bar').evaluate((e) => e.getBoundingClientRect().height);
+  if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar.toFixed(2)} px tall, expected at most 64 (#30)`);
+  if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${Math.round(bar)} px`);
   await page.close();
 }
 // The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and

@@ -185,6 +185,9 @@ def check(site: str) -> list[str]:
             dirs[:] = []
             continue
         pages += [os.path.join(d, f) for f in files if f.endswith(".html") and f != "404.html"]
+    lost = os.path.join(site, "404.html")  # no page of the sitemap, but it names the same style sheets and scripts
+    if os.path.isfile(lost):
+        errs += check_assets(site, lost)
     for page in sorted(pages):
         rel = os.path.relpath(page, site)
         p = cache.setdefault(page, parse(page))
@@ -258,7 +261,7 @@ SITE = "https://swarm-routing.github.io"
 MD_LINK = re.compile(r"\]\((https?://[^)\s]*)\)")
 
 
-ASSET = re.compile(r'["\'](?:\.{0,2}/)*arena/([\w-]+\.(?:css|js))(?:\?v=([0-9a-f]*))?["\']')
+ASSET = re.compile(r'["\'](?:\.{0,2}/)*arena/([\w-]+\.(?:css|js))(?:\?([^"\']*))?["\']')
 
 
 def check_assets(site: str, page: str) -> list[str]:
@@ -271,8 +274,8 @@ def check_assets(site: str, page: str) -> list[str]:
         if os.path.isfile(path):  # a missing one is a dead link, reported as that
             with open(path, "rb") as f:
                 want = hashlib.sha256(f.read()).hexdigest()[:12]
-            if v != want:
-                errs.append(f"{os.path.relpath(page, site)}: arena/{name} has ?v={v or '(none)'}, its content is {want}")
+            if v != f"v={want}":
+                errs.append(f"{os.path.relpath(page, site)}: arena/{name} has ?{v or '(no version)'}, its content is v={want}")
     return errs
 
 
@@ -450,10 +453,14 @@ def test_assets() -> None:
         v = hashlib.sha256(b"a{}").hexdigest()[:12]
         page = os.path.join(d, "index.html")
         for ref, ok in ((f'"../arena/arena.css?v={v}"', True), ('"arena/arena.css"', False), ('"/arena/arena.css?v=000000000000"', False),
+                        ('"arena/arena.css?v=old"', False), (f'"arena/arena.css?{v}"', False),
                         (f'"./arena/arena.css?v={v}"', True)):
             with open(page, "w", encoding="utf-8") as f:
                 f.write(f"<link href={ref}>")
             assert (check_assets(d, page) == []) == ok, (ref, check_assets(d, page))
+        with open(os.path.join(d, "404.html"), "w", encoding="utf-8") as f:
+            f.write('<link href="/arena/arena.css?v=000000000000">')
+        assert any(e.startswith("404.html: arena/arena.css") for e in problems(d))
 
 
 def test_places() -> None:
