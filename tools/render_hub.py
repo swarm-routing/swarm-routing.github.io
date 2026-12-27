@@ -1709,7 +1709,27 @@ def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
 # benchmarks README "Verdicts": the reader's words, and what each says of the arm against the reference.
 VERDICT = {"PAIRED-IMPROVED": ("st-live", "better"), "PAIRED-WORSE": ("st-lock", "worse"),
            "PAIRED-MIXED": ("st-build", "mixed"), "PAIRED-NOISE": ("st-lock", "no clear difference")}
-FAMILY = {"grid-rwp": "moving nodes (random waypoint)", "static-mesh": "nodes that stand still"}
+FAMILY = {"grid-rwp": "moving nodes (random waypoint)", "static-mesh": "nodes that stand still",
+          "paper-base": "moving nodes, the AntHocNet paper's base field", "fanet-main": "a swarm of drones in 3-D"}
+
+
+def family_words(fam: str, params: dict) -> str:
+    """What a scenario is, in words: its field (FAMILY) and, from the run's own parameters, its attackers."""
+    field = next((w for f, w in FAMILY.items() if fam == f or fam.startswith(f + "-")), "")
+    drop = []
+    if params.get("blackhole"):
+        n = len(params["blackhole"].split(","))
+        drop.append(f'{n} of {params["nNodes"]} nodes drop all the data they should forward')
+    if params.get("grayhole"):  # node ids, then the chance each packet is dropped
+        *ids, share = params["grayhole"].split(",")
+        drop.append(f'{len(ids)} of {params["nNodes"]} nodes drop, at random, {float(share):.0%} of the data they should forward')
+    return "; ".join([field] * bool(field) + drop)
+
+
+def family_order(fam: str, params: dict) -> tuple:
+    """Scenarios without attackers first, then by name, a number in it read as a number."""
+    return (bool(params.get("blackhole") or params.get("grayhole")),
+            [(int(x), "") if x.isdigit() else (-1, x) for x in re.split(r"(\d+)", fam)])
 
 
 def leaderboard_page(lb, data) -> str:
@@ -1748,11 +1768,14 @@ def leaderboard_page(lb, data) -> str:
                 f'image <code title="{E(img)}">{E(img[:19])}…</code></span></td></tr>')
 
     out = []
-    for fam, ref in sorted({(r["family"], r["reference"]) for r in lb["rows"]}):
+    params = {r["family"]: lb["runs"][r["run"]]["scenarios"][r["family"]] for r in lb["rows"]}
+    for fam, ref in sorted({(r["family"], r["reference"]) for r in lb["rows"]},
+                           key=lambda k: (family_order(k[0], params[k[0]]), k[1])):
         rows = sorted((r for r in lb["rows"] if (r["family"], r["reference"]) == (fam, ref)),
                       key=lambda r: (-r["metrics"]["pdr"]["delta"], r["protocol"]))
         cap = f"{fam}: each protocol minus {ref.upper()}"
-        what = f" <span class=\"region-k\">{E(FAMILY[fam])}</span>" if fam in FAMILY else ""
+        words = family_words(fam, params[fam])
+        what = f' <span class="region-k">{E(words)}</span>' if words else ""
         out.append(f"""<section class="img-pkg" aria-labelledby="{E(fam)}-{E(ref)}"><h2 id="{E(fam)}-{E(ref)}">{E(fam)}{what}</h2>
 <div class="table-scroll" tabindex="0" role="group" aria-label="{E(cap)}"><table class="tree lb-t"><caption class="sr">{E(cap)}</caption>
 <thead><tr><th scope="col">Protocol</th><th scope="col">Delivery, points<span class="img-sub">higher is better</span></th>
@@ -1761,6 +1784,11 @@ def leaderboard_page(lb, data) -> str:
 <th scope="col">Against {E(ref.upper())}</th><th scope="col">Run</th></tr></thead>
 <tbody>{"".join(row(r) for r in rows)}</tbody></table></div></section>""")
     none = "" if out else '<p class="intro">No released run yet.</p>'
+    # benchmarks suites/attack-grid.toml, "Reading it"
+    attack = ("""
+<li>In a scenario with nodes that drop data, a row still compares the protocol with the reference under the same attack. It is
+not what the attack cost the protocol, and does not rank protocols by how well they resist it.</li>"""
+              if any(family_order(f, p)[0] for f, p in params.items()) else "")
     ran = {r["protocol"].replace("-", "").lower() for r in lb["rows"]}
     absent = [p for k, p in proj.items() if k not in ran]
     missing = (f"""<section aria-labelledby="lb-none"><h2 id="lb-none">No result yet</h2>
@@ -1782,7 +1810,7 @@ delivery.</li>
 <li>Delay counts <strong>delivered packets only</strong>: a protocol that loses many more packets can show a lower delay.</li>
 <li>Routing load is routing packets sent per data packet delivered.</li>
 <li>The verdict is the org's reader's, not a person's. A measure counts when its interval excludes zero: “better” means
-every measure that counts is better, “mixed” that some are better and some worse.</li></ul></section>
+every measure that counts is better, “mixed” that some are better and some worse.</li>{attack}</ul></section>
 {"".join(out)}{none}{missing}
 """
     return page(title, desc, root, body, "", path="leaderboard/")
@@ -2165,7 +2193,8 @@ def test_leaderboard_page() -> None:
                 "n": 20, "verdict": "PAIRED-MIXED", "label": None, "protocol_commit": None, "ns3_version": "3.49", "run": "r1", **kw}
     lb = {"repo": "o/b", "commit": c, "rows": [r("olsr", -3.0), r("ant", 2.5, protocol_commit="e" * 40, label="a <label>"),
                                              r("qbee", 0.0, verdict="PAIRED-NOISE")],
-          "runs": {"r1": {"campaign_image": {"digest": d}, "modules": [{"repo": "o/Ant", "commit": "e" * 40}]}}}
+          "runs": {"r1": {"campaign_image": {"digest": d}, "modules": [{"repo": "o/Ant", "commit": "e" * 40}],
+                          "scenarios": {"static-mesh": {"nNodes": 50}}}}}
     out = leaderboard_page(lb, ps)
     body = out.split("<tbody>")[1]
     assert body.count('<tr><th scope="row">') == 3 and body.index("Ant</a>") < body.index("Q-Bee</a>") < body.index("OLSR"), out
@@ -2173,7 +2202,19 @@ def test_leaderboard_page() -> None:
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 3 and "ns-3's own model" in out, out
     assert f'href="https://github.com/o/Ant/commit/{"e" * 40}"' in out and "no clear difference" in out and "20 paired seeds" in out, out
     assert f'data-leaderboard="{c}"' in out and '../projects/New/">New</a>: no recorded run' in out, out
+    assert "nodes that stand still</span>" in out and "same attack" not in out, out
     assert "No released run yet" in leaderboard_page({**lb, "rows": [], "runs": {}}, ps)
+    # scenarios with attackers: after the others, in number order, said in words from the run's own parameters
+    fams = {"paper-base-blackhole-10": {"nNodes": 50, "blackhole": ",".join(map(str, range(20, 30)))},
+            "paper-base-blackhole-2": {"nNodes": 50, "blackhole": "24,25"},
+            "paper-base-grayhole-5": {"nNodes": 50, "grayhole": "23,24,25,26,27,0.5"},
+            "paper-base": {"nNodes": 50}, "9-new": {"nNodes": 50}}
+    out = leaderboard_page({**lb, "rows": [r("olsr", 0.0, family=f) for f in fams],
+                            "runs": {"r1": {**lb["runs"]["r1"], "scenarios": fams}}}, ps)
+    assert re.findall(r'<h2 id="([\w-]+)-aodv">', out) == ["9-new", "paper-base", "paper-base-blackhole-2",
+                                                          "paper-base-blackhole-10", "paper-base-grayhole-5"], out
+    assert "; 2 of 50 nodes drop all the data" in out and "; 5 of 50 nodes drop, at random, 50% of the data" in out, out
+    assert out.count("same attack") == 1 and family_words("9-new", fams["9-new"]) == "", out
     assert 'data-leaderboard="none"' in leaderboard_page(None, ps) and "<table" not in leaderboard_page(None, ps)
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "leaderboard.json")
