@@ -38,8 +38,10 @@ const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const siteRoot = root;
+let gone = '';  // a path whose requests get no answer (5c)
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+  if (p === gone) { req.destroy(); return; }
   if (p.endsWith('/')) p += 'index.html';
   // Serve only files inside the site root: resolve, then compare whole path
   // components, so neither `..` nor a sibling folder whose name starts with
@@ -1450,8 +1452,11 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 
 // 5c. A new build keeps the languages the old one had kept (#428): an earlier
 //     build's cache holds Portuguese; an English visit installs this build, and
-//     Portuguese is in its cache before the old one is deleted.
-{
+//     Portuguese is in its cache before the old one is deleted: fetched anew,
+//     or, when the server does not answer for it, as the earlier build had it.
+for (const answers of [true, false]) {
+  gone = answers ? '' : '/i18n/pt-BR.json';
+  const what = answers ? 'new build' : 'new build, the language not answered';
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const p = await ctx.newPage();
   await p.goto(base + 'img/icon.svg');  // this origin, and no service worker yet
@@ -1469,12 +1474,13 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
     }).catch(() => null);
     if (!(state && state.claimed)) await new Promise((r) => setTimeout(r, 250));
   }
-  if (!state || !state.claimed) fail('offline (new build): the service worker never took the page');
-  else if (state.keys.length !== 1) fail(`offline (new build): caches after the new build: ${state.keys.join(', ')}`);
-  else if (!state.kept || !state.real) fail('offline (new build): Portuguese, kept by the earlier build, is not in the new build\'s cache');
-  else console.log('ok: offline — a new build keeps the language the earlier one had kept, fetched anew');
+  if (!state || !state.claimed) fail(`offline (${what}): the service worker never took the page`);
+  else if (state.keys.length !== 1) fail(`offline (${what}): caches after the new build: ${state.keys.join(', ')}`);
+  else if (!state.kept || state.real !== answers) fail(`offline (${what}): Portuguese, kept by the earlier build, is not in the new build's cache as it should be: ${JSON.stringify(state)}`);
+  else console.log(`ok: offline — a new build keeps the language the earlier one had kept, ${answers ? 'fetched anew' : 'as it was when the server does not answer for it'}`);
   await ctx.close();
 }
+gone = '';
 
 // 5h. A deploy while the browser's HTTP cache still holds the files of the visit
 //     before it, as Pages allows (max-age=600): the next visit gets the deployed
