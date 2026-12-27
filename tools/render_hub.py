@@ -1823,7 +1823,7 @@ def leaderboard_page(lb, data) -> str:
     aodv = (f"""
 <li>The reference is <strong>ns-3's own AODV model</strong>, not AODV as specified: when a link breaks, it does not raise the lost
 destinations' sequence numbers, as step 1 of <a href="https://www.rfc-editor.org/rfc/rfc3561#section-6.11">RFC 3561, section 6.11</a>
-asks (<a href="{GH}/sim-tools/issues/577">sim-tools#577</a>). The effect on these numbers is not measured. Defects found in recorded runs are listed under
+asks (<a href="{GH}/sim-tools/issues/577">sim-tools#577</a>). The effect is not measured on these runs. Defects found in recorded runs are listed under
 <a href="{src}/blob/{E(lb["commit"])}/README.md#known-issues">Known issues</a>.</li>"""
             if any(r["reference"] == "aodv" for r in lb["rows"]) else "")
     # benchmarks suites/attack-grid.toml, "Reading it"
