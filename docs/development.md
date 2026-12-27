@@ -62,7 +62,9 @@ checkout, never one with work of your own in `web/`.
   swarm-routing/benchmarks' `verdicts/` at the commit the file names;
   `release-sync.yml` refreshes it. The full build runs
   `python3 tools/leaderboard.py --check`, which regenerates it at that commit
-  and fails on any difference, so never edit it by hand. The vcpkg plan
+  and fails on any difference, so never edit it by hand. When benchmarks
+  cannot be read, the file that is already on `main` passes with a warning and
+  a changed one fails. The vcpkg plan
   (swarm-routing/.github#489) does not change how the site is built.
 
 ## Build

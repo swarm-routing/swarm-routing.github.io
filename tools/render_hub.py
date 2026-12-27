@@ -1740,8 +1740,17 @@ def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
             d = json.load(f)
         if not re.fullmatch(r"[0-9a-f]{40}", d["commit"]) or any(r["run"] not in d["runs"] for r in d["rows"]):
             raise ValueError("no pinned commit, or a row without its run")
+        for r in d["rows"]:  # every field leaderboard_page reads
+            run = d["runs"][r["run"]]
+            text = [d["repo"], run["campaign_image"]["digest"], *(m[k] for m in run["modules"] for k in ("repo", "commit")),
+                    *(r[k] for k in ("family", "protocol", "reference", "ns3_version")), r["label"] or "", r["protocol_commit"] or ""]
+            nums = [r["n"], *(r["metrics"][m][k] for m in ("pdr", "delay99", "nrl") for k in ("delta", "ci95_lo", "ci95_hi"))]
+            if (r["verdict"] not in VERDICT or not all(isinstance(t, str) for t in text)
+                    or not all(isinstance(n, (int, float)) for n in nums)):
+                raise ValueError(f"row {r['family']}/{r['protocol']}: an unknown verdict, or a field of another type")
+            family_words(r["family"], run["scenarios"][r["family"]])
         return d
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"render_hub.py: no leaderboard data ({path}: {e!r}); /leaderboard/ says it is not available", file=sys.stderr)
         return None
 
@@ -2286,7 +2295,11 @@ def test_leaderboard_page() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "leaderboard.json")
         assert load_leaderboard(path) is None
-        for text, want in ((json.dumps(lb), lb), ("{", None), ("[]", None), (json.dumps({**lb, "runs": {}}), None)):
+        for text, want in ((json.dumps(lb), lb), ("{", None), ("[]", None), (json.dumps({**lb, "runs": {}}), None),
+                           (json.dumps({k: v for k, v in lb.items() if k != "repo"}), None),
+                           *((json.dumps({**lb, "rows": [r("ant", 1.0, **kw)]}), None) for kw in
+                             ({"metrics": {}}, {"verdict": "BEST"}, {"label": 3}, {"family": "not-in-the-run"})),
+                           (json.dumps({**lb, "runs": {"r1": {}}}), None)):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
             assert load_leaderboard(path) == want, text
