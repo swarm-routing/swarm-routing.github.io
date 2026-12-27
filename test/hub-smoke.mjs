@@ -435,13 +435,14 @@ for (const u of docsPages) {
   const { page } = await open('leaderboard/', 'light');
   const pin = await page.locator('[data-leaderboard]').getAttribute('data-leaderboard');
   if (leaderboard) {
-    const words = await page.locator('.lb-t tbody td .img-sub code:not([title])').allTextContents();
-    const want = leaderboard.rows.map((r) => r.verdict);
-    const runs = await page.locator('.lb-t tbody td:last-child > a').evaluateAll((as) => as.map((a) => a.href));
-    const manifest = new RegExp(`^https://github\\.com/${leaderboard.repo}/blob/${leaderboard.commit}/runs/[\\w.-]+/manifest\\.json$`);
+    // Each row by its id: its own verdict, and the manifest of its own run.
+    const got = await page.locator('.lb-t tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.id,
+      tr.querySelector('.chip + .img-sub').textContent, tr.querySelector('td:last-child > a').href].join(' ')));
+    const want = leaderboard.rows.map((r) => [`${r.family}-${r.reference}-${r.protocol}`, r.verdict,
+      `https://github.com/${leaderboard.repo}/blob/${leaderboard.commit}/runs/${r.run}/manifest.json`].join(' '));
     if (pin !== leaderboard.commit) fail(`leaderboard/: the data's commit is ${leaderboard.commit}, the page says ${pin}`);
-    if (words.filter((w) => /^PAIRED-/.test(w)).sort().join() !== want.sort().join()) fail(`leaderboard/: verdicts ${words}, expected ${want}`);
-    if (runs.length !== want.length || runs.some((h) => !manifest.test(h))) fail(`leaderboard/: a row without its run's manifest: ${runs}`);
+    const odd = [...got.filter((g) => !want.includes(g)), ...want.filter((w) => !got.includes(w))];
+    if (odd.length || got.length !== want.length) fail(`leaderboard/: ${got.length} rows, expected ${want.length}; not in both: ${odd.join('; ')}`);
     if (!failed) console.log(`ok: leaderboard — ${want.length} rows, each with its verdict and its run's manifest, benchmarks at ${pin.slice(0, 7)}`);
   } else if (pin !== 'none') fail('leaderboard/: no data/leaderboard.json, yet the page does not say the results are not available');
   await page.close();
