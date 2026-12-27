@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(siteRoot + path.sep)) { res.writeHead(404); res.end(); return; }  // before any fs call
   if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-  if (prelude && p === '/sw.js') { res.end(prelude + fs.readFileSync(f, 'utf8')); return; }
+  if (prelude && p === '/sw.js') res.write(prelude);
   fs.createReadStream(f).pipe(res);
 });
 // Loopback only; with a host, listen() resolves it first, so wait for it.
