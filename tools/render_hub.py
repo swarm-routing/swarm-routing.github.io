@@ -1707,8 +1707,10 @@ def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
 
 
 # benchmarks README "Verdicts": the reader's words, and what each says of the arm against the reference.
-VERDICT = {"PAIRED-IMPROVED": ("st-live", "better"), "PAIRED-WORSE": ("st-lock", "worse"),
-           "PAIRED-MIXED": ("st-build", "mixed"), "PAIRED-NOISE": ("st-lock", "no clear difference")}
+# In the order the leaderboard lists them: by verdict, never by a mean.
+VERDICT = {"PAIRED-IMPROVED": ("st-live", "better"), "PAIRED-NOISE": ("st-lock", "no clear difference"),
+           "PAIRED-MIXED": ("st-build", "mixed"), "PAIRED-WORSE": ("st-lock", "worse")}
+REFERENCE = {"aodv": "ns-3 AODV"}  # ns-3's model, not the protocol as its RFC specifies it
 FAMILY = {"grid-rwp": "moving nodes (random waypoint)", "static-mesh": "nodes that stand still",
           "paper-base": "moving nodes, the AntHocNet paper's base field", "fanet-main": "a swarm of drones in 3-D"}
 
@@ -1772,8 +1774,9 @@ def leaderboard_page(lb, data) -> str:
     for fam, ref in sorted({(r["family"], r["reference"]) for r in lb["rows"]},
                            key=lambda k: (family_order(k[0], params[k[0]]), k[1])):
         rows = sorted((r for r in lb["rows"] if (r["family"], r["reference"]) == (fam, ref)),
-                      key=lambda r: (-r["metrics"]["pdr"]["delta"], r["protocol"]))
-        cap = f"{fam}: each protocol minus {ref.upper()}"
+                      key=lambda r: (list(VERDICT).index(r["verdict"]), r["protocol"]))
+        ref_name = REFERENCE.get(ref, ref.upper())
+        cap = f"{fam}: each protocol minus {ref_name}"
         words = family_words(fam, params[fam])
         what = f' <span class="region-k">{E(words)}</span>' if words else ""
         out.append(f"""<section class="img-pkg" aria-labelledby="{E(fam)}-{E(ref)}"><h2 id="{E(fam)}-{E(ref)}">{E(fam)}{what}</h2>
@@ -1781,9 +1784,16 @@ def leaderboard_page(lb, data) -> str:
 <thead><tr><th scope="col">Protocol</th><th scope="col">Delivery, points<span class="img-sub">higher is better</span></th>
 <th scope="col">99th-percentile delay, ms<span class="img-sub">lower is better</span></th>
 <th scope="col">Routing load<span class="img-sub">lower is better</span></th>
-<th scope="col">Against {E(ref.upper())}</th><th scope="col">Run</th></tr></thead>
+<th scope="col">Against {E(ref_name)}</th><th scope="col">Run</th></tr></thead>
 <tbody>{"".join(row(r) for r in rows)}</tbody></table></div></section>""")
     none = "" if out else '<p class="intro">No released run yet.</p>'
+    # RFC 3561 6.11 step 1 against SendRerrWhenBreaksLinkToNextHop and InvalidateRoutesWithDst in ns-3.48 and 3.49
+    aodv = (f"""
+<li>The reference is <strong>ns-3's own AODV model</strong>, not AODV as specified: when a link breaks, it does not raise the lost
+destinations' sequence numbers, as step 1 of <a href="https://www.rfc-editor.org/rfc/rfc3561#section-6.11">RFC 3561, section 6.11</a>
+asks (<a href="{GH}/sim-tools/issues/577">sim-tools#577</a>). Defects found in recorded runs are listed under
+<a href="{src}/blob/{E(lb["commit"])}/README.md#known-issues">Known issues</a>.</li>"""
+            if any(r["reference"] == "aodv" for r in lb["rows"]) else "")
     # benchmarks suites/attack-grid.toml, "Reading it"
     attack = ("""
 <li>In a scenario with nodes that drop data, a row still compares the protocol with the reference under the same attack. It is
@@ -1806,7 +1816,7 @@ Each run links its manifest: the image, the commits, the scenario, the seeds and
 <section aria-labelledby="lb-how"><h2 id="lb-how">How to read it</h2>
 <ul><li>A row is paired with the reference <strong>inside its own run</strong>. Two rows from different runs come from
 different builds, and sometimes different ns-3 releases, so the difference between them is not a measured result. Rows are listed by
-delivery.</li>
+verdict, then by name.</li>{aodv}
 <li>Delay counts <strong>delivered packets only</strong>: a protocol that loses many more packets can show a lower delay.</li>
 <li>Routing load is routing packets sent per data packet delivered.</li>
 <li>The verdict is the org's reader's, not a person's. A measure counts when its interval excludes zero: “better” means
@@ -2197,7 +2207,8 @@ def test_leaderboard_page() -> None:
                           "scenarios": {"static-mesh": {"nNodes": 50}}}}}
     out = leaderboard_page(lb, ps)
     body = out.split("<tbody>")[1]
-    assert body.count('<tr><th scope="row">') == 3 and body.index("Ant</a>") < body.index("Q-Bee</a>") < body.index("OLSR"), out
+    assert body.count('<tr><th scope="row">') == 3 and body.index("Q-Bee</a>") < body.index("Ant</a>") < body.index("OLSR"), out
+    assert "Against ns-3 AODV</th>" in out and "sim-tools/issues/577" in out and f"/blob/{c}/README.md#known-issues" in out, out
     assert "<strong>+2.50</strong>" in out and "+1.50 to +3.50" in out and "a &lt;label&gt;" in out, out
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 3 and "ns-3's own model" in out, out
     assert f'href="https://github.com/o/Ant/commit/{"e" * 40}"' in out and "no clear difference" in out and "20 paired seeds" in out, out
