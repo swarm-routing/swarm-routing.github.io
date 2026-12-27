@@ -1765,7 +1765,8 @@ def leaderboard_page(lb, data) -> str:
         label = f'<span class="img-sub">{E(r["label"])}</span>' if r["label"] else ""
         cls, words = VERDICT[r["verdict"]]
         img = run["campaign_image"]["digest"]
-        return (f'<tr><th scope="row">{name}{label}</th>{"".join(delta(r["metrics"][m]) for m in ("pdr", "delay99", "nrl"))}'
+        return (f'<tr id="{E(r["family"])}-{E(r["reference"])}-{E(r["protocol"])}"><th scope="row">{name}{label}</th>'
+                f'{"".join(delta(r["metrics"][m]) for m in ("pdr", "delay99", "nrl"))}'
                 f'<td><span class="chip {cls}">{E(words)}</span><span class="img-sub"><code>{E(r["verdict"])}</code></span></td>'
                 f'<td><a href="{src}/blob/{E(lb["commit"])}/runs/{E(r["run"])}/manifest.json">{E(r["run"])}</a>'
                 f'<span class="img-sub">{code} · ns-3 {E(r["ns3_version"])} · {plural(r["n"], "paired seed")} · '
@@ -2209,7 +2210,7 @@ def test_leaderboard_page() -> None:
                           "scenarios": {"static-mesh": {"nNodes": 50}}}}}
     out = leaderboard_page(lb, ps)
     body = out.split("<tbody>")[1]
-    assert body.count('<tr><th scope="row">') == 3 and body.index("Q-Bee</a>") < body.index("Ant</a>") < body.index("OLSR"), out
+    assert body.count('"><th scope="row">') == 3 and '<tr id="static-mesh-aodv-olsr">' in body and body.index("Q-Bee</a>") < body.index("Ant</a>") < body.index("OLSR"), out
     assert "Against ns-3 AODV</th>" in out and "sim-tools/issues/577" in out and f"/blob/{c}/README.md#known-issues" in out, out
     assert "<strong>+2.50</strong>" in out and "+1.50 to +3.50" in out and "a &lt;label&gt;" in out, out
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 3 and "ns-3's own model" in out, out
