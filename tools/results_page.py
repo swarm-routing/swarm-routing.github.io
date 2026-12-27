@@ -139,7 +139,7 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
     names = {p["id"].replace("-", "").lower(): p["name"] for p in data["projects"] if p["kind"] == "protocol"}
 
     def show(arm: str) -> str:
-        return names.get(arm.replace("-", "").lower(), arm.upper())
+        return names.get(arm.replace("-", "").lower()) or rh.REFERENCE.get(arm, arm.upper())
 
     def manifest(run: str) -> str:
         return f'<a href="{src}/blob/{E(commit)}/runs/{E(run)}/manifest.json">{E(run)}</a>'
@@ -237,7 +237,8 @@ intervals and verdicts are the org's reader's; nothing is calculated in your bro
 <div id="rs-pick" class="rs-pick" role="group" aria-label="Choose the charts"{picks}></div>
 <p class="note" id="rs-say" role="status"></p>
 <p class="intro">Each protocol is paired with the reference inside its own run. Charts of one scenario and measure share an axis, but two
-protocols from different runs were not compared with each other. Delay counts delivered packets only.{attack}</p>
+protocols from different runs were not compared with each other. Delay counts delivered packets only.{attack}
+<a href="{root}leaderboard/#lb-how">How to read it</a> says what the reference is.</p>
 {"".join(charts) or '<p class="intro">No released run yet.</p>'}
 <section aria-labelledby="cost"><h2 id="cost">What each protocol costs to simulate</h2>
 <p class="intro">Descriptive only: time and memory depend on the machine that ran the job, so they carry no verdict. No recorded run has
@@ -272,7 +273,7 @@ def self_test() -> None:
     res = {"commit": c, "runs": {"r1": {"static-mesh": vals}}, "history": hist}
     out = results_page(board, res, ps)
     assert out.count('<article class="fig rs"') == 3 and out.count('class="rs-dot"') == 5, "one chart per measure; a seed with no value has no dot"
-    assert "<title>seed 7: +10.50 points</title>" in out and "Ant minus AODV: delivery, points" in out and "a &lt;label&gt;" in out, out
+    assert "<title>seed 7: +10.50 points</title>" in out and "Ant minus ns-3 AODV: delivery, points" in out and "a &lt;label&gt;" in out, out
     assert '<th scope="row">8</th><td>—</td><td>40.00</td><td>—</td>' in out, "a missing value is a dash, not a zero"
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 4 and out.count("2 paired seeds") == 3, "provenance on every chart"
     assert "<strong>0.3000</strong>" in out and "0.2000 to 0.4000" in out and "<strong>2.0</strong>" in out, "cost: median and range"
