@@ -82,7 +82,7 @@ async function measure(ctx, t0, t1, label) {
 export const MISSIONS = [
   // --- one mechanism at a time (the Academy, #546) -------------------------------
   {
-    id: 'hello', n: 1, group: 'Academy', level: '1.1', world: 'line', seed: 1, speed: 0.5, tool: 'move',
+    id: 'hello', n: 1, group: 'Academy', level: '1.1', world: 'line', seed: 1, speed: 0.5, tool: 'move', hellos: true,
     links: [['doc.howItWorks', DOC + 'ant-colony-routing/'], ['AntRouterLogic::onMaintenanceTick', ARL]],
     run(ctx, Ev) {
       const pair = (e) => (e.node === 4 && e.peer === 5) || (e.node === 5 && e.peer === 4);

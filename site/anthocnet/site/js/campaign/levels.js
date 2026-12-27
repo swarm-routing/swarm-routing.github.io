@@ -74,7 +74,7 @@ const station = (lat, lon) => ({ class: 'station', lat, lon });
 export const LEVELS = [
   // --- Chapter 1: Ad hoc town (MANET) ------------------------------------------
   {
-    id: '1.1', chapter: 1,
+    id: '1.1', chapter: 1, hellos: true,  // it teaches them: their overlay is on
     world: {
       area: [400, 250],
       devices: [

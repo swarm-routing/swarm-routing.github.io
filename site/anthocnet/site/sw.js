@@ -42,11 +42,12 @@ self.addEventListener('activate', (e) => {
     .then(async (keys) => {
       const old = keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE);
       // A language the viewer had kept stays kept: fetched anew for this build
-      // before the old build's cache goes (a failure only loses the offline copy).
+      // before the old build's cache goes, or, when that fails, as that build had it.
       const fresh = await caches.open(CACHE);
       for (const k of old) {
-        for (const r of await (await caches.open(k)).keys()) {
-          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(fromServer(r.url)).catch(() => {});
+        const c = await caches.open(k);
+        for (const r of await c.keys()) {
+          if (lazyPaths.has(new URL(r.url).pathname)) await fresh.add(fromServer(r.url)).catch(async () => fresh.put(r, await c.match(r)));
         }
       }
       await Promise.all(old.map((k) => caches.delete(k)));

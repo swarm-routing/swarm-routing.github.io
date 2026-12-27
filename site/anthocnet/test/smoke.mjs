@@ -7,7 +7,7 @@
 //      Experiment mode (2f, #99: a small experiment from its link fills the table, twice the same CSV, a seed's dot keeps its tooltip, axe day and night;
 //      2g: a core that fails to load is reported and the next run recovers);
 //   3. runs axe-core on the front page as a first visit sees it (the hub up
-//      over the default world) and fails on serious or critical violations;
+//      over the default world) and beside a running world; any violation fails;
 //   3b. the site shell (#626): the hub's buttons and #play, the one top bar
 //      on every docs page (axe on each one, from mkdocs' sitemap, day and
 //      night), the game, a docs page and the Workshop on a phone,
@@ -38,8 +38,10 @@ const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const siteRoot = root;
+let gone = '';  // a path whose requests get no answer (5c)
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+  if (p === gone) { req.destroy(); return; }
   if (p.endsWith('/')) p += 'index.html';
   // Serve only files inside the site root: resolve, then compare whole path
   // components, so neither `..` nor a sibling folder whose name starts with
@@ -529,19 +531,26 @@ function zipNames(file) {
   await ctx.close();
 }
 
-// 3. Accessibility: no serious or critical axe violations (day and night).
-for (const scheme of ['light', 'dark']) {
-  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-  await p.goto(base);
-  await p.waitForTimeout(2500);
-  if (await p.locator('#hub').isHidden()) fail(`front page (${scheme}): hub not shown on a first visit`);
+// axe at every impact, and the 24 px target size of WCAG 2.2 (off by default in axe): for the
+// game's own pages. The docs and API are their generators' markup; they are held to serious.
+const axeAll = async (p) => {
   await p.addScriptTag({ content: axeSource });
-  const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  return p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], rules: { 'target-size': { enabled: true } } })).violations
     .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`));
-  if (result.length) fail(`axe (${scheme}): ${result.join(' | ')}`);
-  else console.log(`ok: axe (${scheme}) — no serious or critical violations`);
-  await p.close();
+};
+
+// 3. Accessibility: axe finds nothing on the front page or beside a running world (day and night).
+for (const scheme of ['light', 'dark']) {
+  for (const [name, hash] of [['front page', ''], ['a running world', '#manet?seed=1']]) {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+    await p.goto(base + hash);
+    await p.waitForTimeout(2500);
+    if (!hash && await p.locator('#hub').isHidden()) fail(`front page (${scheme}): hub not shown on a first visit`);
+    const result = await axeAll(p);
+    if (result.length) fail(`axe, ${name} (${scheme}): ${result.join(' | ')}`);
+    else console.log(`ok: axe, ${name} (${scheme}) — no violations`);
+    await p.close();
+  }
 }
 
 // 3b. The site shell (#626/#627/#628/#629/#632).
@@ -574,13 +583,46 @@ for (const scheme of ['light', 'dark']) {
     .catch(() => fail('hub: focus does not start on Play'));
   const teach = await p.locator('#hub [data-i18n-html="ui.hub.teach"]').evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 20 }));
   if (teach.h > teach.lh * 2.5) fail(`hub: the teaching sentence breaks into ${Math.round(teach.h / teach.lh)} lines at 1280 px`);
+  // Hello rings are off by default (#372), on in the level that teaches hellos, and off again after it.
+  const hellos = () => p.locator('#ovHello').isChecked();
+  if (await hellos()) fail('overlays: hellos should be off by default');
+  if (!await p.locator('#ovPheromone').isChecked()) fail('overlays: pheromone should be on by default');
+  // The world runs behind the card, and stands still there for a visitor who asked for less motion (#93).
+  const moved = (q) => q.evaluate(async () => {
+    const { playground } = await import('./js/app.js');
+    const t0 = playground.world.now(); await new Promise((ok) => setTimeout(ok, 800));
+    return playground.world.now() - t0;
+  });
+  const titles = () => p.getByRole('heading', { level: 1 }).count();
+  if (await titles() !== 1) fail(`hub: ${await titles()} first-level headings with the start card open`);
+  if (!(await moved(p) > 0)) fail('hub: the world does not run behind the start card');
+  {
+    const q = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+    await q.goto(base);
+    await q.waitForFunction(() => document.activeElement && document.activeElement.id === 'hubPlay', null, { timeout: 10000 });
+    if (await moved(q) !== 0) fail('hub: reduced motion should pause the world behind the start card');
+    // A phone shows the settings beside the card: another seed or world waits as well (review of #582).
+    await q.setViewportSize({ width: 390, height: 800 });
+    for (const [id, value] of [['seed', '5'], ['world', 'mesh']]) {
+      await q.evaluate(([id, value]) => { const e = document.getElementById(id); e.value = value; e.dispatchEvent(new Event('change')); }, [id, value]);
+      await q.waitForFunction((v) => location.hash.includes(v), value);
+      if (await moved(q) !== 0) fail(`hub: under reduced motion, another ${id} should wait behind the start card`);
+    }
+    await q.getByRole('button', { name: 'Free play' }).click();
+    if (!(await moved(q) > 0)) fail('hub: under reduced motion, Free play should start the world');
+    await q.close();
+  }
   await p.locator('#hubPlay').click();
   await p.waitForFunction(() => /1\.1/.test(document.getElementById('worldTitle')?.textContent || ''), null, { timeout: 8000 })
     .catch(() => fail('hub: Play did not start level 1.1 in one click'));
   if (await p.locator('#hub').isVisible()) fail('hub: Play did not close it');
+  if (!await hellos()) fail('overlays: level 1.1 teaches hellos and should show them');
+  await p.evaluate(async () => { const { playground } = await import('./js/app.js'); await playground.campaign.freePlay(); });
+  if (await hellos()) fail('overlays: hellos should go back to off after level 1.1');
   await p.goto(base);
   await p.getByRole('button', { name: 'Free play' }).click();
   if (await p.locator('#hub').isVisible()) fail('hub: Free play did not close it');
+  if (await titles() !== 1) fail(`hub: ${await titles()} first-level headings with the start card closed`);
   await p.goto(base + '#play');
   await p.waitForTimeout(500);
   if (await p.locator('#hub').isVisible()) fail('hub: #play should open the game directly');
@@ -785,7 +827,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   }
   // On a phone (#627's 720 px breakpoint): the game, a docs page and the
   // Workshop keep the top bar, never scroll sideways, and pass axe.
-  for (const [name, url] of [['game', '#play'], ['docs page', 'docs/benchmarks/scenarios/vanet/'], ['workshop', 'workshop.html'], ['experiment', 'experiment.html']]) {
+  for (const [name, url] of [['game', '#play'], ['running world', '#manet?seed=1'], ['docs page', 'docs/benchmarks/scenarios/vanet/'], ['workshop', 'workshop.html'], ['experiment', 'experiment.html']]) {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -793,9 +835,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     await p.waitForTimeout(600);
     const bar = await p.locator('.ahn-bar').isVisible().catch(() => false);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    await p.addScriptTag({ content: axeSource });
-    const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-      .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
+    const result = (await axeAll(p)).filter((r) => name !== 'docs page' || /\((serious|critical)\)/.test(r) && !r.startsWith('target-size'));
     const own = errors.filter((e) => !/^Invalid script: https?:\/\//.test(e));
     const problems = [...(bar ? [] : ['no visible top bar']), ...(over > 1 ? [`scrolls sideways by ${over} px`] : []), ...result, ...own.map((e) => 'page error: ' + e)];
     if (problems.length) fail(`phone ${name}: ${problems.join(' | ')}`);
@@ -978,8 +1018,8 @@ for (const scheme of ['light', 'dark']) {
 
 // 5b. Upgrades (#579): the screen lists every upgrade, earned ones open; a
 //     briefing offers an earned upgrade as a toggle that is remembered.
-{
-  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+for (const scheme of ['light', 'dark']) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   const cleared = Object.fromEntries(['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '2.1', '2.2', '2.3', '2.4', '3.1', '3.2', '3.3'].map((id) => [id, 3]));
@@ -992,7 +1032,7 @@ for (const scheme of ['light', 'dark']) {
   const earned = await p.locator('#campaign .upgrades li', { hasText: 'earned' }).count();
   const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
     .filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id));
-  if (v.length) fail(`upgrades screen: axe ${v.join(' | ')}`);
+  if (v.length) fail(`upgrades screen (${scheme}): axe ${v.join(' | ')}`);
   await p.locator('#campaign button', { hasText: '← Map' }).click();
   await p.locator('#campaign .chip-btn[aria-label^="Level 3.4,"]').click();
   const box = p.locator('#up-lookahead');
@@ -1001,7 +1041,7 @@ for (const scheme of ['light', 'dark']) {
   if (cards !== 3 || earned !== 1) fail(`upgrades screen: ${cards} cards, ${earned} earned (want 3, 1)`);
   else if (!saved.includes('lookahead')) fail(`upgrades: the briefing toggle was not saved (${JSON.stringify(saved)})`);
   else if (errors.length) fail(`upgrades: page errors: ${errors.join(' | ')}`);
-  else if (!v.length) console.log('ok: upgrades — 3 cards, lookahead earned by 3.3, toggled on in the 3.4 briefing, axe clean');
+  else if (!v.length) console.log('ok: upgrades (' + scheme + ') — 3 cards, lookahead earned by 3.3, toggled on in the 3.4 briefing, axe clean');
   await p.close();
 }
 
@@ -1412,8 +1452,11 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
 
 // 5c. A new build keeps the languages the old one had kept (#428): an earlier
 //     build's cache holds Portuguese; an English visit installs this build, and
-//     Portuguese is in its cache before the old one is deleted.
-{
+//     Portuguese is in its cache before the old one is deleted: fetched anew,
+//     or, when the server does not answer for it, as the earlier build had it.
+for (const answers of [true, false]) {
+  gone = answers ? '' : '/i18n/pt-BR.json';
+  const what = answers ? 'new build' : 'new build, the language not answered';
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const p = await ctx.newPage();
   await p.goto(base + 'img/icon.svg');  // this origin, and no service worker yet
@@ -1431,12 +1474,13 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
     }).catch(() => null);
     if (!(state && state.claimed)) await new Promise((r) => setTimeout(r, 250));
   }
-  if (!state || !state.claimed) fail('offline (new build): the service worker never took the page');
-  else if (state.keys.length !== 1) fail(`offline (new build): caches after the new build: ${state.keys.join(', ')}`);
-  else if (!state.kept || !state.real) fail('offline (new build): Portuguese, kept by the earlier build, is not in the new build\'s cache');
-  else console.log('ok: offline — a new build keeps the language the earlier one had kept, fetched anew');
+  if (!state || !state.claimed) fail(`offline (${what}): the service worker never took the page`);
+  else if (state.keys.length !== 1) fail(`offline (${what}): caches after the new build: ${state.keys.join(', ')}`);
+  else if (!state.kept || state.real !== answers) fail(`offline (${what}): Portuguese, kept by the earlier build, is not in the new build's cache as it should be: ${JSON.stringify(state)}`);
+  else console.log(`ok: offline — a new build keeps the language the earlier one had kept, ${answers ? 'fetched anew' : 'as it was when the server does not answer for it'}`);
   await ctx.close();
 }
+gone = '';
 
 // 5h. A deploy while the browser's HTTP cache still holds the files of the visit
 //     before it, as Pages allows (max-age=600): the next visit gets the deployed

@@ -93,7 +93,7 @@ export class IsoRenderer {
     this.rings = null;
     this.orbitSample = null;
     this.asked = {};
-    this.phPeak = 0;
+    if (!meta.keepScale) this.phPeak = 0;  // the bench's rerun is drawn on the scale of the run it is compared with
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;

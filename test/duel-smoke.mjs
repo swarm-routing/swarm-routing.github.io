@@ -164,6 +164,13 @@ for (const width of [320, 390]) {
   const v = await axe(p);
   if (wide > 0 || v.length || errors.length) fail(`duel on a phone at ${width} px: ${wide} px sideways ${v.join(' | ')} ${errors.slice(0, 2).join(' | ')}`);
   else console.log(`ok: duel on a phone at ${width} px — no sideways scroll, axe clean`);
+  // The comparison's tables scroll in their own boxes there, so a keyboard must reach them.
+  await p.goto(`${base}compare/#a=${A.name}&b=${B.name}&w=line&seeds=1-20&t=10`);
+  await p.waitForFunction(() => window.duelCompare && window.duelCompare.done, null, { timeout: 60000 }).catch(() => fail(`duel comparison on a phone at ${width} px did not finish`));
+  const side = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const w = await axe(p);
+  if (side > 0 || w.length || errors.length) fail(`duel comparison on a phone at ${width} px: ${side} px sideways ${w.join(' | ')} ${errors.slice(0, 2).join(' | ')}`);
+  else console.log(`ok: duel comparison on a phone at ${width} px — no sideways scroll, axe clean`);
   await ctx.close();
 }
 

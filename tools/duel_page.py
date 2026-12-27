@@ -206,7 +206,7 @@ number.</p>
 </form>
 <p class="duel-status" id="cmpStatus" role="status"></p>
 <section aria-labelledby="cmpSumTitle"><h2 id="cmpSumTitle">The paired differences</h2>
-<div class="duel-table"><table id="cmpSummary"><caption id="cmpCaption"></caption><thead><tr><th scope="col">Metric</th>
+<div class="duel-table" tabindex="0" role="region" aria-label="The paired differences (scrolls sideways)"><table id="cmpSummary"><caption id="cmpCaption"></caption><thead><tr><th scope="col">Metric</th>
 <th scope="col" id="cmpHeadA">Left</th><th scope="col" id="cmpHeadB">Right</th><th scope="col">Right minus left (mean ± 95 % CI)</th>
 <th scope="col">Reading</th></tr></thead><tbody></tbody></table></div></section>
 <section aria-labelledby="cmpSeedTitle"><h2 id="cmpSeedTitle">Seed by seed</h2>
