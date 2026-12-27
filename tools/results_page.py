@@ -151,7 +151,9 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
             seen[(r["family"], r["protocol"], r["reference"], k)] = diffs(arms[r["protocol"]][k], arms[r["reference"]][k])
 
     charts = []
-    for fam in sorted({r["family"] for r in rows}):
+    params = {r["family"]: board["runs"][r["run"]]["scenarios"][r["family"]] for r in rows}
+    fams = sorted(params, key=lambda f: rh.family_order(f, params[f]))
+    for fam in fams:
         parts = []
         for k, (name, unit, good) in METRICS.items():
             mine = [r for r in rows if r["family"] == fam]
@@ -177,7 +179,8 @@ run {manifest(r["run"])}</p>
 <details><summary>The values, seed by seed</summary><div class="table-scroll" tabindex="0" role="group" aria-label="{E(a)} and {E(b)}, {E(name.lower())}, by seed">
 <table class="tree rs-n"><thead><tr><th scope="col">Seed</th><th scope="col">{E(a)}</th><th scope="col">{E(b)}</th><th scope="col">Difference</th></tr></thead>
 <tbody>{table}</tbody></table></div></details></article>""")
-        what = f' <span class="region-k">{E(rh.FAMILY[fam])}</span>' if fam in rh.FAMILY else ""
+        words = rh.family_words(fam, params[fam])
+        what = f' <span class="region-k">{E(words)}</span>' if words else ""
         charts.append(f'<section class="img-pkg rs-fam" aria-labelledby="{E(fam)}-h"><h2 id="{E(fam)}-h">{E(fam)}{what}</h2>\n{"".join(parts)}</section>')
 
     cost = []
@@ -214,10 +217,14 @@ run {manifest(r["run"])}</p>
 <th scope="col">Protocol</th><th scope="col">Date</th>{"".join(f'<th scope="col">{E(n)}, {u}</th>' for n, u, _ in METRICS.values())}
 <th scope="col">Verdict</th><th scope="col">Run</th></tr></thead><tbody>{"".join(hist)}</tbody></table></div>""" if hist else '<p class="intro">No released run yet.</p>')
 
+    attack = ("""
+In a scenario with nodes that drop data, a chart shows both protocols under the same attack, not what the attack cost them."""
+              if any(rh.family_order(f, p)[0] for f, p in params.items()) else "")
+
     def options(vals: dict) -> str:
-        return E(json.dumps(vals, sort_keys=True))
-    picks = (f' data-families="{options({r["family"]: r["family"] for r in rows})}" data-metrics="{options({k: v[0] for k, v in METRICS.items()})}"'
-             f' data-as="{options({r["protocol"]: show(r["protocol"]) for r in rows})}" data-bs="{options({r["reference"]: show(r["reference"]) for r in rows})}"')
+        return E(json.dumps(vals))
+    picks = (f' data-families="{options({f: f for f in fams})}" data-metrics="{options({k: v[0] for k, v in METRICS.items()})}"'
+             f' data-as="{options({p: show(p) for p in sorted({r["protocol"] for r in rows})})}" data-bs="{options({p: show(p) for p in sorted({r["reference"] for r in rows})})}"')
     body = f"""
 {crumbs}
 <section class="hero" aria-labelledby="rs-t"><div><p class="eyebrow">swarm-routing · {rh.plural(len(board["runs"]), "recorded run")}</p>
@@ -230,7 +237,7 @@ intervals and verdicts are the org's reader's; nothing is calculated in your bro
 <div id="rs-pick" class="rs-pick" role="group" aria-label="Choose the charts"{picks}></div>
 <p class="note" id="rs-say" role="status"></p>
 <p class="intro">Each protocol is paired with the reference inside its own run. Charts of one scenario and measure share an axis, but two
-protocols from different runs were not compared with each other. Delay counts delivered packets only.</p>
+protocols from different runs were not compared with each other. Delay counts delivered packets only.{attack}</p>
 {"".join(charts) or '<p class="intro">No released run yet.</p>'}
 <section aria-labelledby="cost"><h2 id="cost">What each protocol costs to simulate</h2>
 <p class="intro">Descriptive only: time and memory depend on the machine that ran the job, so they carry no verdict. No recorded run has
