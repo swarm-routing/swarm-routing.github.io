@@ -585,6 +585,14 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     const p = await ctx.newPage();
     await p.goto(base + u);
     await p.addStyleTag({ content: `:root:root:root { --font: "${font}", sans-serif; --font-display: "${font}", sans-serif; }` });
+    // A font that is not there would leave the fallback measured under its name.
+    const there = await p.evaluate((f) => new FontFace('probe', `local("${f}")`).load().then(() => true, () => false), font);
+    if (!there) {
+      if (process.env.CI) fail(`${font} is not installed: the page widths were not measured with it`);
+      else console.log(`skipped: /${u} with ${font}, which is not installed (CI has it)`);
+      await ctx.close();
+      continue;
+    }
     if (locale === 'pt-BR') await p.waitForFunction(() => document.documentElement.lang === 'pt-BR');
     const bad = [];
     for (const width of [320, 720, 721, 768, 860, 861]) {
