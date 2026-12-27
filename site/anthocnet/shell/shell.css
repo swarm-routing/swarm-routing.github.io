@@ -64,8 +64,9 @@
 .ahn-results .ahn-place-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .ahn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 720px) {
-  /* Phone: one row (the brand, Menu, day/night); the places and AntHocNet's
+@media (max-width: 860px) {
+  /* Up to the width the unfolded bar needs (830 px in Portuguese with a wide
+     font): one row (the brand, Menu, day/night); the places and AntHocNet's
      row open under it. The bar scrolls away with the page. Without script
      (no .js on <html>, theme.js sets it) everything stays open and wraps. */
   .ahn-bar { position: relative; }
