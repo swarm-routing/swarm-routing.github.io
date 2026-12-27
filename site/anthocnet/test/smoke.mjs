@@ -26,6 +26,7 @@
 // Needs: playwright-core and axe-core resolvable from the working directory
 //        (CI installs both, pinned, with npm in a scratch directory).
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -392,7 +393,7 @@ function zipNames(file) {
       .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
     problems.push(...result.map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
     if (problems.length) fail(`experiment (${scheme}): ${problems.join(' | ')}`);
-    else console.log(`ok: experiment (${scheme}) — 2 values x 20 seeds from the link, table ${rows.map((r) => `${r[0]}: ${r[4]} ${r[7]}`).join('; ')}${scheme === 'dark' ? '; CSV byte-identical to the first run' : ''}; axe clean`);
+    else console.log(`ok: experiment (${scheme}) — 2 values x 20 seeds from the link, table ${rows.map((r) => `${r[0]}: ${r[4]} ${r[7]}`).join('; ')}${scheme === 'dark' ? '; CSV byte-identical to the first run' : ''}, sha256 ${createHash('sha256').update(csv).digest('hex')} (the same on any machine for one build); axe clean`);
     await p.close();
   }
 }
