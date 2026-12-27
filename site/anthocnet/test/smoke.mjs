@@ -1334,21 +1334,27 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
   await ctx.close();
 }
 
-// 5d. A deploy while the browser's HTTP cache still holds the files of the visit
+// 5h. A deploy while the browser's HTTP cache still holds the files of the visit
 //     before it, as Pages allows (max-age=600): the next visit gets the deployed
 //     files, the new build's offline cache holds them too, an unchanged file
 //     costs a 304, and the core, named by its content, is not asked for again
-//     (#579). A server of its own, before the one above, which sends no cache headers.
+//     (#579). A server of its own, for the worker's own list of files: the one above sends no cache headers.
 {
+  const worker = await fetch(base + 'sw.js').then((r) => r.text());
+  const listed = ['SHELL', 'LAZY'].flatMap((n) => JSON.parse(new RegExp(`^const ${n} = (.*);$`, 'm').exec(worker)[1]));
+  const files = new Map(await Promise.all([...listed, 'sw.js'].map(async (f) => {
+    const r = await fetch(base + f);
+    return ['/' + f.split('?')[0], { type: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer()) }];
+  })));
   const deployed = new Map();  // path -> the text of the new build's file
   const asked = [];
-  const pages = http.createServer(async (req, res) => {
-    const p = new URL(req.url, base).pathname.replace(/\/$/, '/index.html'), from = await fetch(new URL(p, base));
-    if (!from.ok) { res.writeHead(404); res.end(); return; }
+  const pages = http.createServer((req, res) => {
+    const p = req.url.split('?')[0].replace(/\/$/, '/index.html'), file = files.get(p);
+    if (!file) { res.writeHead(404); res.end(); return; }
     const etag = deployed.has(p) ? '"new"' : '"old"', same = req.headers['if-none-match'] === etag;
     asked.push([p, same ? 304 : 200]);
-    res.writeHead(same ? 304 : 200, { 'content-type': from.headers.get('content-type'), 'cache-control': 'max-age=600', etag });
-    res.end(same ? undefined : deployed.get(p) ?? Buffer.from(await from.arrayBuffer()));
+    res.writeHead(same ? 304 : 200, { 'content-type': file.type, 'cache-control': 'max-age=600', etag });
+    res.end(same ? undefined : deployed.get(p) ?? file.body);
   });
   await new Promise((ok) => pages.listen(0, '127.0.0.1', ok));
   const at = `http://127.0.0.1:${pages.address().port}/`;
@@ -1366,10 +1372,10 @@ for (const width of [320, 360, 430, 720]) {  // 720: still the phone layout (it 
   const started = () => p.waitForFunction(() => document.getElementById('clock')?.textContent.includes('t 0:0'), null, { timeout: 20000 }).then(() => true).catch(() => false);
   await p.goto(at + '#manet?seed=1');
   const ready = await started() && await until(() => !!navigator.serviceWorker.controller);
-  const old = (f) => fetch(base + f).then((r) => r.text());
-  deployed.set('/js/app.js', await old('js/app.js') + '\nwindow.deployed = true;\n');
-  deployed.set('/js/workshop.js', await old('js/workshop.js') + '\n// deployed\n');  // not on this page: only the new worker's install asks for it
-  deployed.set('/sw.js', (await old('sw.js')).replace(/^const BUILD = .*;$/m, "const BUILD = 'the-next-build';"));
+  const old = (f) => files.get(f).body.toString();
+  deployed.set('/js/app.js', old('/js/app.js') + '\nwindow.deployed = true;\n');
+  deployed.set('/js/workshop.js', old('/js/workshop.js') + '\n// deployed\n');  // not on this page: only the new worker's install asks for it
+  deployed.set('/sw.js', worker.replace(/^const BUILD = .*;$/m, "const BUILD = 'the-next-build';"));
   asked.length = 0;
   await p.goto('about:blank');
   await p.goto(at + '#manet?seed=1');
