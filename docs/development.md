@@ -126,13 +126,13 @@ The browser smokes use the pinned tools from a scratch directory:
 repo=$PWD; pw=$(mktemp -d)
 cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
 (cd "$pw" && npm ci --no-audit --no-fund && npx --no-install playwright-core install chromium \
-  && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site" \
-  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" ARA \
-  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" BeeAdHoc \
-  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" Termite \
-  && node "$repo/test/protocol-smoke.mjs" "$repo/build/site" HOPNET)
+  && "$repo/tools/browser-smokes.sh" "$repo/build/site")
 ```
+
+`tools/browser-smokes.sh` runs them in three lanes side by side, as CI does;
+each line starts with its lane's name. For one of them alone, run its script
+from the same directory, such as `node "$repo/test/hub-smoke.mjs"
+"$repo/build/site"`.
 
 `make test` and the hub crawl run with Python alone; parity, the web tests
 and the smokes need the full build. On `main`, CI also deploys and then
@@ -172,8 +172,7 @@ with their Chromium. A new shell then has them on its `PATH`:
 make build
 (cd build/src/AntHocNet && FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42")
 repo=$PWD
-(cd "$SITE_BROWSER_TOOLS" && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+(cd "$SITE_BROWSER_TOOLS" && "$repo/tools/browser-smokes.sh" "$repo/build/site")
 ```
 
 The script writes no tool version down: it reads each from the file CI reads
