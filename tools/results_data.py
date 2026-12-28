@@ -7,14 +7,16 @@
 Checks swarm-routing/benchmarks out at the commit data/leaderboard.json names
 (the one pin: tools/leaderboard.py moves it, by PR), and for each run the
 leaderboard shows:
-  runs/<run>/manifest.json   must pass benchmarks' own tools/validate_run.py
-                             at that commit; each cell must have its sha256
+  runs/<run>/manifest.json   must pass benchmarks' manifest check (the copy
+                             in tools/run_manifest.py, against the schemas at
+                             that commit); each cell must have its sha256
   runs/<run>/cells/*         the ##RUN## values per seed and arm, and the
                              ##PERF## cost (CPU seconds, peak memory), where
                              the run printed it
 and copies verdicts/history.json: every verdict, superseded runs included. It
 computes no statistic. As a check on its own reading, the mean difference of
-the seeds it wrote must be the verdict's delta, or the script stops.
+the seeds it wrote must be the verdict's delta, or the script stops. Nothing of
+benchmarks is executed: it is read as data.
 
   python3 tools/results_data.py            write the file
   python3 tools/results_data.py --check    fail unless the file is what
@@ -40,6 +42,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leaderboard as lb  # noqa: E402  (this directory; dual-licensed)
+import run_manifest  # noqa: E402
 from leaderboard import Bad  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(lb.OUT), "results.json")
@@ -121,13 +124,10 @@ def inside(root: str, rel: str) -> str:
 def one_run(tree: str, run: str) -> dict:
     """{family: {arm: values}} of one run, its manifest validated and its cells hashed first."""
     path = inside(os.path.join(tree, "runs"), run)
-    manifest = os.path.join(path, "manifest.json")
-    r = subprocess.run([sys.executable, "-I", os.path.join(tree, "tools", "validate_run.py"), "manifest", manifest],
-                       capture_output=True, text=True, timeout=120, check=False)
-    if r.returncode:
-        raise Bad(f"run {run}: benchmarks' validate_run.py refuses its manifest: {(r.stdout + r.stderr).strip()[-400:]}")
-    with open(manifest, encoding="utf-8") as f:
-        m = json.load(f)
+    m = run_manifest.load_json(inside(path, "manifest.json"))
+    wrong = run_manifest.manifest_errors(m, inside(tree, "schemas"), run)
+    if wrong:
+        raise Bad(f"run {run}: its manifest is not valid: {'; '.join(wrong)[:400]}")
     text: dict[str, str] = {}
     for e in m["files"]:
         if e["kind"] != "cell":
@@ -155,12 +155,12 @@ def build(board: dict, tree: str) -> dict:
                 if not d or abs(sum(d) / len(d) - m["delta"]) > 1e-6:
                     raise Bad(f"{r['run']} {r['family']} {r['protocol']} {metric}: the seeds' mean difference is not the "
                               f"verdict's {m['delta']}")
-        with open(os.path.join(tree, "verdicts", "history.json"), encoding="utf-8") as f:
+        with open(inside(tree, "verdicts/history.json"), encoding="utf-8") as f:
             h = json.load(f)
         if h["schema_version"] != 1:
             raise Bad(f"verdicts/history.json: schema_version {h['schema_version']}, this script reads 1")
         history = [{k: row[k] for k in HISTORY} for row in h["rows"]]
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         raise Bad(f"{lb.REPO} at {board.get('commit')}: not what its schemas say ({e!r})") from None
     return {"note": NOTE, "repo": lb.REPO, "commit": board["commit"], "runs": runs, "history": history}
 
@@ -191,10 +191,16 @@ def self_test_main(d: dict) -> None:
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
             return main(list(argv)), out.getvalue()
     g = globals()
-    real = {k: g[k] for k in ("make", "OUT")}, lb.on_main
+    real = {k: g[k] for k in ("make", "OUT")}, lb.on_main, lb.OUT
     try:
         with tempfile.TemporaryDirectory() as tmp:
             g["OUT"] = path = os.path.join(tmp, "results.json")
+            lb.OUT = os.path.join(tmp, "leaderboard.json")
+
+            def pin(commit: str) -> None:
+                with open(lb.OUT, "w", encoding="utf-8") as f:
+                    json.dump({"commit": commit}, f)
+            pin(d["commit"])
             g["make"] = lambda: (render(d), d)
             assert run("--check")[0] == 1 and not os.path.exists(path), "a missing file passes, or --check writes"
             assert "written" in run()[1] and "up to date" in run()[1] and run("--check")[0] == 0
@@ -203,6 +209,9 @@ def self_test_main(d: dict) -> None:
             g["make"], lb.on_main = unreadable, lambda _name: render(d)
             code, said = run("--check")
             assert code == 0 and "NOT checked" in said and "::warning" in said, said
+            pin("b" * 40)
+            assert run("--check")[0] == 1, "main's file passes under a leaderboard that moved"
+            pin(d["commit"])
             lb.on_main = lambda _name: ""
             assert run("--check")[0] == 1 and run()[0] == 1
             # a hand edit fails, also when main has it
@@ -214,7 +223,7 @@ def self_test_main(d: dict) -> None:
             assert code == 1 and "never edit it by hand" in said, said
     finally:
         g |= real[0]
-        lb.on_main = real[1]
+        lb.on_main, lb.OUT = real[1:]
 
 
 def self_test() -> None:
@@ -223,17 +232,19 @@ def self_test() -> None:
              "##RUN## 1 aodv 80.0 1 30.0 1 5.0 1 2 3 1\n##RUN## 2 aodv 81.0 1 40.0 1 4.0 1 2 3 1\n"
              "##PERF## paper ant 1 3.5 3.6 100 2048\n##PERF## paper ant 2 3.25 3.6 100 -\n##PERF## paper all 9.9 100\n")
 
-    def tree(root: str, text: str = lines, sha: str = "", ok: bool = True, at: str = "cells/grid.txt") -> str:
-        """A benchmarks checkout of one run; its validator refuses a manifest without schema_version."""
-        for d in ("tools", "verdicts", f"runs/{b}/cells"):
+    def tree(root: str, text: str = lines, sha: str = "", at: str = "cells/grid.txt", schema: tuple = (), **kw) -> str:
+        """A benchmarks checkout of one run; `kw` changes its manifest, `schema` adds a keyword to its schema."""
+        for d in ("schemas/markers", "verdicts", f"runs/{b}/cells"):
             os.makedirs(os.path.join(root, d), exist_ok=True)
-        m = {"seeds": [1, 2], "scenarios": [{"name": "grid", "arms": ["ant", "aodv"]}],
+        m = {"schema_version": 1, "date": b[:10], "campaign": "x", "base_image": {"ref": "o/ns3:3.49-1", "digest": "d1", "ns3_version": "3.49"},
+             "campaign_image": {"ref": "o/ant:1.0-optimized", "digest": "d2"}, "modules": [{"name": "ant", "commit": a}],
+             "harness": {"module": "ant"}, "preregistration": {"url": "u"}, "markers": {"schema_version": 1}, "seeds": [1, 2], "scenarios": [{"name": "grid", "arms": ["ant", "aodv"]}],
              "files": [{"path": at, "kind": "cell", "scenario": "grid",
-                        "sha256": sha or hashlib.sha256(text.encode()).hexdigest()}, {"path": "plan.toml", "kind": "other", "sha256": "0"}]}
+                        "sha256": sha or hashlib.sha256(text.encode()).hexdigest()}, {"path": "plan.toml", "kind": "other", "sha256": "0"}]} | kw
+        rules = {"type": "object", "required": ["schema_version"], "properties": {"schema_version": {"const": 1}}} | dict(schema)
         hist = [dict.fromkeys(HISTORY) | {"p": 0.5, "delta": -1.5}]
-        for path, body in (("tools/validate_run.py", "import json, sys\nassert sys.argv[1] == 'manifest'\n"
-                            "sys.exit('schema_version' not in json.load(open(sys.argv[2])) and 'no schema_version')\n"),
-                           (f"runs/{b}/manifest.json", json.dumps(m | ({"schema_version": 1} if ok else {}))),
+        for path, body in (("schemas/manifest.schema.json", json.dumps(rules)), ("schemas/markers/v1.json", "{}"),
+                           (f"runs/{b}/manifest.json", json.dumps(m)),
                            (f"runs/{b}/cells/grid.txt", text), ("verdicts/history.json", json.dumps({"schema_version": 1, "rows": hist}))):
             with open(os.path.join(root, path), "w", encoding="utf-8") as f:
                 f.write(body)
@@ -257,13 +268,16 @@ def self_test() -> None:
         assert d["history"][0]["delta"] == -1.5 and "p" not in d["history"][0] and d["commit"] == a
         text = render(d)
         assert text == render(build(board(), tree(tmp))) and json.loads(text) == d and "[90.5, 91.5]" in text, text
-        assert "refuses its manifest" in refused(build, board(), tree(tmp, ok=False))
+        for change, why in (({"schema_version": 2}, "must be 1"), ({"campaign": "y"}, "is not <date>-<campaign>"),
+                            ({"harness": {"module": "bee"}}, "is not in modules"), ({"markers": {"schema_version": 9}}, "has no schemas/markers"),
+                            ({"schema": (("maxItems", 3),)}, "does not check: $.maxItems")):
+            assert why in refused(build, board(), tree(tmp, **change)), why
         assert "sha256" in refused(build, board(), tree(tmp, sha="0" * 64))
         assert "is not the verdict's 11" in refused(build, board(11.0), tree(tmp))
-        os.symlink(os.path.join(tmp, "tools"), os.path.join(tmp, "runs", b, "out"))
-        for at in ("../../tools/validate_run.py", "/etc/hostname", "out/validate_run.py"):
+        os.symlink(os.path.join(tmp, "schemas"), os.path.join(tmp, "runs", b, "out"))
+        for at in ("../../schemas/manifest.schema.json", "/etc/hostname", "out/manifest.schema.json"):
             assert "outside its directory" in refused(build, board(), tree(tmp, at=at)), at
-        assert "outside its directory" in refused(one_run, tmp, "../tools")
+        assert "outside its directory" in refused(one_run, tmp, "../schemas")
         assert render({"a": [-1.5] * 60 + ["x"], "b": [-1.5, None]}).endswith('"b": [-1.5, null]\n}\n'), "a long list with a word in it"
         for text, why in ((lines.replace("##RUN## 2 ant", "##RUN## 3 ant"), "has no ##RUN## row"),
                           (lines + "##RUN## 1 ant 90.5 1 10 1 2 1\n", "twice"), (lines + "##RUN## 1 ant\n", "short line"),
@@ -295,7 +309,10 @@ def main(argv: list[str]) -> int:
         print(f"results_data.py: data/results.json {'is up to date' if same else 'written'} "
               f"({len(d['runs'])} runs, at {d['commit'][:12]})")
     except lb.Bad as e:
-        if argv and isinstance(e, lb.Unreadable) and (text := lb.read(OUT)[0]) and text == lb.on_main("results.json"):
+        text, d = lb.read(OUT)
+        # what main has was checked when it merged, but only against the commit it names
+        if (argv and isinstance(e, lb.Unreadable) and text and d.get("commit") == lb.read(lb.OUT)[1].get("commit")
+                and text == lb.on_main("results.json")):
             print(f"::warning title=results data not checked::{e}", file=sys.stderr)
             print(f"results_data.py: data/results.json is the file on main, NOT checked against {lb.REPO}, which could not be read")
             return 0

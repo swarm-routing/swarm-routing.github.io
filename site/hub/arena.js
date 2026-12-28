@@ -104,7 +104,10 @@
       document.querySelectorAll('.rs-fam').forEach(function (f) { f.hidden = !f.querySelector('.rs:not([hidden])'); });
       document.getElementById('rs-say').textContent = n ? 'Showing ' + n + ' of ' + charts.length + ' charts.'
         : 'No recorded run pairs these two on that scenario.';
-      if (byHand) history.replaceState(null, '', '?' + new URLSearchParams(sels.map(function (s) { return [s.name, s.value]; })) + location.hash);
+      if (!byHand) return;
+      // the choice replaces a link to one chart, which would win over it on a reload
+      var at = location.hash && document.getElementById(location.hash.slice(1));
+      history.replaceState(null, '', '?' + new URLSearchParams(sels.map(function (s) { return [s.name, s.value]; })) + (at && at.classList.contains('rs') ? '' : location.hash));
     };
     // a link to one chart shows it, whatever the selectors would hide
     var linked = location.hash && document.getElementById(location.hash.slice(1));

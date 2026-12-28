@@ -31,6 +31,7 @@ test/protocol-module.mjs  a protocol's module in Node, one test for all four: si
 tools/llms_txt.py     /llms.txt and /llms-full.txt (llmstxt.org, #234) from the data render_hub.py reads; check_hub.py checks their site links
 tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph)
 tools/bib.py          the docs/references.bib reader, vendored from swarm-routing/.github tools/fidelity/bib.py (commit in its header)
+tools/run_manifest.py the check of a benchmark run's manifest, vendored from swarm-routing/benchmarks tools/validate_run.py (commit in its header): results_data.py runs nothing of benchmarks
 docs/references.bib   the works this site relies on (the AntHocNet paper its game implements, AntHocNet's release)
 tools/lock.py         reads/validates protocols.lock, `bump` moves an entry to a release (never backwards); tools/check_hub.py: crawls the hub pages and compares every page's top bar
 tools/check_tokens.py fails on a colour literal, a radius or a font stack outside shell/tokens.css, and on night blocks that differ (#97)

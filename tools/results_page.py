@@ -28,7 +28,8 @@ import render_hub as rh  # noqa: E402  (this directory; dual-licensed)
 E = rh.E
 RESULTS = os.path.join(rh.ROOT, "data", "results.json")
 # metric: (name, unit, the good direction of protocol minus reference)
-METRICS = {"pdr": ("Delivery", "points", 1), "delay99": ("99th-percentile delay", "ms", -1), "nrl": ("Routing load", "packets", -1)}
+METRICS = {"pdr": ("Delivery", "points", 1), "delay99": ("99th-percentile delay", "ms", -1), 
+           "nrl": ("Routing load", "packets per data packet delivered", -1)}
 W, LEFT, RIGHT, TOP, ROW = 440, 18, 18, 26, 8  # narrow: a phone shows all of it, the zero line included
 
 
@@ -250,11 +251,16 @@ measured the size of the routing state yet.</p>{costs}</section>
     return rh.page(title, desc, root, body, "", path="results/")
 
 
-def write(out: str, data: dict, board) -> None:
+def write(out: str, data: dict, board, path: str = RESULTS) -> None:
     d = os.path.join(out, "results")
     os.makedirs(d, exist_ok=True)
+    try:
+        html = results_page(board, load(board, path), data)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:  # a field gone from either file: this page says so, the rest of the hub is built
+        print(f"results_page.py: the results cannot be drawn ({e!r}); /results/ says they are not available", file=sys.stderr)
+        html = results_page(board, None, data)
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
-        f.write(results_page(board, load(board), data))
+        f.write(html)
 
 
 def self_test() -> None:
@@ -292,7 +298,17 @@ def self_test() -> None:
                 json.dump(d, f)
             assert (load(board, path) is not None) == want, d
         write(tmp, ps, None)
-        assert os.path.isfile(os.path.join(tmp, "results", "index.html"))
+        page = os.path.join(tmp, "results", "index.html")
+        assert os.path.isfile(page)
+        # what load() lets pass and the page cannot draw: a measure or a run's seeds missing
+        short = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {"pdr": [1.0, 2.0]}}}}}
+        seedless = {**board, "runs": {"r1": {k: v for k, v in board["runs"]["r1"].items() if k != "seeds"}}}
+        for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            write(tmp, ps, b, path)
+            with open(page, encoding="utf-8") as f:
+                assert ('data-results="none"' in f.read()) == want, d
     print("results_page.py self-test: ok")
 
 

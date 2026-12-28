@@ -481,6 +481,14 @@ for (const u of docsPages) {
       if (await shown() !== want) fail(`results/: chose ${want}, shown ${await shown()}`);
       await page.reload();
       if (await shown() !== want) fail(`results/: the address does not keep the choice: ${page.url()}`);
+      // a link to one chart shows it; a choice made there is kept too, not undone by the link
+      const other = await page.locator(`.rs[data-metric="pdr"][data-family="${family}"][data-a="${protocol}"]`).first().getAttribute('id');
+      await page.goto(`${base}results/#${other}`);
+      await page.reload();
+      if (!(await page.locator(`#${other}`).isVisible())) fail(`results/#${other}: the linked chart is hidden`);
+      await page.selectOption('#rs-pick select[name=metric]', 'nrl');
+      await page.reload();
+      if (await shown() !== want) fail(`results/: a choice made on a chart's link is lost on a reload: ${page.url()}`);
     }
     if (!failed) console.log(`ok: results — ${all.length} charts, a dot per seed, each with its verdict and its run's manifest; the selectors filter them`);
   } else if (leaderboard) fail('results/: data/leaderboard.json is there, yet the page has no results (python3 tools/results_data.py)');
