@@ -65,6 +65,7 @@ function box(host, rank, each, opened = () => {}) {
   const list = el('div', { id: 'find-list', className: 'find-list', role: 'listbox', 'aria-label': w.label, hidden: true });
   const form = el('form', { className: 'find', role: 'search' },
     el('label', { className: 'ahn-sr', htmlFor: 'find-q' }, w.label), input, say, list);
+  const links = [...host.childNodes];  // /search/: where to go without the box
   let on = -1;
   const options = () => [...list.querySelectorAll('[role="option"]')];
   const choose = (n) => {
@@ -90,6 +91,7 @@ function box(host, rank, each, opened = () => {}) {
     const missing = (books || []).filter((b) => b.state === 'lost').map((b) => b.name).join(', ');
     say.textContent = lost ? w.lost : q.length < 2 || !books?.length ? ''
       : [n ? w.n(n) : books.some((b) => b.state === 'loading') ? w.more : w.none, missing && w.without(missing)].filter(Boolean).join(' ');
+    if (lost) form.after(...links);
     choose(kept ? options().findIndex((o) => o.href === kept) : -1);
   }
   let later = 0;

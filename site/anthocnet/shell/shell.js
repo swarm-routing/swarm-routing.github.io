@@ -159,7 +159,8 @@ export function rank(docs, q, limit) {
     const plain = read(d.text || '');
     const low = plain.toLowerCase();
     const at = low.includes(phrase) ? low.indexOf(phrase) : low.search(words[0]) < 0 ? low.indexOf(terms[0]) : low.search(words[0]);
-    const from = at <= 40 ? 0 : plain.indexOf(' ', at - 40) + 1;  // from the start of a word
+    const word = plain.indexOf(' ', at - 40) + 1;  // from the start of a word, unless that is after the match
+    const from = at <= 40 ? 0 : word && word <= at ? word : at - 40;
     const snippet = plain.slice(from, from + 140);
     hits.push({ score, title: read(d.title), location: d.location, page: d.page, snippet });
   }
@@ -168,7 +169,9 @@ export function rank(docs, q, limit) {
 }
 
 /** Wire the top bar's search box to a dropdown of results. `open` decides
- *  what a click does (the game opens the in-game reader; pages navigate). */
+ *  what a click does (the game opens the in-game reader; pages navigate). What
+ *  is typed stays in the page: the analytics tag (tools/gtm.py) reads addresses,
+ *  so the form is never sent, and its field has no name for when this module is late. */
 export function initSearch(open) {
   const form = document.querySelector('.ahn-search');
   if (!form) return;
@@ -177,7 +180,7 @@ export function initSearch(open) {
   const list = form.querySelector('.ahn-results');
   let seq = 0;
   const hide = () => { list.hidden = true; };
-  input.addEventListener('input', async () => {
+  const draw = async () => {
     const my = ++seq;
     const q = input.value.trim();
     if (q.length < 2) { hide(); return; }
@@ -198,10 +201,12 @@ export function initSearch(open) {
       return li;
     }));
     list.hidden = false;
-  });
-  form.addEventListener('submit', (e) => {
-    const first = list.querySelector('a');
-    if (first) { e.preventDefault(); first.click(); }
+  };
+  input.addEventListener('input', draw);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (list.hidden) await draw();  // Enter before the index is here
+    if (!list.hidden) list.querySelector('a')?.click();
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { hide(); input.blur(); }
@@ -213,36 +218,10 @@ export function initSearch(open) {
   });
 }
 
-/** The no-script-friendly search page (docs/places/search.md): renders the
- *  results for ?q= into #ahn-search-page. */
-export async function initSearchPage() {
-  const host = document.getElementById('ahn-search-page');
-  const q = new URLSearchParams(location.search).get('q');
-  const form = document.querySelector('.ahn-search');
-  if (!host || !q || !form) return;
-  const root = form.dataset.root || './';
-  form.querySelector('input').value = q;
-  let hits = [];
-  try { hits = await search(root, q, 30); } catch { /* index unavailable */ }
-  const ol = document.createElement('ol');
-  for (const h of hits) {
-    const li = document.createElement('li');
-    const a = document.createElement('a');
-    a.href = `${root}docs/${h.location}`;
-    a.textContent = `${placeOf(h.location)} · ${h.title}`;
-    const p = document.createElement('div');
-    p.textContent = h.snippet;
-    li.append(a, p);
-    ol.append(li);
-  }
-  host.replaceChildren(hits.length ? ol : Object.assign(document.createElement('p'), { textContent: `Nothing matches "${q}".` }));
-}
-
 /** Everything a docs or API page needs from the shell, in one call. */
 export function initPage(onChange) {
   initBar(onChange);
   initSearch();
-  initSearchPage();
   // Scrollable tables must be reachable by keyboard (axe scrollable-region-
   // focusable): Material wraps wide tables in a scroll container.
   // Material adds the wrappers from its own script, possibly after this runs.

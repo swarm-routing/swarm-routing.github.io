@@ -280,8 +280,9 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   // an ant focused from the keyboard keeps its focus; Back returns to the list, also from the keyboard.
   const opened = () => p.locator('#inspBody .xray-bytes').waitFor({ timeout: 2000 }).then(() => true, () => false);
   await p.evaluate(() => document.getElementById('inspBody').scrollIntoView({ block: 'center' }));
-  const at = await chip.boundingBox();
-  await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  // Measured in the page: boundingBox() is null when the window is drawn anew between its two steps (6 % of calls).
+  const at = await p.evaluate(() => { const r = document.querySelector('#inspBody button.chip-btn').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await p.mouse.move(...at);
   await p.mouse.down();
   await p.waitForTimeout(1000);
   await p.mouse.up();

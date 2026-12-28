@@ -753,8 +753,14 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   if (!(await p.locator('#find-page a[href="../projects/"]').isVisible())) fail('search: /search/ without its script shows no links');
   else console.log('ok: search — /search/ without its script lists where to go');
   await p.unroute('**/arena/find.js?*');
+  await p.route('**/search.json', (r) => r.abort());
+  await p.reload();
+  await p.locator('#find-q').waitFor();
+  await p.locator('#find-page a[href="../projects/"]').waitFor({ timeout: 5000 })
+    .then(() => console.log('ok: search — /search/ without its index lists where to go'), () => fail('search: /search/ without its index shows no links'));
+  await p.unroute('**/search.json');
   // One docs index does not load: the box says which.
-  if (books) {
+  if (FILES.has('/ARA/docs/search/search_index.json')) {
     await p.route('**/ARA/docs/search/search_index.json', (r) => r.abort());
     await p.goto(`${base}search/`);
     await p.locator('#find-q').fill('pheromone');
@@ -775,6 +781,22 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     const { went, layer } = await p.evaluate(() => ({ went: window.went, layer: JSON.stringify((window.dataLayer || []).map((x) => (x.length === undefined ? x : [...x]))) }));
     if (!n || p.url() !== base + u || went.length || sent.length || /pheromone/i.test(layer)) fail(`search on /${u}: ${n} groups; what was typed left the box: ${[p.url(), ...went, ...sent, layer].join(' ')}`);
     else console.log(`ok: search on /${u} — what is typed is in no address, request or dataLayer`);
+  }
+  // The same for AntHocNet's own docs search, when nothing matches and when Enter comes before its index.
+  if (FILES.has('/AntHocNet/docs/index.html')) for (const [word, late] of [['zzqqxx', false], ['pheromone', true]]) {
+    const at = [];
+    const seen = (r) => { if (r.url().includes(word)) at.push(r.url()); };
+    p.on('request', seen);
+    if (late) await p.route('**/search_index.json', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
+    await p.goto(`${base}AntHocNet/docs/`);
+    await p.locator('#ahn-q').pressSequentially(word);
+    if (!late) await p.locator('.ahn-results small').first().waitFor();
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(1500);
+    const opened = p.url() !== `${base}AntHocNet/docs/`;
+    if (at.length || p.url().includes(word) || opened !== late) fail(`docs search "${word}"${late ? ' before its index' : ''}: at ${p.url()}; sent: ${at.join(' ') || 'nothing'}`);
+    else console.log(`ok: docs search "${word}"${late ? ' before its index, opened the first result' : ', no result'} — in no address or request`);
+    p.off('request', seen);
   }
   await p.close();
   // The game and the docs have the same bar: Search opens the box over them too.
