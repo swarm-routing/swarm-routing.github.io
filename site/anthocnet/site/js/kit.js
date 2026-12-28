@@ -82,10 +82,12 @@ export function sceneFrom(w, recorder, opts) {
   const notes = [];
   if (opts.ranges) notes.push(t('kit.oneRange', { range: w.range() }));
   if (w.areaZ() > 0 && w.channel() !== 2) notes.push(t('kit.flat'));
+  const nodes = w.nodeCount();
+  if (recorder.samples.some(({ pos }) => pos.length < 4 * nodes || pos.some((x, i) => i % 4 === 3 && x <= 0))) notes.push(t('kit.alwaysOn'));
   return {
     title: opts.title, worldId: opts.worldId, seed: opts.seed, channel: w.channel(),
     areaX: w.areaX(), areaY: w.areaY(), range: w.range(), blocksX: w.blocksX(), blocksY: w.blocksY(),
-    streetWidth: w.streetWidth(), nodeCount: w.nodeCount(), specs: Array.from(w.flowSpecs()),
+    streetWidth: w.streetWidth(), nodeCount: nodes, specs: Array.from(w.flowSpecs()),
     samples: recorder.samples, attrs: opts.attrs || '',
     published: !opts.custom && opts.seed === 1 && opts.results ? { label: opts.results.label, href: SITE + opts.results.href } : null,
     notes,

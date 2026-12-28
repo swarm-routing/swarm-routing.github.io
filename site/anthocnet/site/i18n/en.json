@@ -124,6 +124,7 @@
       "routes": "routes"
     },
     "share": "Share this run",
+    "toExperiment": "Experiment with this world",
     "restart": "Restart",
     "about": {
       "title": "How the colony routes",
@@ -229,6 +230,8 @@
       "switchedOff": "Node {n} switched off.",
       "switchedOn": "Node {n} switched on.",
       "pressRun": "Press Run to start the level.",
+      "changed": "This world was changed by a player: {n} changes, the last at {t} s.",
+      "tooChanged": "This world has more changes than a link holds (at most {n}, in the first {t} s), so the link was not made. Restart to begin again.",
       "copied": "Link copied: same world, same seed, same run."
     },
     "legend": {
@@ -1452,6 +1455,7 @@
       "published": "This is a built-in world at its default seed. The measured, multi-seed ns-3 results for its network family are on [{label}]({href})."
     },
     "oneRange": "One radio range for every node ({range} m): the per-device ranges of this world are not modelled by anthocnet-compare.",
+    "alwaysOn": "In the game some devices were built or switched off during the run; here every device is there and on from start to end.",
     "flat": "Flattened to 2-D: anthocnet-compare's trace replay is planar, so the drones' altitude is dropped.",
     "export": "Export to ns-3",
     "exportTitle": "Download this scene as an ns-3 kit: the movement trace, the flows, run.sh and a README",
@@ -1525,6 +1529,11 @@
       "leo": "A moving Walker shell of 256 satellites and ground stations; links follow the orbits."
     }
   },
+  "edits": {
+    "version": "These changes were made by a newer version of this site. Reload the page; here is the world without them.",
+    "size": "This link holds more changes than a world takes; here is the world without them.",
+    "form": "This link's changes do not fit its world; here is the world without them."
+  },
   "experiment": {
     "title": "Experiment mode — AntHocNet — Colony Arena",
     "description": "Change one AntHocNet parameter, run the same world on 20 seeds with and without it, and read the paired difference with its 95 % confidence interval.",
@@ -1560,6 +1569,10 @@
     "otherCore": "This link was made with core {theirs}; this page runs core {ours}, so the numbers may differ from the ones its author saw.",
     "otherRun": "This link was made with an earlier or later build of this site: the core is the same, but what runs it changed, so the numbers may differ from the ones its author saw.",
     "noPin": "of an unknown commit",
+    "changedWorld": "{world}, changed in free play ({n} changes)",
+    "changes": "Changed in free play: {n} changes, the last at {t} s. They are made on every seed, at the same times and places. A seed draws the rest: where the world's own devices start and how they move, where that is random, and the ants' choices.",
+    "unchange": "Use the world as it was",
+    "tooShort": "The last change comes at {t} s: give a longer simulated time.",
     "bounds": "The core accepts {min} to {max}.",
     "honest": "A result here is a hypothesis to test in ns-3, not a number to publish.",
     "result": "Result",

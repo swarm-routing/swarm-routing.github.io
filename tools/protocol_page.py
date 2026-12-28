@@ -68,13 +68,13 @@ IMPORT = "import createAntHocNet from '../anthocnet.js';"
 # What app.js looks up by id on every protocol's page: a block dropped by mistake fails here, not in a browser.
 NEEDED = ("view", "map", "world", "seed", "lang", "step", "hub", "hubPlay", "tools", "inspBody", "inspHint", "worldBlurb",
           "worldHonest", "legend", "log", "news", "toast", "clock", "stDelivered", "stDropped", "stBudget",
-          "health", "healthBar", "share", "reset", "rotL", "rotR", "zoomIn", "zoomOut", "center", "ovLinks", "ovLabels",
+          "health", "healthBar", "share", "toExperiment", "reset", "rotL", "rotR", "zoomIn", "zoomOut", "center", "ovLinks", "ovLabels",
           "logHello", "logData", "logAnts", "logRoutes", "mapTitle", "worldTitle", "menuMore", "hud", "dock", "campaign")
 TRAILS = ("ovRoute", "ovPheromone", "watch", "stRoutes")  # the controls of a page whose module reports routes
 # What experiment.js looks up by id on every protocol's page (#432); the ns-3 kit's card is AntHocNet's.
 EXPERIMENT = ("expForm", "expWorld", "expProto", "expParam", "expDoc", "expValues", "expAdd", "expAddValue", "expAddBtn",
               "expDefault", "expSeeds", "expTime", "expRun", "expStatus", "expProgress", "expHonest", "expMetrics", "expSub",
-              "expCoreNote", "expPlot", "expKey", "expTableBox", "expTable", "expLink", "expCopy", "expCsv", "expKeepSay")
+              "expCoreNote", "expChanges", "expChangesText", "expUnchange", "expPlot", "expKey", "expTableBox", "expTable", "expLink", "expCopy", "expCsv", "expKeepSay")
 # Each page a protocol gets from the shell: its file, the i18n scope of its title and description, the ids its script reads.
 PAGES = {"index": ("index.html", "ui", NEEDED), "experiment": ("experiment.html", "experiment", EXPERIMENT)}
 

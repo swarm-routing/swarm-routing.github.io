@@ -17,9 +17,10 @@ import * as kitFile from './kit.js';
 import * as protocolFile from './protocol.js';
 import * as benchFile from './bench.js';
 import * as tunablesFile from './tunables.js';
+import * as editsFile from './edits.js';
 
 const BUILD = '';
-const build = [ENGINE, LIB, ...[kitFile, protocolFile, benchFile, tunablesFile].map((f) => f.BUILD)].every((b) => b === BUILD) ? BUILD : 'mixed';
+const build = [ENGINE, LIB, ...[kitFile, protocolFile, benchFile, tunablesFile, editsFile].map((f) => f.BUILD)].every((b) => b === BUILD) ? BUILD : 'mixed';
 const send = (message) => self.postMessage({ ...message, build });
 
 async function run({ id, spec }) {
@@ -27,7 +28,7 @@ async function run({ id, spec }) {
   const t0 = performance.now();
   seedList(spec).forEach((seed, k) => {
     [null, ...spec.values].forEach((value, arm) => {
-      const cell = runWorld(M, spec.world, seed, value === null ? {} : configOf(spec, value), spec.time, PROTOCOL.antKind);
+      const cell = runWorld(M, spec.world, seed, value === null ? {} : configOf(spec, value), spec.time, PROTOCOL.antKind, 5, null, spec.changes);
       send({ type: 'cell', id, arm, k, cell });
     });
   });
@@ -52,7 +53,7 @@ function scene(M, spec, seed) {
       blocksX: w.blocksX(), blocksY: w.blocksY(), streetWidth: w.streetWidth(), nodeCount: w.nodeCount(),
       flowSpecs: Array.from(w.flowSpecs()),
     };
-  });
+  }, spec.changes);
   return { ...snap, samples: rec.samples };
 }
 
