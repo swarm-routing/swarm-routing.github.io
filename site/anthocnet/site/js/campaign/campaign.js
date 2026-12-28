@@ -185,12 +185,11 @@ export function initCampaign(pg) {
 
   // --- playing a level ----------------------------------------------------------------
   function spritesFor() {
-    const out = l2sprites(level.world.devices.map((d) => d.class));
+    const out = level.world.devices.map((d) => d.class);
     for (let k = 0; k < (run.sats?.length || 0); k++) out.push(null);  // the shell (#578)
-    for (const p of run.placed) out.push(DEVICES[p.class].sprite);
+    for (const p of run.placed) out.push(p.class);
     return out;
   }
-  const l2sprites = (classes) => classes.map((c) => DEVICES[c].sprite);
   function rings() {
     const r = level.world.devices.map((d, i) => [run.ids[i], DEVICES[d.class].range]);
     for (const p of run.placed) r.push([p.id, DEVICES[p.class].range]);

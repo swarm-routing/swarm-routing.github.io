@@ -12,6 +12,16 @@
 // Vehicle paints (decoration only, never an identity colour).
 const CAR_PAINT = ['#c0392b', '#2e5aa8', '#e8e6df', '#3f4a59', '#d9a21b', '#2f7d5b'];
 
+// Every device class of the campaign (engine.js DEVICES) has its own drawing
+// (#97), named by the class. The number is how high its aerial's tip stands
+// above the ground, in sprite units: where links and pulses attach. A class
+// placed by orbit, on the globe or in the air has its aerial at its position.
+export const DEVICE_LIFT = {
+  phone: 20, laptop: 16, pc: 21, gateway: 14, router: 26, repeater: 20, rsu: 32, sensor: 21, mast: 36, post: 27,
+  ranger: 24, rescuer: 24, nbradio: 32, car: 14, bus: 18, vehicle: 28,
+  drone: 4, satellite: 4, haps: 4, station: 4, dish: 4, radio: 4,
+};
+
 const EARTH_R = 6.371e6; // m: the globe drawn in the satellite world
 
 // One token per ant kind (#94): the sprite on the map, the legend and the
@@ -238,9 +248,19 @@ export class IsoRenderer {
   antenna(pos, i) {
     const x = pos[4 * i], y = pos[4 * i + 1], z = pos[4 * i + 2];
     const [px, py] = this.project(x, y, z);
-    const k = this.kind;
-    const lift = k === 'field' ? ((this.meta.sprites?.[i] || this.meta.sprite) === 'phone' ? 20 : 26) : k === 'city' ? 14 : 4;
+    const lift = this.kind === 'space' ? 4 : DEVICE_LIFT[this.deviceClass(i)];
     return [px, py - lift * this.spriteScale()];
+  }
+
+  /** The class node i is drawn as (a key of DEVICE_LIFT): its own in the
+   *  campaign, else the world's default body. A name without a drawing (scripts
+   *  of two releases met in one browser) gets that default too: a frame that
+   *  throws would stop the map. */
+  deviceClass(i) {
+    const own = this.meta.sprites?.[i];
+    if (Object.hasOwn(DEVICE_LIFT, own ?? '')) return own;
+    const k = this.kind;
+    return k === 'space' ? 'satellite' : k === 'sky' ? 'drone' : k === 'city' ? 'car' : this.meta.sprite === 'phone' ? 'phone' : 'router';
   }
 
   /** Node icon size: grows with zoom, within limits, so devices stay legible. */
@@ -1057,9 +1077,7 @@ export class IsoRenderer {
     const up = pos[4 * i + 3] > 0;
     const [bx, by] = this.project(x, y, this.globe ? z : 0);
     const [ax, ay] = this.antenna(pos, i);
-    const k = this.kind;
     const zs = this.spriteScale();
-    const body = up ? c.tower : c['node-off'];
     const flash = s.flash && s.flash.get(i);
     ctx.save();
     if (this.hidden(x, y, z)) ctx.globalAlpha = 0.3; // behind the Earth
@@ -1071,18 +1089,7 @@ export class IsoRenderer {
       } else this.groundDiamond(bx, by, 16 * zs, c.accent, 0.45);
     }
 
-    // #575: a device class may override the world's default body -- a
-    // roadside unit in the city, a ranger radio under the drones, a ground
-    // station under the shell. Worlds without sprites draw as before.
-    const own = this.meta.sprites?.[i];
-    if (own === 'tower' && k !== 'space') this.router(bx, by, ay, up, zs);
-    else if ((own === 'tower' || own === 'phone') && k === 'space') this.station(ax, ay, up, zs);
-    else if (own === 'drone' && k === 'space') this.drone(bx, by, ax, ay, up, zs, i);  // #585: a HAPS
-    else if (k === 'sky' && own !== 'phone') this.drone(bx, by, ax, ay, up, zs, i);
-    else if (k === 'space') this.satellite(ax, ay, up, zs);
-    else if (k === 'city') this.car(pos, i, up, zs);
-    else if ((own || this.meta.sprite) === 'phone') this.phone(bx, by, i, up, zs);
-    else this.router(bx, by, ay, up, zs);
+    this.device(this.deviceClass(i), { pos, i, bx, by, ax, ay, up, zs });
 
     // Antenna light: lit in the colour of whatever it just transmitted.
     ctx.beginPath();
@@ -1110,6 +1117,178 @@ export class IsoRenderer {
       ctx.fillText(text, tx, ty);
     }
     ctx.restore();
+  }
+
+  /** Draw one device of class `cls`: ground point (bx, by), aerial (ax, ay). */
+  device(cls, { pos, i, bx, by, ax, ay, up, zs }) {
+    switch (cls) {
+      case 'phone': return this.phone(bx, by, i, up, zs);
+      case 'laptop': return this.laptop(bx, by, up, zs);
+      case 'pc': return this.pc(bx, by, up, zs);
+      case 'gateway': return this.gateway(bx, by, ay, up, zs);
+      case 'router': return this.router(bx, by, ay, up, zs);
+      case 'repeater': return this.repeater(bx, by, ay, up, zs);
+      case 'rsu': return this.rsu(bx, by, ay, up, zs);
+      case 'sensor': return this.sensor(bx, by, ay, up, zs);
+      case 'mast': return this.mast(bx, by, ay, up, zs);
+      case 'post': return this.post(bx, by, ay, up, zs);
+      case 'ranger': case 'rescuer': case 'nbradio': return this.handset(cls, bx, by, ay, i, up, zs);
+      case 'car': return this.car(pos, i, up, zs);
+      case 'bus': return this.bus(pos, i, up, zs);
+      case 'vehicle': return this.van(pos, i, up, zs);
+      case 'drone': return this.drone(bx, by, ax, ay, up, zs, i);
+      case 'satellite': return this.satellite(ax, ay, up, zs);
+      case 'haps': return this.airship(ax, ay, up, zs);
+      case 'station': return this.station(ax, ay, up, zs);
+      case 'dish': return this.smallDish(ax, ay, up, zs);
+      case 'radio': return this.groundRadio(ax, ay, up, zs);
+      default: throw new Error(`no drawing for device class ${cls}`); // i18n-ok: a programming error, not player text
+    }
+  }
+
+  /** A filled polygon at (x, y), its points in sprite units. */
+  poly(x, y, zs, pts, fill) {
+    const { ctx } = this;
+    ctx.beginPath();
+    pts.forEach(([px, py], k) => (k ? ctx.lineTo(x + px * zs, y + py * zs) : ctx.moveTo(x + px * zs, y + py * zs)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  /** Straight strokes at (x, y): [x0, y0, x1, y1] each, in sprite units. */
+  sticks(x, y, zs, lines, width, color) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * zs;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of lines) { ctx.moveTo(x + x0 * zs, y + y0 * zs); ctx.lineTo(x + x1 * zs, y + y1 * zs); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** The three faces of a box of equipment, or grey when it is off. */
+  casing(up) {
+    const { colors: c } = this;
+    return up ? [c['bldg-top'], c['bldg-left'], c['bldg-right']] : [c['node-off'], c['node-off'], c['dev-down']];
+  }
+
+  /** An open laptop: the keyboard flat, the screen up behind it. */
+  laptop(bx, by, up, zs) {
+    const { colors: c } = this;
+    const edge = up ? c['dev-2'] : c['dev-down'];
+    this.shadowAt(bx, by, 11 * zs, 0.22);
+    this.cube(bx, by, 9 * zs, 1.4 * zs, 0, ...this.casing(up));
+    this.poly(bx, by - 1.4 * zs, zs, [[-6, 0.2], [0.4, -3], [5.2, -0.6], [-1.2, 2.6]], edge); // keys
+    this.poly(bx, by - 1.4 * zs, zs, [[-9, 0], [0, -4.5], [-1.6, -15], [-10.6, -10.5]], edge);
+    this.poly(bx, by - 1.4 * zs, zs, [[-8.4, -1.4], [-0.9, -5.2], [-2.2, -13.4], [-9.7, -9.6]], up ? c['dev-screen'] : c.shadow);
+  }
+
+  /** A desktop PC: a monitor on its foot, the case beside it. */
+  pc(bx, by, up, zs) {
+    const { colors: c } = this;
+    const edge = up ? c['dev-2'] : c['dev-down'];
+    this.shadowAt(bx, by, 12 * zs, 0.22);
+    this.sticks(bx, by, zs, [[-4, -1, -4, -6]], 2.2, edge);
+    this.poly(bx, by, zs, [[-8, 0], [-4, -2], [0, 0], [-4, 2]], edge); // foot
+    this.poly(bx, by, zs, [[-11.5, -3.5], [3, -10.7], [3, -20.2], [-11.5, -13]], edge);
+    this.poly(bx, by, zs, [[-10.3, -5.3], [1.8, -11.3], [1.8, -18.2], [-10.3, -12.2]], up ? c['dev-screen'] : c.shadow);
+    this.cube(bx + 8 * zs, by + 1 * zs, 4 * zs, 12 * zs, 0, ...this.casing(up));
+    if (up) this.poly(bx, by, zs, [[9, -8.6], [10.6, -9.4], [10.6, -8], [9, -7.2]], c.good); // power light
+  }
+
+  /** A home gateway: a flat box on the floor, two aerials at its back. */
+  gateway(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    const top = (ay - by) / zs + 1;
+    this.shadowAt(bx, by, 10 * zs, 0.22);
+    this.sticks(bx, by, zs, [[-5, -5, -7, top], [5, -5, 7, top]], 1.5, up ? c.tower : c['node-off']);
+    this.cube(bx, by, 9 * zs, 3.5 * zs, 0, ...this.casing(up));
+    if (up) this.sticks(bx, by, zs, [[2, 1.6, 2, 1.6], [4, 0.6, 4, 0.6], [6, -0.4, 6, -0.4]], 1.2, c.good);
+  }
+
+  /** A repeater: a small upright box on a short stake, one aerial. */
+  repeater(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    this.shadowAt(bx, by, 5 * zs, 0.2);
+    this.sticks(bx, by, zs, [[0, 0, 0, -5]], 2, up ? c['tower-dark'] : c['node-off']);
+    this.sticks(bx, by, zs, [[0, -13, 0, (ay - by) / zs]], 1.4, up ? c.tower : c['node-off']);
+    this.cube(bx, by, 4 * zs, 8 * zs, 5 * zs, ...this.casing(up));
+    if (up) this.sticks(bx, by, zs, [[2, -8, 2, -8]], 1.4, c.good);
+  }
+
+  /** A roadside unit: a street pole with a lamp arm, the radio box on it. */
+  rsu(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    const pole = up ? c['tower-dark'] : c['node-off'];
+    this.shadowAt(bx, by, 5 * zs, 0.2);
+    this.sticks(bx, by, zs, [[0, 0, 0, -27], [0, -26, 9, -28]], 1.8, pole);
+    this.poly(bx, by, zs, [[6, -28.4], [12, -29.6], [12, -27.6], [6, -26.4]], up ? c['window-lit'] : c['dev-down']);
+    this.sticks(bx, by, zs, [[0, -27, 0, (ay - by) / zs]], 1, up ? c.tower : c['node-off']);
+    this.cube(bx, by, 4 * zs, 6 * zs, 13 * zs, ...this.casing(up));
+  }
+
+  /** A sensor post: a stake with a small box and a tilted solar panel. */
+  sensor(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    this.shadowAt(bx, by, 5 * zs, 0.2);
+    this.sticks(bx, by, zs, [[0, 0, 0, -13]], 1.6, up ? c.trunk : c['node-off']);
+    this.sticks(bx, by, zs, [[0, -13, 0, (ay - by) / zs]], 1, up ? c.tower : c['node-off']);
+    this.cube(bx, by, 3 * zs, 4 * zs, 5 * zs, ...this.casing(up));
+    this.poly(bx, by, zs, [[-11, -11], [1, -17], [11, -13], [-1, -7]], up ? c['panel-blue'] : c['dev-down']);
+    this.sticks(bx, by, zs, [[-5, -14, 5, -10], [-6, -9, 6, -15]], 0.5, up ? c['dev-screen'] : c['node-off']);
+  }
+
+  /** A portable mast: a lattice on three legs, panels at its head. */
+  mast(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    const steel = up ? c.tower : c['node-off'];
+    const top = (ay - by) / zs, rungs = [];
+    for (let y = -8; y > top + 6; y -= 5) rungs.push([-2, y, 2, y - 5], [2, y, -2, y - 5]);
+    this.shadowAt(bx, by, 9 * zs, 0.22);
+    this.sticks(bx, by, zs, [[-1, -11, -9, 1], [1, -11, 9, 1], [0, -11, 0, 4]], 1.5, up ? c['tower-dark'] : c['node-off']);
+    this.sticks(bx, by, zs, [[-2, -8, -1, top + 1], [2, -8, 1, top + 1]], 1.2, steel);
+    this.sticks(bx, by, zs, rungs, 0.7, steel);
+    for (const x of [-5.5, 2.7]) this.poly(bx, by, zs, [[x, top + 3], [x + 2.8, top + 2], [x + 2.8, top + 10], [x, top + 11]], up ? c['bldg-top'] : c['dev-down']);
+  }
+
+  /** A command post: a ridge tent with its door open, an aerial on the ridge. */
+  post(bx, by, ay, up, zs) {
+    const { colors: c } = this;
+    const front = [[-11, 0], [-1, 5], [-6, -11]];
+    this.shadowAt(bx, by, 14 * zs, 0.22);
+    this.sticks(bx, by, zs, [[5, -16, 5, -21], [5, -21, 0, (ay - by) / zs]], 1.3, up ? c.tower : c['node-off']);
+    this.poly(bx, by, zs, [[-1, 5], [11, -1], [5, -16.5], [-6, -11]], up ? c.accent : c['node-off']); // roof
+    this.poly(bx, by, zs, front, up ? c['bldg-top'] : c['dev-down']);
+    this.poly(bx, by, zs, [[-8, 1.5], [-4, 3.5], [-6, -6]], c.shadow); // door
+  }
+
+  /** A radio carried by hand: a ranger's, plain, with a stub aerial; a
+   *  rescuer's, broad, with a carrying handle, a beacon and a bright band; a
+   *  narrowband set, broad and low, with a long whip. */
+  handset(cls, bx, by, ay, i, up, zs) {
+    const { colors: c } = this;
+    const walking = up && !this.still && (this.motion[i]?.speed || 0) > 0.05;
+    const y = by - (1 + (walking ? Math.abs(Math.sin(this.t / 140 + i)) * 2 : 0)) * zs;
+    const [wide, tall] = { ranger: [4.5, 15], rescuer: [7, 13], nbradio: [7, 10] }[cls];
+    const body = !up ? c['dev-down'] : cls === 'rescuer' ? c.reactive : cls === 'ranger' ? c['tree-dark'] : c['tower-dark'];
+    // The aerial stands on the ground point, the set beside it: links attach at its
+    // tip, which stays there while the set bobs.
+    const ax = 3 - wide;
+    bx -= ax * zs;
+    this.shadowAt(bx, by, 6 * zs, 0.22);
+    this.sticks(bx, y, zs, [[ax, -tall, ax, (ay - y) / zs + 1]], cls === 'nbradio' ? 0.9 : 2.2, up ? c.tower : c['node-off']);
+    if (cls === 'nbradio') this.sticks(bx, y, zs, [[ax, -tall, ax, -tall - 4]], 2, up ? c.tower : c['node-off']); // spring
+    this.poly(bx, y, zs, [[-wide, -tall], [wide, -tall], [wide, 0], [-wide, 0]], body);
+    this.poly(bx, y, zs, [[wide, -tall], [wide + 2, -tall - 1], [wide + 2, -1], [wide, 0]], up ? c.tower : c['node-off']);
+    this.poly(bx, y, zs, [[1.4 - wide, 1.6 - tall], [wide - 1.4, 1.6 - tall], [wide - 1.4, 5.2 - tall], [1.4 - wide, 5.2 - tall]], up ? c['dev-screen'] : c.shadow);
+    if (cls === 'rescuer') this.poly(bx, y, zs, [[3, -tall], [3.6, -tall - 4], [6.4, -tall - 4], [7, -tall]], up ? c.critical : c['node-off']); // beacon
+    if (cls === 'rescuer') this.sticks(bx, y, zs, [[-wide, -2, -wide - 3.5, -4], [-wide - 3.5, -4, -wide - 3.5, -10], [-wide - 3.5, -10, -wide, -12]], 1.4, up ? c.tower : c['node-off']); // handle
+    if (cls === 'rescuer') this.poly(bx, y, zs, [[-wide, -7.5], [wide, -7.5], [wide, -5], [-wide, -5]], up ? c['window-lit'] : c['node-off']);
+    const grille = cls === 'rescuer' ? [-3.4, -1.8] : [-5, -3.4, -1.8];
+    this.sticks(bx, y, zs, grille.map((q) => [2 - wide, q, wide - 2, q]), 0.7, c.shadow);
   }
 
   /** A mobile phone, standing: bezel with a side edge, a light screen, an
@@ -1165,13 +1344,44 @@ export class IsoRenderer {
   /** #575: a ground station on the globe: a dish on a small mast. */
   station(ax, ay, up, zs) {
     const { ctx, colors: c } = this;
-    ctx.fillStyle = up ? c.tower : c['node-off'];
+    ctx.fillStyle = up ? c.star : c['node-off']; // space is dark by day too
     ctx.fillRect(ax - 1 * zs, ay, 2 * zs, 7 * zs);
     ctx.beginPath();
     ctx.arc(ax, ay, 5 * zs, Math.PI * 1.1, Math.PI * 1.9);
     ctx.lineWidth = 2 * zs;
     ctx.strokeStyle = up ? c.accent : c['node-off'];
     ctx.stroke();
+  }
+
+  /** A small dish on the ground: a deep bowl looking straight up, its feed on
+   *  two struts. It sees only what is nearly overhead. */
+  smallDish(ax, ay, up, zs) {
+    const { ctx, colors: c } = this;
+    const steel = up ? c.star : c['node-off'];
+    this.sticks(ax, ay, zs, [[-3, 7, 0, 3], [3, 7, 0, 3], [-4, -1, 0, -7], [4, -1, 0, -7]], 1, steel);
+    ctx.beginPath(); ctx.ellipse(ax, ay - 1 * zs, 6 * zs, 5 * zs, 0, 0, Math.PI);
+    ctx.fillStyle = up ? c['bldg-left'] : c['node-off']; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(ax, ay - 1 * zs, 6 * zs, 2 * zs, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = up ? c['dev-screen'] : c['dev-down']; ctx.fill();
+  }
+
+  /** A ground radio on the globe: a guyed whip with two cross arms. */
+  groundRadio(ax, ay, up, zs) {
+    const { colors: c } = this;
+    this.sticks(ax, ay, zs, [[0, -9, -6, 7], [0, -9, 6, 7]], 0.6, up ? c.star : c['node-off']);
+    this.sticks(ax, ay, zs, [[0, 7, 0, -11], [-4, -8, 4, -8], [-3, -4.5, 3, -4.5]], 1.6, up ? c.accent : c['node-off']);
+  }
+
+  /** A high-altitude platform: an airship, solar cells on its back, tail fins. */
+  airship(ax, ay, up, zs) {
+    const { ctx, colors: c } = this;
+    const hull = up ? c['bldg-top'] : c['node-off'];
+    this.poly(ax, ay, zs, [[-9, 0], [-16, -6], [-13, 0], [-16, 6]], up ? c.accent : c['dev-down']);
+    ctx.beginPath(); ctx.ellipse(ax, ay, 13 * zs, 5.5 * zs, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = hull; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(ax, ay - 1.5 * zs, 9 * zs, 3.4 * zs, 0, Math.PI, 2 * Math.PI);
+    ctx.fillStyle = up ? c['panel-blue'] : c['dev-down']; ctx.fill();
+    this.poly(ax, ay, zs, [[-3, 5], [4, 5], [3, 8], [-2, 8]], up ? c['bldg-right'] : c['dev-down']); // gondola
   }
 
   /** A screen-space isometric cube: ground centre (cx, cy), half-width a,
@@ -1280,26 +1490,55 @@ export class IsoRenderer {
     ctx.beginPath(); ctx.ellipse(ax + 1 * zs, ay - 6 * zs, 3.4 * zs, 1.8 * zs, -0.4, 0, 2 * Math.PI); ctx.fill();
   }
 
-  /** Car: an oriented box with a glass cabin, coloured per vehicle, driving
-   *  along its heading; a shark-fin antenna on the roof. */
-  car(pos, i, up, zs) {
-    const { colors: c } = this;
+  /** The ground outline of a vehicle, half-length and half-width in sprite
+   *  units, along its heading: (from, to, side) in shares of them -> polygon. */
+  chassis(pos, i, halfL, halfW, zs) {
     const x = pos[4 * i], y = pos[4 * i + 1];
     const m = this.motion[i];
     const moved = m && (m.dx || m.dy);
     const dx = moved ? m.dx : 1, dy = moved ? m.dy : 0;
-    const L = 8 * zs / this.c, W = 4 * zs / this.c; // half-length / half-width in metres (screen-sized)
+    const L = halfL * zs / this.c, W = halfW * zs / this.c; // metres (screen-sized)
     const corner = (fl, fw) => [x + dx * L * fl - dy * W * fw, y + dy * L * fl + dx * W * fw];
     const [gx, gy] = this.project(x, y, 0);
-    this.shadowAt(gx, gy + 1, 10 * zs, 0.25);
+    this.shadowAt(gx, gy + 1, (halfL + 2) * zs, 0.25);
+    // Is it heading away from the viewer? Its front is then drawn first.
+    const away = this.depth(x + dx, y + dy) < this.depth(x, y);
+    return { gx, gy, away, part: (from, to, side) => [corner(to, side), corner(to, -side), corner(from, -side), corner(from, side)] };
+  }
+
+  /** Car: an oriented box with a glass cabin, coloured per vehicle, driving
+   *  along its heading; a shark-fin antenna on the roof. */
+  car(pos, i, up, zs) {
+    const { colors: c } = this;
+    const { gx, gy, part } = this.chassis(pos, i, 8, 4, zs);
     const paint = up ? CAR_PAINT[i % CAR_PAINT.length] : c['node-off'];
-    this.prism([corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1)], 1 * zs, 4.5 * zs, paint);
-    this.prism([corner(0.4, 0.8), corner(0.4, -0.8), corner(-0.6, -0.8), corner(-0.6, 0.8)], 4.5 * zs, 8 * zs,
-      up ? (c.night ? '#1e293b' : '#334155') : c['node-off'], paint);
-    const [ax, ay] = this.antenna(pos, i);
-    this.ctx.strokeStyle = up ? c.tower : c['node-off'];
-    this.ctx.lineWidth = 1;
-    this.ctx.beginPath(); this.ctx.moveTo(gx, gy - 9 * zs); this.ctx.lineTo(ax, ay); this.ctx.stroke();
+    this.prism(part(-1, 1, 1), 1 * zs, 4.5 * zs, paint);
+    this.prism(part(-0.6, 0.4, 0.8), 4.5 * zs, 8 * zs, up ? (c.night ? '#1e293b' : '#334155') : c['node-off'], paint);
+    this.sticks(gx, gy, zs, [[0, -9, 0, -DEVICE_LIFT.car]], 0.8, up ? c.tower : c['node-off']);
+  }
+
+  /** Bus: twice a car's length, tall, a band of windows from end to end. */
+  bus(pos, i, up, zs) {
+    const { colors: c } = this;
+    const { gx, gy, part } = this.chassis(pos, i, 16, 4.5, zs);
+    const paint = up ? c.accent : c['node-off'];
+    this.prism(part(-1, 1, 1), 1 * zs, 5.5 * zs, paint);
+    this.prism(part(-1, 1, 1), 5.5 * zs, 9.5 * zs, up ? c['dev-screen'] : c['dev-down']);
+    this.prism(part(-1, 1, 1), 9.5 * zs, 11.5 * zs, paint, up ? c['bldg-top'] : c['node-off']);
+    this.sticks(gx, gy, zs, [[0, -12, 0, -DEVICE_LIFT.bus]], 0.8, up ? c.tower : c['node-off']);
+  }
+
+  /** Relay vehicle: a van, its cab lower than the body, a mast on the roof. */
+  van(pos, i, up, zs) {
+    const { colors: c } = this;
+    const { gx, gy, away, part } = this.chassis(pos, i, 11, 4.5, zs);
+    const paint = up ? c['bldg-top'] : c['node-off'];
+    const cab = () => this.prism(part(0.45, 1, 0.95), 1 * zs, 6.5 * zs, up ? c['dev-2'] : c['dev-down']);
+    const body = () => this.prism(part(-1, 0.45, 1), 1 * zs, 11 * zs, paint);
+    // The nearer end is drawn last, so the body hides the cab when it drives away.
+    if (away) { cab(); body(); } else { body(); cab(); }
+    const top = -DEVICE_LIFT.vehicle;
+    this.sticks(gx, gy, zs, [[0, -11, 0, top], [-5, top + 3, 5, top + 3], [-5, top + 1, -5, top + 6], [5, top + 1, 5, top + 6]], 1.3, up ? c.tower : c['node-off']);
   }
 
   /** Extrude a ground polygon (world x, y) between screen heights h0 and h1. */

@@ -30,45 +30,46 @@
 import { localized, t } from '../i18n.js';
 import { applyUpgrades } from './upgrades.js';
 
-/** Device classes (#568): a radio range, a mobility and a sprite. */
+/** Device classes (#568): a radio range and a mobility. The map draws each by
+ *  its class name (iso.js `device`, #97): a new class needs its drawing there. */
 /** Their label and note are i18n keys device.<class>.{label,note} (#622). */
 export const DEVICES = Object.freeze(Object.fromEntries(Object.entries({
-  phone:    { range: 120, sprite: 'phone', moves: { kind: 1, min: 1, max: 2, pause: 10 } },
-  laptop:   { range: 180, sprite: 'laptop', moves: { kind: 1, min: 1, max: 1.5, pause: 60 } },
-  pc:       { range: 250, sprite: 'pc', moves: null },
-  router:   { range: 300, sprite: 'tower', moves: null },
-  repeater: { range: 200, sprite: 'tower', moves: null },
-  gateway:  { range: 150, sprite: 'pc', moves: null },
+  phone:    { range: 120, moves: { kind: 1, min: 1, max: 2, pause: 10 } },
+  laptop:   { range: 180, moves: { kind: 1, min: 1, max: 1.5, pause: 60 } },
+  pc:       { range: 250, moves: null },
+  router:   { range: 300, moves: null },
+  repeater: { range: 200, moves: null },
+  gateway:  { range: 150, moves: null },
   // Chapters 3-5 (#576-#578). A car drives the street grid (Manhattan); a
   // bus follows its device's route; a roadside unit stands at a corner.
-  car:      { range: 300, sprite: 'car', moves: { kind: 3, min: 10, max: 20, pause: 0 } },
-  bus:      { range: 300, sprite: 'car', moves: null, route: 8 },
-  rsu:      { range: 400, sprite: 'tower', moves: null },
+  car:      { range: 300, moves: { kind: 3, min: 10, max: 20, pause: 0 } },
+  bus:      { range: 300, moves: null, route: 8 },
+  rsu:      { range: 400, moves: null },
   // A relay drone flies a 3-D Gauss-Markov path on a battery; rangers and
   // sensor posts stand on the forest floor.
-  drone:    { range: 300, sprite: 'drone', moves: { kind: 2, min: 15, max: 0.85, pause: 0, threeD: true }, z: 120, battery: 300 },
-  ranger:   { range: 300, sprite: 'phone', moves: null },
-  sensor:   { range: 150, sprite: 'tower', moves: null },
+  drone:    { range: 300, moves: { kind: 2, min: 15, max: 0.85, pause: 0, threeD: true }, z: 120, battery: 300 },
+  ranger:   { range: 300, moves: null },
+  sensor:   { range: 150, moves: null },
   // A ground station on the globe links to satellites 25 deg above its
   // horizon; a satellite is placed on an orbit (its plane by RAAN).
-  station:  { range: 0, sprite: 'tower', moves: null, ground: 25 },
-  dish:     { range: 0, sprite: 'tower', moves: null, ground: 60 },  // a small dish: sees only near-zenith satellites
-  satellite:{ range: 0, sprite: 'satellite', moves: null, orbit: true },
+  station:  { range: 0, moves: null, ground: 25 },
+  dish:     { range: 0, moves: null, ground: 60 },  // a small dish: sees only near-zenith satellites
+  satellite:{ range: 0, moves: null, orbit: true },
   // Chapter 6 (#583). A rescuer walks the search loop its device gives it;
   // a portable mast is set down where the player puts it; the command post
   // stays put.
-  rescuer:  { range: 150, sprite: 'phone', moves: null },
-  mast:     { range: 350, sprite: 'tower', moves: null },
-  post:     { range: 300, sprite: 'pc', moves: null },
+  rescuer:  { range: 150, moves: null },
+  mast:     { range: 350, moves: null },
+  post:     { range: 300, moves: null },
   // Chapter 7 (#584). A narrowband radio reaches far at a very low rate (the
   // world's bitrate); a relay vehicle drives its device's route along the road.
-  nbradio:  { range: 600, sprite: 'phone', moves: null },
-  vehicle:  { range: 300, sprite: 'car', moves: null, route: 6 },
+  nbradio:  { range: 600, moves: null },
+  vehicle:  { range: 300, moves: null, route: 6 },
   // Chapter 8 (#585), on the mixed channel: placed on the globe by (lat, lon)
   // at `alt` metres. A HAPS reaches 450 km from 20 km up; a ground radio
   // 50 km. A ground station there also links to its neighbours (#582).
-  haps:     { range: 4.5e5, sprite: 'drone', moves: null, sphere: true, alt: 2e4 },
-  radio:    { range: 5e4, sprite: 'phone', moves: null, sphere: true, alt: 0 },
+  haps:     { range: 4.5e5, moves: null, sphere: true, alt: 2e4 },
+  radio:    { range: 5e4, moves: null, sphere: true, alt: 0 },
 }).map(([k, d]) => [k, localized(d, `device.${k}`, ['label', 'note'])])));
 
 /** Seconds of simulated time per runner step (hazards and samples land on it). */

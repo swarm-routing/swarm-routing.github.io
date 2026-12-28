@@ -12,6 +12,7 @@
 //   3b. a link whose pheromone the bench lowers gets a fainter trail;
 //   4. under prefers-reduced-motion the renderer is still and the counts
 //      still match (a still frame shows the ants; it does not drop them).
+// Then devices.mjs, on the same server: every device class has its own drawing (#97).
 // The counter is read-only: nothing in the page decides anything from it.
 //
 // Usage: node web/test/ants.test.mjs <assembled-site-root>
@@ -22,6 +23,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { blockTags } from './no-tags.mjs';
+import { checkDevices } from './devices.mjs';
+import { until } from './open-page.mjs';
 
 if (!process.argv[2]) { console.error('usage: ants.test.mjs <site-root>'); process.exit(2); }
 const root = path.resolve(process.argv[2]);  // absolute, so a relative argument works everywhere below
@@ -55,7 +58,7 @@ async function open(hash, options = {}) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + hash);
-  await p.waitForFunction(async () => !!(await import('./js/app.js')).playground.world);
+  await until(p, async () => !!(await import('./js/app.js')).playground.world);
   return [p, errors];
 }
 
@@ -207,6 +210,8 @@ const KINDS = ['reactive', 'backward', 'proactive', 'repair', 'linkfail', 'hello
   check('reduced motion: no page errors', errors.length === 0, errors.join(' | '));
   await p.close();
 }
+
+await checkDevices(browser, base, check);
 
 await browser.close();
 server.close();

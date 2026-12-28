@@ -11,7 +11,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { openPage } from './open-page.mjs';
+import { openPage, until } from './open-page.mjs';
 
 const { chromium } = createRequire(path.join(process.cwd(), 'noop.js'))('playwright-core');
 const files = {
@@ -56,6 +56,17 @@ await check('a 503 every time: fails after three attempts, naming the fault', '/
 await check('a page that never shows the button, no fault: fails at once', '/broken', 0, { ready: false, opened: 1, faults: 0, logged: 0, errors: 0 });
 await check('a missing module (404) is the site\'s own failure: fails at once', '/missing', 0, { ready: false, opened: 1, faults: 0, logged: 0, errors: 0 });
 await check('a page that never finishes loading fails, though its button shows, and the cause is named', '/slow', 0, { ready: false, opened: 1, faults: 0, logged: 0, errors: 0, navigation: true });
+{
+  // until() waits for what an async function returns; waitForFunction would stop at its promise.
+  const p = await browser.newPage();
+  await p.evaluate(() => { setTimeout(() => { globalThis.ready = true; }, 300); });
+  await until(p, async () => !!globalThis.ready);
+  const waited = await p.evaluate(() => globalThis.ready === true);
+  const gaveUp = await until(p, async () => false, { timeout: 200 }).then(() => false, () => true);
+  if (!waited || !gaveUp) failed++;
+  console.log(`${waited && gaveUp ? 'ok  ' : 'FAIL'} until waits for an async condition, and gives up at its timeout`);
+  await p.close();
+}
 await browser.close();
 server.close();
 console.log(failed ? `open-page: FAIL (${failed})` : 'open-page: PASS');

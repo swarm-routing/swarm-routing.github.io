@@ -266,7 +266,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core fonts-liberation   # the wide and the narrow font hub-smoke.mjs measures with (#602)
           node "$GITHUB_WORKSPACE/site/anthocnet/test/open-page.test.mjs"   # the live smokes reopen a page only after a server fault (#493)
           node "$GITHUB_WORKSPACE/site/anthocnet/test/smoke.mjs" "$GITHUB_WORKSPACE/_site/AntHocNet"
-          node "$GITHUB_WORKSPACE/site/anthocnet/test/ants.test.mjs" "$GITHUB_WORKSPACE/_site/AntHocNet"   # the map draws the ants the core logs (#94)
+          node "$GITHUB_WORKSPACE/site/anthocnet/test/ants.test.mjs" "$GITHUB_WORKSPACE/_site/AntHocNet"   # the map draws the ants the core logs (#94) and every device as itself (#97)
           node "$GITHUB_WORKSPACE/test/hub-smoke.mjs" "$GITHUB_WORKSPACE/_site"
           # Each other protocol's page in the game's shell (ADR-0002)
           node "$GITHUB_WORKSPACE/test/protocol-smoke.mjs" "$GITHUB_WORKSPACE/_site" ARA
