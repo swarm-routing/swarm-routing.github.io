@@ -47,11 +47,12 @@ export async function openPage(p, url, ready, { attempts = 1, pause = 20000, tim
 /** Wait until the async function `ready` returns true in page `p`. Playwright's waitForFunction does not:
  *  it takes the promise an async function returns for a true value and stops waiting at once. */
 export async function until(p, ready, { timeout = 30000, pause = 50 } = {}) {
-  let timer, over = false;
+  let timer;
+  // Raced against every answer, so it also ends the wait for one that never comes (a page whose main thread is blocked).
   const late = new Promise((_, no) => {
-    timer = setTimeout(() => { over = true; no(new Error(`until: not true after ${timeout} ms: ${ready}`)); }, timeout);
+    timer = setTimeout(() => no(new Error(`until: not true after ${timeout} ms: ${ready}`)), timeout);
   });
-  const poll = async () => { while (!over && !await p.evaluate(ready)) await p.waitForTimeout(pause); };
-  // The timer also ends the wait for an answer that never comes (a page whose main thread is blocked).
-  try { await Promise.race([poll(), late]); } finally { clearTimeout(timer); }
+  try {
+    while (!await Promise.race([p.evaluate(ready), late])) await p.waitForTimeout(pause);
+  } finally { clearTimeout(timer); }
 }
