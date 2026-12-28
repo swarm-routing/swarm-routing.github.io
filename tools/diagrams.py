@@ -5,9 +5,10 @@
 
 Every diagram is plain SVG with CSS classes only (no inline colours), so the
 site's light and dark tokens theme it. Each one is a <figure> with an SVG of
-role="img", a <title> and a <desc> for screen readers, and a caption. Ids are
-prefixed with the diagram's id, so several diagrams share a page without
-duplicate ids.
+role="img", a <title> and a <desc> for screen readers, a caption and a link to
+the drawing alone, <id>.svg beside the page, which standalone() makes from the
+page's own markup (#33). Ids are prefixed with the diagram's id, so several
+diagrams share a page without duplicate ids.
 
 Kinds: UML package diagram, UML sequence diagram (with combined fragments),
 UML class diagram, the hexagonal (ports and adapters) view, a pipeline, and
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 
 E = html.escape
 
@@ -86,7 +88,28 @@ class Diagram:
                f'<title id="{i}-title">{E(self.title)}</title><desc id="{i}-desc">{E(self.desc)}</desc>'
                f'{defs}{"".join(self.parts)}</svg>')
         cap = f"<figcaption>{self.caption}</figcaption>" if self.caption else ""
-        return f'<figure class="fig" id="{i}"><div class="fig-scroll" tabindex="0" role="group" aria-labelledby="{i}-title">{svg}</div>{cap}</figure>'
+        return (f'<figure class="fig" id="{i}"><p class="fig-cue" aria-hidden="true">Scroll →</p>'
+                f'<div class="fig-box"><div class="fig-scroll" tabindex="0" role="group" aria-labelledby="{i}-title">{svg}</div></div>{cap}'
+                f'<p class="fig-full"><a href="{i}.svg">Open full size<span class="sr">: {E(self.title)}</span></a></p></figure>')
+
+
+SVG = re.compile(r'<svg class="diagram" (viewBox="0 0 (\d+) (\d+)") (role="img" aria-labelledby="([\w-]+)-title [^"]*") .*?>(.*?)</svg>', re.DOTALL)
+
+
+def standalone(page: str, tokens: str, sheet: str) -> dict[str, str]:
+    """Every diagram of a rendered page as an SVG file of its own, by file name.
+    Outside the page there is no style sheet, so the file carries the diagram's
+    rules (`sheet`) and the tokens they use (`tokens`), day and, where the
+    visitor's system asks for it, night."""
+    rules = " ".join(re.findall(r"^(\.d-.*)$", sheet, re.MULTILINE))
+    used = set(re.findall(r"var\((--[\w-]+)\)", rules)) | {"--font", "--surface"}
+    # the day's block, then the first of the two night blocks (they are the same: tools/check_tokens.py)
+    blocks = re.findall(r"\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", tokens, flags=re.DOTALL))
+    day, night = (" ".join(f"{k}: {v};" for k, v in re.findall(r"(--[\w-]+):\s*([^;]+);", b) if k in used) for b in blocks[:2])
+    css = (f"svg {{ {day} background: var(--surface); font-family: var(--font); }} "
+           f"@media (prefers-color-scheme: dark) {{ svg {{ {night} }} }} {rules}")
+    return {f"{did}.svg": f'<svg xmlns="http://www.w3.org/2000/svg" {box} width="{w}" height="{h}" {role}><style>{css}</style>{body}</svg>\n'
+            for box, w, h, role, did, body in SVG.findall(page)}
 
 
 def clip(cx, cy, w, h, tx, ty):
