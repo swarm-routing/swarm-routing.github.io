@@ -6,14 +6,14 @@
 // and night:
 //   1. a playground world and a campaign level show the ground they should;
 //   2. any two grounds differ, and each is the same on every draw (placed by
-//      hash2, never by Math.random);
+//      hash2, never by Math.random); a flight world without a zone is a forest;
 //   3. a link's line and the pale home gateway stand out from the roofs.
 //
 // Run by ants.test.mjs, in its browser and on its server.
 import { until } from './open-page.mjs';
 
 const WORLDS = { line: 'town', manet: 'town', town: 'town', mesh: 'roofs', vanet: 'streets', fanet: 'canopy', satellite: 'orbit' };
-const LEVELS = { 1.1: 'town', 2.1: 'roofs', 3.1: 'streets', 4.1: 'canopy', 5.1: 'orbit', 6.1: 'field', 7.1: 'field', 8.1: 'orbit' };
+const LEVELS = { 1.1: 'town', 2.1: 'roofs', 3.1: 'streets', 4.1: 'canopy', 4.3: 'canopy', 5.1: 'orbit', 6.1: 'field', 7.1: 'field', 8.1: 'orbit' };
 // Two grounds differ in at least this share of the map's pixels, sky included. The
 // closest pair is the town and the plain field (2.8 %): paths and houses are thin.
 const MIN_SHARE = 0.02;
@@ -40,9 +40,10 @@ export async function checkScenery(browser, base, check) {
         canopy: { ...flat, zones: [0.5, 4, 200, 0, 600, 0, 600, 800, 200, 800] },
         orbit: { ...flat, areaX: 2.2e7, areaY: 2.2e7, channel: 2 },
       };
-      const shot = (meta) => {
+      const shot = (meta, dress) => {
         const R = new IsoRenderer(canvas);
         R.setWorld(meta);
+        if (dress) Object.defineProperty(R, 'scene', { value: dress });
         R.drawGround();
         return { scene: R.scene, px: R.ctx.getImageData(0, 0, canvas.width, canvas.height).data };
       };
@@ -59,15 +60,21 @@ export async function checkScenery(browser, base, check) {
       }
       const pairs = [];
       names.forEach((a, i) => names.slice(i + 1).forEach((b) => pairs.push([`${a}/${b}`, share(pics[a].px, pics[b].px)])));
+      // A flight world without a canopy zone (the drones' playground, level 4.3) is a
+      // forest too: against the same world on the plain field, so the sky counts for nothing.
+      const flight = { ...flat, areaZ: 120 };
+      out.forest = share(shot(flight).px, shot(flight, 'field').px);
       // The roof a device stands on, as roofs() mixes it.
       const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-      const rgb = (v) => [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16));
+      const rgb = (v) => [1, 3, 5].map((k) => Number.parseInt(v.slice(k, k + 2), 16));
       const lum = (v) => { const [x, y, z] = v.map((q) => (q /= 255) <= 0.03928 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
       const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
       const mix = (a, b, k) => a.map((q, i) => q + (b[i] - q) * k);
       const roof = mix(rgb(css('--slab-right')), rgb(css('--bldg-top')), 0.4);
       out.roofSeen = pics.roofs.px.reduce((n, _, q, d) => n + (q % 4 === 0 && roof.every((v, i) => Math.abs(v - d[q + i]) < 3) ? 1 : 0), 0) * 4 / pics.roofs.px.length;
-      out.line = contrast(rgb(css('--trail')), roof);
+      // A radio link as iso.js strokes it: --beam, see-through.
+      const link = (ground) => contrast(mix(ground, rgb(css('--beam')), matchMedia('(prefers-color-scheme: dark)').matches ? 0.45 : 0.55), ground);
+      out.line = link(roof); out.onGrass = link(rgb(css('--grass-a')));
       out.top = contrast(rgb(css('--bldg-top')), roof);
       out.pairs = pairs;
       host.remove();
@@ -93,9 +100,10 @@ export async function checkScenery(browser, base, check) {
     const near = r.pairs.filter(([, d]) => d < MIN_SHARE);
     check(`${scheme}: every world and chapter shows its own ground`, !Object.keys(shown).length && !r.wrong.length, JSON.stringify({ shown, wrong: r.wrong }));
     check(`${scheme}: any two grounds differ`, !near.length, near.map(([n, d]) => `${n} ${(100 * d).toFixed(1)} %`).join(', '));
+    check(`${scheme}: a flight world without a canopy zone is a forest`, r.forest >= MIN_SHARE, `${(100 * r.forest).toFixed(1)} % differs`);
     check(`${scheme}: a ground is the same on every draw`, !r.unstable.length, r.unstable.join(', '));
-    check(`${scheme}: a link and a pale device stand out from the roofs`, r.roofSeen > 0.05 && r.line >= 2 && r.top >= 1.2,
-      `roof seen ${r.roofSeen.toFixed(3)}, link ${r.line.toFixed(2)}:1, device ${r.top.toFixed(2)}:1`);
+    check(`${scheme}: a link and a pale device stand out from the roofs`, r.roofSeen > 0.05 && r.line >= 0.85 * r.onGrass && r.top >= 1.2,
+      `roof seen ${r.roofSeen.toFixed(3)}, link ${r.line.toFixed(2)}:1 (on grass ${r.onGrass.toFixed(2)}:1), device ${r.top.toFixed(2)}:1`);
     check(`${scheme}: no script error`, !errors.length, errors.join('; '));
     await p.close();
   }

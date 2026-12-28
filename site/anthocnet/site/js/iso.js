@@ -867,7 +867,10 @@ export class IsoRenderer {
     const scene = this.scene;
     if (scene === 'roofs') { this.roofs(); return; }
     if (scene === 'town') this.town();
-    this.undergrowth(scene, inZone);
+    // The forest: the canopy zones, or the whole ground of a flight world that
+    // has none, thinner there, as nothing weakens its radio.
+    const forest = (x, y) => scene === 'canopy' && (!zones.length || inZone(x, y));
+    this.undergrowth(forest);
 
     // Trees on a deterministic sprinkle of tiles (decoration only); dense
     // inside a canopy zone.
@@ -875,11 +878,17 @@ export class IsoRenderer {
     for (let i = 0; i < nT; i++) {
       for (let j = 0; j < nT; j++) {
         const x = (i + 0.3 + 0.4 * hash2(i, j)) * tx, y = (j + 0.3 + 0.4 * hash2(j, i)) * ty;
-        if (hash2(i + 7, j + 13) < (inZone(x, y) ? 0.8 : 0.09)) trees.push([x, y]);
+        if (hash2(i + 7, j + 13) < (inZone(x, y) ? 0.8 : forest(x, y) ? 0.25 : 0.09)) trees.push([x, y]);
       }
     }
     trees.sort((a, b) => this.depth(a[0], a[1]) - this.depth(b[0], b[1]));
-    for (const [x, y] of trees) if (scene === 'canopy' && inZone(x, y)) this.fir(x, y); else this.tree(x, y);
+    if (scene === 'canopy' && !zones.length) {  // shade under each fir, which by night is what shows the wood
+      ctx.fillStyle = c.shadow; ctx.globalAlpha = c.night ? 0.3 : 0.14;
+      const r = this.treeSize() * 1.7;
+      for (const [x, y] of trees) { const [px, py] = this.project(x, y); ctx.beginPath(); ctx.ellipse(px, py, r, r / 2, 0, 0, 2 * Math.PI); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    for (const [x, y] of trees) if (forest(x, y)) this.fir(x, y); else this.tree(x, y);
   }
 
   // --- field dressing (#97): one look per chapter, in the cached ground layer.
@@ -968,14 +977,14 @@ export class IsoRenderer {
     ctx.fillRect(px - s * 0.65, py - h * 0.45, s * 0.3, s * 0.35);
   }
 
-  /** Tufts, flowers and pebbles; under the canopy ferns and fallen logs. */
-  undergrowth(scene, inZone) {
+  /** Tufts, flowers and pebbles; in the forest ferns and fallen logs. */
+  undergrowth(forest) {
     const { ctx, colors: c, meta: { areaX: W, areaY: H } } = this;
     const s = this.treeSize() / 9;
     ctx.lineCap = 'round';
     for (let k = 0; k < 170; k++) {
       const x = W * (0.02 + 0.96 * hash2(k, 101)), y = H * (0.02 + 0.96 * hash2(k, 202)), what = hash2(k, 303);
-      const [px, py] = this.project(x, y), deep = scene === 'canopy' && inZone(x, y);
+      const [px, py] = this.project(x, y), deep = forest(x, y);
       if (deep && what > 0.85) {                                          // a fallen log
         ctx.strokeStyle = c.trunk; ctx.lineWidth = 3.4 * s;
         ctx.beginPath(); ctx.moveTo(px - 6 * s, py - 2 * s); ctx.lineTo(px + 6 * s, py + 2 * s); ctx.stroke();
