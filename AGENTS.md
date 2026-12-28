@@ -92,8 +92,10 @@ Each project page's "Cite this project" and References sections are read at
 build time from that public repository's `CITATION.cff` and
 `docs/references.bib` (at the `protocols.lock` pin, else `main`;
 `render_hub.py` fetches raw.githubusercontent.com, and a missing, empty or
-unreachable file shows no section and never fails the build). No citation
-field, reference or DOI is typed here (#103). Every repository links its page
+unreachable file shows no section and never fails the build). The DOI of the
+version shown is read from Zenodo's record in the same build; the same citation
+is in the page's head as `citation_*` tags. No citation field, reference or DOI
+is typed here (#103). Every repository links its page
 at `/projects/<id>/`: the address changes only with `swarm-routing/.github`
 (org-sync's badge, each `[settings] homepage`; swarm-routing/.github#361).
 Facts on the hub come from two places (#104). What the issues say is

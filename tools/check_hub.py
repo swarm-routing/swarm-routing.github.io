@@ -371,6 +371,8 @@ def head(p: Page, site: str, rel: str) -> list[str]:
                                            ("theme-color", p.meta.get("theme-color"))) if not ok]
     if p.meta.get("robots") == "noindex":
         return errs + (["noindex, yet a canonical link"] if p.rel.get("canonical") else [])
+    if "cite-t" in p.ids:  # a page that says how to cite a project says it to a reference manager too (#103)
+        errs += [f"a cite block, yet no {k}" for k in ("citation_title", "citation_author") if not p.meta.get(k)]
     url = address(rel)
     if p.rel.get("canonical") != url:
         errs.append(f"canonical is {p.rel.get('canonical')!r}, expected {url}")
@@ -555,7 +557,11 @@ def self_test() -> None:
         a_ok = ('<html lang="en"><title>a</title>' + hd("a/", "../") + bar("../", "../AntHocNet/", ' aria-current="page"')
                 + '<main><a href="../#m">x</a><a href="/">r</a><a href="https://e.org/">e</a></main></html>')
         # The head (#29): each tag is required, the addresses are the page's own, the image and the sitemaps are files.
-        seo = [(a_ok.replace('<meta name="description" content="d">', ""), "a/index.html: no meta description"),
+        cited = a_ok.replace("<main>", '<main id="cite-t">')
+        for tag in ("citation_title", "citation_author"):
+            cited = cited.replace("<title>a</title>", f'<title>a</title><meta name="{tag}" content="x">')
+        seo = [(cited.replace('name="citation_author"', 'name="x"'), "a/index.html: a cite block, yet no citation_author"),
+               (a_ok.replace('<meta name="description" content="d">', ""), "a/index.html: no meta description"),
                (a_ok.replace('<link rel="icon" href="../og.png">', ""), "a/index.html: no icon"),
                (a_ok.replace('<meta name="theme-color" content="c">', ""), "a/index.html: no theme-color"),
                (a_ok.replace(f'rel="canonical" href="{SITE}/a/"', f'rel="canonical" href="{SITE}/"'), "a/index.html: canonical is"),
@@ -568,6 +574,8 @@ def self_test() -> None:
                (a_ok.replace('"@type":"Thing",', ""), "a/index.html: JSON-LD without"),
                (a_ok.replace(f'"url":"{SITE}/a/"', f'"url":"{SITE}/"'), "a/index.html: JSON-LD url is"),
                (a_ok.replace("<title>a</title>", '<title>a</title><meta name="robots" content="noindex">'), "noindex, yet a canonical link")]
+        put(os.path.join("a", "index.html"), cited)
+        assert not any("citation_" in e for e in check(d)), check(d)
         for text, want in seo:
             put(os.path.join("a", "index.html"), text)
             assert any(want in e for e in check(d)), (want, check(d))

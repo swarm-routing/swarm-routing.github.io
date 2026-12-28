@@ -10,8 +10,8 @@ repository missing from it, renders "status not available" and never fails
 the build), protocols.lock (the pinned
 commits) and each project's public repository's CITATION.cff and
 docs/references.bib (fetched at the pinned commit, else at main; missing,
-empty or unreachable: no Cite or References section, never a failed build),
-writes:
+empty or unreachable: no Cite or References section, never a failed build)
+and Zenodo's record of the version it names, for that version's DOI, writes:
   <out>/index.html                 the hub: the colony map, the quest log,
                                    how the colony is built
   <out>/projects/index.html        every project, one card each
@@ -65,7 +65,7 @@ import sys
 import struct
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bib  # noqa: E402  (vendored from swarm-routing/.github tools/fidelity/bib.py)
@@ -878,6 +878,7 @@ maintainer re-plans it. The record is the <a href="{E(rm["source"])}">ROADMAP</a
 
 # -- references: each project's docs/references.bib -----------------------------------
 RAW = "https://raw.githubusercontent.com"
+ZENODO = "https://zenodo.org/api"
 ROLE_LABEL = {"implemented": "Implemented", "restates": "Restates", "compared": "Compared against",
               "dataset": "Datasets", "tool": "Software it builds on", "background": "Background"}
 
@@ -1056,17 +1057,67 @@ def cite_formats(p, cff) -> tuple[str, str]:
     return text, bibtex
 
 
-def project_cite(p, pins, data, fetch=fetch_cff) -> str:
-    """The "Cite this project" section, '' when the repository has no usable
-    CITATION.cff. Every field is the file's; a DOI is shown only when the file
-    gives one that looks like a DOI (never typed here)."""
+def fetch_versions(concept: str, version: str) -> list:
+    """Zenodo's records of one version of a work, by its concept DOI ([] when it
+    cannot be reached: a warning, never a failed build). The version is asked for
+    by name: an anonymous answer holds 25 records, and a project may have more."""
+    q = f'conceptdoi:"{concept}" AND metadata.version:("v{version}" OR "{version}")'
+    url = f"{ZENODO}/records?{urlencode({'q': q, 'all_versions': 'true', 'size': 25})}"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return json.load(r)["hits"]["hits"]
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
+        print(f"render_hub.py: warning: {url}: {e}; no version DOI shown", file=sys.stderr)
+    return []
+
+
+def version_doi(cff, versions=fetch_versions) -> str:
+    """The DOI Zenodo gave the version the file names, '' when there is none. Read
+    from the record, never from the file, whose own line for it may be an older
+    release's (#103); only an exact match of work and version counts."""
+    concept, version = cff.get("doi", ""), str(cff.get("version", ""))
+    if not concept or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", version):
+        return ""
+    for h in versions(concept, version):
+        doi = str(h.get("doi", ""))
+        if (h.get("conceptdoi") == concept and DOI_RE.fullmatch(doi)
+                and str(h.get("metadata", {}).get("version", "")).removeprefix("v") == version.removeprefix("v")):
+            return doi
+    return ""
+
+
+def read_cff(p, pins, data, fetch=fetch_cff) -> tuple[str, dict]:
+    """The ref a project's CITATION.cff is read at and its fields, {} when it has
+    no usable one. A DOI is kept only when it looks like a DOI."""
     ref = public_ref(p, pins, data, "the citation")
     cff = parse_cff(fetch(p["repo"], ref))
     if not cff.get("title") or not cff["authors"]:
-        return ""
+        return ref, {}
     if cff.get("doi") and not DOI_RE.fullmatch(cff["doi"]):
         print(f"render_hub.py: warning: {p['repo']} CITATION.cff: doi {cff['doi']!r} is not a DOI; left out", file=sys.stderr)
         del cff["doi"]
+    return ref, cff
+
+
+def citation_meta(cff) -> str:
+    """The citation_* tags a reference manager reads from a project page's <head>
+    (#103): title, each author, date and DOI, as the cite block's text has them."""
+    if not cff:
+        return ""
+    date = str(cff.get("date-released", ""))
+    tags = [("title", cff["title"])]
+    tags += [("author", a.get("name") or ", ".join(x for x in (a.get("family-names"), a.get("given-names")) if x))
+             for a in cff["authors"]]
+    tags += [("publication_date", date.replace("-", "/") if re.fullmatch(r"\d{4}-\d\d-\d\d", date) else ""),
+             ("doi", cff.get("doi", ""))]
+    return "".join(f'<meta name="citation_{k}" content="{E(v)}">\n' for k, v in tags if v)
+
+
+def project_cite(p, ref, cff, versions=fetch_versions) -> str:
+    """The "Cite this project" section from read_cff's answer, '' when it is empty.
+    Every field is the file's; the version's own DOI is Zenodo's (never typed here)."""
+    if not cff:
+        return ""
     text, bibtex = cite_formats(p, cff)
     doi = cff.get("doi", "")
     people = []
@@ -1074,10 +1125,15 @@ def project_cite(p, pins, data, fetch=fetch_cff) -> str:
         name = a.get("name") or " ".join(x for x in (a.get("given-names"), a.get("family-names")) if x)
         orcid = a.get("orcid", "")
         people.append(E(name) + (f' · <a href="{E(orcid)}">ORCID</a>' if safe_https(orcid) else ""))
+    own = version_doi(cff, versions)
+
+    def link(d):
+        return f'<a class="doi" href="https://doi.org/{E(d)}">{E(d)}</a>'
     facts = [("Version", E(str(cff.get("version", ""))) + (f" · released {E(str(cff['date-released']))}" if cff.get("date-released") else "")),
              ("Author" if len(people) == 1 else "Authors", "<br>".join(people)),
-             ("DOI", f'<a class="doi" href="https://doi.org/{E(doi)}">{E(doi)}</a>' if doi else
+             ("DOI, all versions" if own else "DOI", link(doi) if doi else
               "None: its CITATION.cff gives no DOI. Cite the repository."),
+             (f"DOI of version {E(str(cff.get('version', '')))}", link(own) if own else ""),
              ("Licence", E(", ".join(cff["license"])))]
     dl = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in facts if v)
     blob = f"https://github.com/{E(p['repo'])}/blob/{E(ref)}/CITATION.cff"
@@ -1090,8 +1146,8 @@ def project_cite(p, pins, data, fetch=fetch_cff) -> str:
             f'<h3 class="cite-h">BibTeX</h3><pre class="cite-out" tabindex="0">{E(bibtex)}</pre>'
             f'<p class="cite-acts">{copy_button(bibtex, "Copy BibTeX")}</p></div>'
             f'<dl class="cite-facts">{dl}</dl></div>'
-            f'<p class="note">Read from <a href="{blob}"><code>CITATION.cff</code></a> at {where(ref)} when this site '
-            f'was built.</p></section>\n')
+            f'<p class="note">Read from <a href="{blob}"><code>CITATION.cff</code></a> at {where(ref)}'
+            f'{", the DOI of the version from Zenodo," if own else ""} when this site was built.</p></section>\n')
 
 
 def redirect(to: str, title: str) -> str:
@@ -1233,10 +1289,12 @@ def asset(name: str) -> str:
         return f"{name}?v={hashlib.sha256(f.read()).hexdigest()[:12]}"
 
 
-def page(title: str, desc: str, root: str, body: str, active: str = "", path: str | None = None, ld: dict | None = None) -> str:
+def page(title: str, desc: str, root: str, body: str, active: str = "", path: str | None = None, ld: dict | None = None,
+         meta: str = "") -> str:
     """A page of the hub. `path` is its address under the site root ("" the hub, "pipeline/"): None is a
-    page with no address of its own. `ld` is its JSON-LD (schema.org), without @context and url."""
-    head = seo(title, desc, root, path, ld)
+    page with no address of its own. `ld` is its JSON-LD (schema.org), without @context and url;
+    `meta` is more of its <head>, ready to print."""
+    head = seo(title, desc, root, path, ld) + meta
     head += "".join(f'<link rel="stylesheet" href="{root}arena/{asset(c)}">\n' for c in ("tokens.css", "shell.css", "arena.css"))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1497,6 +1555,7 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
                     for i, (t, h) in enumerate(shown))
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>" for k, v in p["facts"])
     pin = pins.get(pid)
+    ref, cff = read_cff(p, pins, data)
     if pin:
         facts += (f'<div><dt>Pinned here</dt><dd><a href="https://github.com/{E(pin["repo"])}/commit/{E(pin["commit"])}">'
                   f'<code>{E(pin["commit"][:12])}</code></a> (protocols.lock)</dd></div>')
@@ -1565,12 +1624,12 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
 <section aria-labelledby="c-t"><h2 id="c-t">Where it sits in the colony</h2>
 {dg.org_graph(f"{pid}-org", pid if pid in dg.ORG_NODES else None, f"{E(p['name'])} and its neighbours in the organisation.")}{linked}</section>
 <section id="quests" aria-labelledby="q-t"><h2 id="q-t">Quests</h2>{quests}</section>
-{project_cite(p, pins, data)}{project_refs(p, pins, data, sink=sink)}<section aria-labelledby="r-t"><h2 id="r-t">Sources</h2><ul class="sources">{sources}</ul>
+{project_cite(p, ref, cff)}{project_refs(p, pins, data, sink=sink)}<section aria-labelledby="r-t"><h2 id="r-t">Sources</h2><ul class="sources">{sources}</ul>
 <p class="note">The status and the quests come from the repository's issues and releases{" (" + E(data["hub"]["asOf"]) + ")" if when else ""}; the other
 facts on this page are kept by hand from its <code>AGENTS.md</code> (as of {E(data['asOf'])}).</p></section>
 {ends}
 """
-    return page(f"{p['name']} — Colony Arena", p["tagline"], root, body, "projects", path=f"{PROJECTS}/{pid}/",
+    return page(f"{p['name']} — Colony Arena", p["tagline"], root, body, "projects", path=f"{PROJECTS}/{pid}/", meta=citation_meta(cff),
                 ld={"@type": "SoftwareSourceCode", "name": p["name"], "description": p["tagline"],
                     "codeRepository": f"https://github.com/{p['repo']}"})
 
@@ -2130,7 +2189,15 @@ references:
                                "orcid": "https://orcid.org/0000-0000-0000-0001"}, {"name": "The Team"}], got
     assert got["license"] == ["GPL-2.0-only", "MIT"], got
     seen.clear()
-    out = project_cite(p, pin, data, fake(cff))
+    asked = []
+
+    def zenodo(*hits):
+        return lambda *a: asked.append(a) or [{"doi": d, "conceptdoi": c, "metadata": {"version": v}} for d, c, v in hits]
+    none = zenodo()
+
+    def cite(pins, text, versions=none, q=p):
+        return project_cite(q, *read_cff(q, pins, data, fake(text)), versions)
+    out = cite(pin, cff)
     assert seen == [("swarm-routing/X", "a" * 40)], seen
     for want in ('id="cite-t"', "Joppi, Daniel Henrique; The Team (2026). Tool &lt;X&gt; for NS-3 (version 2.6.1) "
                  "[Computer software]. https://doi.org/10.5281/zenodo.123", "@software{x,", "author  = {Joppi, Daniel Henrique and {The Team}}",
@@ -2139,18 +2206,43 @@ references:
         assert want in out, (want, out)
     for absent in ("zenodo.999", "10.1007/other", "not-this", "A cited book", "Other"):
         assert absent not in out, (absent, out)
+    # the version's own DOI: Zenodo's record of that work and that version, or none
+    assert asked == [("10.5281/zenodo.123", "2.6.1")] and "<dt>DOI</dt>" in out and "DOI of version" not in out, (asked, out)
+    mine, other = ("10.5281/zenodo.130", "10.5281/zenodo.123", "v2.6.1"), ("10.5281/zenodo.131", "10.5281/zenodo.123", "v2.6.10")
+    out = cite(pin, cff, zenodo(other, ("10.5281/zenodo.132", "10.5281/zenodo.9", "v2.6.1"), mine))
+    assert ('<dt>DOI, all versions</dt><dd><a class="doi" href="https://doi.org/10.5281/zenodo.123">' in out
+            and '<dt>DOI of version 2.6.1</dt><dd><a class="doi" href="https://doi.org/10.5281/zenodo.130">' in out
+            and "zenodo.131" not in out and "zenodo.132" not in out), out
+    assert "DOI of version" not in cite(pin, cff, zenodo(other, ('10.5281/"><script>', "10.5281/zenodo.123", "2.6.1")))
+    opened = urllib.request.urlopen
+
+    def unreachable(*_a, **_k):
+        raise urllib.error.URLError("unreachable")
+    urllib.request.urlopen = unreachable
+    try:
+        assert "DOI of version" not in cite(pin, cff, fetch_versions) and 'id="cite-t"' in cite(pin, cff, fetch_versions)
+    finally:
+        urllib.request.urlopen = opened
+    # the same citation for a reference manager, in the page's <head>
+    tags = citation_meta(read_cff(p, pin, data, fake(cff))[1])
+    assert tags == ('<meta name="citation_title" content="Tool &lt;X&gt; for NS-3">\n<meta name="citation_author" content="Joppi, Daniel Henrique">\n'
+                    '<meta name="citation_author" content="The Team">\n<meta name="citation_publication_date" content="2026/10/29">\n'
+                    '<meta name="citation_doi" content="10.5281/zenodo.123">\n'), tags
+    assert citation_meta({}) == "" and tags in page("T", "d", "../", "", path="x/", meta=tags)
+    asked.clear()
     folded = parse_cff('title: >-\n  A folded\n  title\nabstract: |\n  line one\n  line two\ndoi: "10.5281/zenodo.7"  # the concept DOI\n'
                        "version: '1.0' # quoted\nauthors:\n  - name: N\n")
     assert folded["title"] == "A folded title" and folded["abstract"] == "line one\nline two", folded
     assert folded["doi"] == "10.5281/zenodo.7" and folded["version"] == "1.0" and folded["authors"] == [{"name": "N"}], folded
-    assert 'href="https://doi.org/10.5281/zenodo.7"' in project_cite(p, {}, data, fake(
-        'title: >-\n  A folded\n  title\nauthors:\n  - name: N\ndoi: "10.5281/zenodo.7"  # the concept DOI\n'))
-    unreleased = project_cite(p, {}, data, fake('title: T\nauthors:\n  - name: N\ndoi: "javascript:alert(1)"\n'))
+    assert 'href="https://doi.org/10.5281/zenodo.7"' in cite(
+        {}, 'title: >-\n  A folded\n  title\nauthors:\n  - name: N\ndoi: "10.5281/zenodo.7"  # the concept DOI\n')
+    unreleased = cite({}, 'title: T\nauthors:\n  - name: N\ndoi: "javascript:alert(1)"\n')
+    assert not asked, asked  # no version, or no DOI: nothing to ask Zenodo
     assert "None: its CITATION.cff gives no DOI" in unreleased and "https://github.com/swarm-routing/X" in unreleased and "javascript" not in unreleased, unreleased
     for empty in ("", "title: T\n", "authors:\n  - name: N\n", ": : :\n- x\n"):
-        assert project_cite(p, {}, data, fake(empty)) == "", empty
+        assert cite({}, empty) == "", empty
     try:
-        project_cite({"id": "P", "repo": "swarm-routing/P"}, {}, data, fake(cff))
+        cite({}, cff, q={"id": "P", "repo": "swarm-routing/P"})
     except SystemExit:
         pass
     else:
