@@ -168,8 +168,8 @@ async function load(cell) {
 }
 
 await initI18n();
-initPage();
 R = new IsoRenderer($('rpView'));
+initPage(() => R.refreshColors());  // the map is painted from the tokens: again when day turns to night
 addEventListener('resize', () => R.resize());
 const pick = $('rpCell');
 for (const c of CELLS) pick.append(new Option(t(`replay.names.${c.id}`), c.id));

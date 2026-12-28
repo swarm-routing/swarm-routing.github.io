@@ -930,6 +930,19 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   if (errors.length) fail(`replay: page errors: ${errors.join(' | ')}`);
   else if (!stats.startsWith('t ') && !about.includes('not been recorded')) fail(`replay: neither playing nor "not recorded" (${about.slice(0, 80)})`);
   else if (!v.length) console.log(`ok: replay — ${stats.startsWith('t ') ? 'playing the recorded manet run' : 'no trace yet, says so'}; axe clean`);
+  // The map follows the day/night button: the sky in its corner is the page's own again.
+  if (stats.startsWith('t ')) {
+    const corner = () => p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const c = document.getElementById('rpView');
+      done([...c.getContext('2d').getImageData(2, 2, 1, 1).data].slice(0, 3));
+    }))));
+    const day = await corner();
+    await p.locator('#theme').click();
+    const night = await corner();
+    const sum = (c) => c.reduce((a, b) => a + b, 0);
+    if (sum(night) < sum(day) / 2) console.log('ok: replay — the map turns to night with the page');
+    else fail(`replay: the map keeps the day's colours at night (${day} then ${night})`);
+  }
   await p.close();
 }
 
