@@ -64,6 +64,7 @@ import shutil
 import subprocess
 import sys
 import struct
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlencode, urlsplit
@@ -880,6 +881,8 @@ maintainer re-plans it. The record is the <a href="{E(rm["source"])}">ROADMAP</a
 # -- references: each project's docs/references.bib -----------------------------------
 RAW = "https://raw.githubusercontent.com"
 ZENODO = "https://zenodo.org/api"
+ZENODO_SECONDS = 150  # the most one build waits for Zenodo, all its questions together
+zenodo_waited = [0.0]  # what this build has waited so far
 ROLE_LABEL = {"implemented": "Implemented", "restates": "Restates", "compared": "Compared against",
               "dataset": "Datasets", "tool": "Software it builds on", "background": "Background"}
 
@@ -1062,20 +1065,29 @@ def fetch_versions(concept: str, version: str) -> list:
     """Zenodo's records of one version of a work, by its concept DOI ([] when it
     cannot be reached or answers in another shape: a warning, never a failed
     build). The version is asked for by name: an anonymous answer holds 25
-    records, and a project may have more. Asked twice: Zenodo is at times slow
-    to answer a question the first time."""
+    records, and a project may have more. Asked up to four times, 8 s each:
+    Zenodo at times never answers a question and then answers the same one at
+    once. All questions of a build share ZENODO_SECONDS of waiting: once they
+    are spent, the rest are not asked."""
     q = f'conceptdoi:"{concept}" AND metadata.version:("v{version}" OR "{version}")'
     url = f"{ZENODO}/records?{urlencode({'q': q, 'all_versions': 'true', 'size': 25})}"
     why = None
-    for _ in range(2):
+    for _ in range(4):
+        left = ZENODO_SECONDS - zenodo_waited[0]
+        if left <= 0:
+            why = why or f"Zenodo already took {ZENODO_SECONDS} s of this build"
+            break
+        start = time.monotonic()
         try:
-            with urllib.request.urlopen(url, timeout=15) as r:
+            with urllib.request.urlopen(url, timeout=min(8, left)) as r:
                 hits = json.load(r)["hits"]["hits"]
             if not isinstance(hits, list) or not all(isinstance(h, dict) and isinstance(h.get("metadata"), dict) for h in hits):
                 raise TypeError("not a list of records")
             return hits
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
             why = e
+        finally:
+            zenodo_waited[0] += time.monotonic() - start
     print(f"render_hub.py: warning: {url}: {why}; no version DOI shown", file=sys.stderr)
     return []
 
@@ -2241,8 +2253,14 @@ references:
         answers = [b"slow", json.dumps({"hits": {"hits": [record]}}).encode()]
         urllib.request.urlopen = lambda *_a, **_k: io.BytesIO(answers.pop(0))
         assert "DOI of version 2.6.1" in cite(pin, cff, fetch_versions) and not answers  # the second try counts
+        waits = []
+        urllib.request.urlopen = lambda *_a, timeout, **_k: waits.append(timeout) or unreachable()
+        zenodo_waited[0] = ZENODO_SECONDS - 5
+        assert "DOI of version" not in cite(pin, cff, fetch_versions) and len(waits) == 4 and max(waits) <= 5, waits
+        zenodo_waited[0] = ZENODO_SECONDS  # the build's waiting is spent: not asked, the page stays whole
+        assert 'id="cite-t"' in cite(pin, cff, fetch_versions) and len(waits) == 4, waits
     finally:
-        urllib.request.urlopen = opened
+        urllib.request.urlopen, zenodo_waited[0] = opened, 0.0
     # the same citation for a reference manager, in the page's <head>
     tags = citation_meta(read_cff(p, pin, data, fake(cff))[1])
     assert tags == ('<meta name="citation_title" content="Tool &lt;X&gt; for NS-3">\n<meta name="citation_author" content="Joppi, Daniel Henrique">\n'
