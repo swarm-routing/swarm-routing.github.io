@@ -43,3 +43,13 @@ export async function openPage(p, url, ready, { attempts = 1, pause = 20000, tim
     p.off('requestfailed', onFailed);
   }
 }
+
+/** Wait until the async function `ready` returns true in page `p`. Playwright's waitForFunction does not:
+ *  it takes the promise an async function returns for a true value and stops waiting at once. */
+export async function until(p, ready, { timeout = 30000, pause = 50 } = {}) {
+  const end = Date.now() + timeout;
+  while (!await p.evaluate(ready)) {
+    if (Date.now() > end) throw new Error(`until: not true after ${timeout} ms: ${ready}`);
+    await p.waitForTimeout(pause);
+  }
+}

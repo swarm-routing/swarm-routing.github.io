@@ -11,6 +11,7 @@
 //   5. a campaign level hands the map its devices' classes, placed ones included.
 //
 // Run by ants.test.mjs, in its browser and on its server.
+import { until } from './open-page.mjs';
 
 // Two outlines this many CSS pixels apart are two different things on the map;
 // the drawings cover 150 to 700 of them.
@@ -23,7 +24,7 @@ export async function checkDevices(browser, base, check) {
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(base);
-    await p.waitForFunction(async () => !!(await import('./js/app.js')).playground.world);
+    await until(p, async () => !!(await import('./js/app.js')).playground.world);
     const r = await p.evaluate(async () => {
       const { IsoRenderer, DEVICE_LIFT } = await import('./js/iso.js');
       const { DEVICES } = await import('./js/campaign/engine.js');
@@ -33,13 +34,14 @@ export async function checkDevices(browser, base, check) {
       // Without shadowAt: the ellipse on the ground says nothing about the device.
       R.shadowAt = () => {};
       const air = new Set(['drone', 'satellite', 'haps', 'station', 'dish', 'radio']);
-      const shot = (cls, up) => {
+      const shot = (cls, up, step = null) => {
         R.setWorld({ areaX: 100, areaY: 100, areaZ: 0, channel: 0, range: 0, zones: [], sprites: [cls] });
         canvas.width = canvas.height = SIZE; // setWorld fitted it to a page it is not on
         R.zoom = 1; R.c = 1; R.ox = GX; R.oy = GY;
         R.project = (x, y, z = 0) => [GX + (x - y) / Math.SQRT2, GY + (x + y) / Math.SQRT2 / 2 - z];
         R.ctx.setTransform(1, 0, 0, 1, 0, 0);
         R.ctx.clearRect(0, 0, SIZE, SIZE);
+        if (step !== null) { R.motion = [{ dx: 1, dy: 0, speed: 1 }]; R.t = step; }
         const pos = new Float64Array([0, 0, 0, up ? 1 : 0]);
         const [bx, by] = R.project(0, 0), [ax, ay] = R.antenna(pos, 0);
         R.device(cls, { pos, i: 0, bx, by, ax, ay, up, zs: R.spriteScale() });
@@ -57,17 +59,44 @@ export async function checkDevices(browser, base, check) {
       for (const n of names) {
         try { up[n] = shot(n, true); } catch (e) { out.missing.push(`${n}: ${e.message}`); continue; }
         const down = shot(n, false).px;
-        let area = 0, changed = 0;
+        let area = 0, changed = 0, offArea = 0, lit = 0;
         for (let q = 0; q < SIZE * SIZE; q++) {
           if (up[n].px[4 * q + 3] > 96) area++;
           if ([0, 1, 2, 3].some((k) => Math.abs(up[n].px[4 * q + k] - down[4 * q + k]) > 24)) changed++;
+          // Off is grey and dark: neither a strong colour nor a bright casing or screen
+          // (a quarter may be: the phone keeps its light rim).
+          if (down[4 * q + 3] > 96) {
+            const rgb = [0, 1, 2].map((k) => down[4 * q + k]), hi = Math.max(...rgb);
+            offArea++;
+            if (hi - Math.min(...rgb) > 40 || hi > 190) lit++;
+          }
         }
         out.sizes[n] = area;
         if (area < 50) out.missing.push(`${n}: ${area} pixels drawn`);
+        if (lit > offArea / 4) out.off.push(`${n} (${lit} of ${offArea} pixels still lit)`);
         if (changed < area / 4) out.off.push(`${n} (${changed} of ${area})`);
         if (!air.has(n) && Math.abs(up[n].top - up[n].ay) > 4) out.reach.push(`${n}: top ${up[n].top}, links at ${up[n].ay}`);
         if (up[n].edge) out.cut.push(n);
       }
+      // A carried radio's topmost pixels are its aerial's tip: over the ground point, at the
+      // links' height, for any phase of the walk.
+      out.tips = [];
+      for (const n of ['ranger', 'rescuer', 'nbradio']) for (const t of [null, 0, 110, 220, 330]) {
+        const { px, top, ay } = shot(n, true, t);
+        const xs = [];
+        for (let x = 0; x < SIZE; x++) if (px[4 * (top * SIZE + x) + 3] > 96) xs.push(x + 0.5);
+        const x = xs.reduce((a, b) => a + b, 0) / xs.length;
+        if (Math.abs(x - GX) > 1.5 || Math.abs(top - ay) > 2.5) out.tips.push(`${n} at step ${t}: tip ${x},${top}, links ${GX},${ay}`);
+      }
+      R.setWorld({ areaX: 100, areaY: 100, areaZ: 0, channel: 0, range: 0, zones: [], sprite: 'phone', sprites: ['tower'] });
+      out.unknown = R.deviceClass(0);
+      // The view turned so that the heading of a vehicle that has not moved yet, (1, 0),
+      // points away: parked, the van looks as it does driving that way.
+      const depth = R.depth;
+      R.depth = (x, y) => -(x + y);
+      const parked = shot('vehicle', true).px, driving = shot('vehicle', true, 0).px;
+      out.parked = parked.every((v, q) => v === driving[q]);
+      R.depth = depth;
       const drawn = Object.keys(up);
       let least = Infinity;
       drawn.forEach((a, i) => drawn.slice(i + 1).forEach((b) => {
@@ -83,9 +112,12 @@ export async function checkDevices(browser, base, check) {
     const unmatched = [...r.names.filter((n) => !r.lifts.includes(n)), ...r.lifts.filter((n) => !r.names.includes(n))];
     check(`${scheme}: the aerial heights name the same classes`, !unmatched.length, `only on one side: ${unmatched}`);
     check(`${scheme}: no two share an outline (nearest: ${r.nearest} px)`, !close.length, close.join('; '));
-    check(`${scheme}: a device that is off looks off`, !r.off.length, r.off.join('; '));
+    check(`${scheme}: a device that is off is grey and dark`, !r.off.length, r.off.join('; '));
     check(`${scheme}: links attach to the top of a device on the ground`, !r.reach.length, r.reach.join('; '));
     check(`${scheme}: every drawing fits its box`, !r.cut.length, r.cut.join('; '));
+    check(`${scheme}: a radio's aerial ends where its links attach, standing or walking`, !r.tips.length, r.tips.join('; '));
+    check(`${scheme}: a name with no drawing gets the world's default`, r.unknown === 'phone', r.unknown);
+    check(`${scheme}: a parked relay vehicle is drawn in the same order as a driving one`, r.parked);
     if (errors.length) check(`${scheme}: page errors`, false, errors.join(' | '));
     await p.close();
   }
@@ -98,7 +130,7 @@ export async function checkDevices(browser, base, check) {
     await start.waitFor({ timeout: 15000 });
     await start.click();
     const classes = () => p.evaluate(async () => (await import('./js/app.js')).playground.renderer.meta.sprites || []);
-    await p.waitForFunction(async () => ((await import('./js/app.js')).playground.renderer.meta?.sprites || []).length > 0);
+    await until(p, async () => ((await import('./js/app.js')).playground.renderer.meta?.sprites || []).length > 0);
     const before = await classes();
     await p.locator('.dock-btn').first().click();
     await p.locator('#map').focus();

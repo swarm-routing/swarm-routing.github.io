@@ -24,6 +24,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { blockTags } from './no-tags.mjs';
 import { checkDevices } from './devices.mjs';
+import { until } from './open-page.mjs';
 
 if (!process.argv[2]) { console.error('usage: ants.test.mjs <site-root>'); process.exit(2); }
 const root = path.resolve(process.argv[2]);  // absolute, so a relative argument works everywhere below
@@ -57,7 +58,7 @@ async function open(hash, options = {}) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + hash);
-  await p.waitForFunction(async () => !!(await import('./js/app.js')).playground.world);
+  await until(p, async () => !!(await import('./js/app.js')).playground.world);
   return [p, errors];
 }
 

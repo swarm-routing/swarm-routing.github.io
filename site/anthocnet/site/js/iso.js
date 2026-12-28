@@ -253,10 +253,12 @@ export class IsoRenderer {
   }
 
   /** The class node i is drawn as (a key of DEVICE_LIFT): its own in the
-   *  campaign, else the world's default body. */
+   *  campaign, else the world's default body. A name without a drawing (scripts
+   *  of two releases met in one browser) gets that default too: a frame that
+   *  throws would stop the map. */
   deviceClass(i) {
     const own = this.meta.sprites?.[i];
-    if (own) return own;
+    if (Object.hasOwn(DEVICE_LIFT, own ?? '')) return own;
     const k = this.kind;
     return k === 'space' ? 'satellite' : k === 'sky' ? 'drone' : k === 'city' ? 'car' : this.meta.sprite === 'phone' ? 'phone' : 'router';
   }
@@ -1268,13 +1270,16 @@ export class IsoRenderer {
    *  narrowband set, broad and low, with a long whip. */
   handset(cls, bx, by, ay, i, up, zs) {
     const { colors: c } = this;
-    this.shadowAt(bx, by, 6 * zs, 0.22);
     const walking = up && !this.still && (this.motion[i]?.speed || 0) > 0.05;
     const y = by - (1 + (walking ? Math.abs(Math.sin(this.t / 140 + i)) * 2 : 0)) * zs;
     const [wide, tall] = { ranger: [4.5, 15], rescuer: [7, 13], nbradio: [7, 10] }[cls];
     const body = !up ? c['dev-down'] : cls === 'rescuer' ? c.reactive : cls === 'ranger' ? c['tree-dark'] : c['tower-dark'];
-    const ax = 3 - wide, top = (ay - by) / zs;
-    this.sticks(bx, y, zs, [[ax, -tall, ax, top + 2]], cls === 'nbradio' ? 0.9 : 2.2, up ? c.tower : c['node-off']);
+    // The aerial stands on the ground point, the set beside it: links attach at its
+    // tip, which stays there while the set bobs.
+    const ax = 3 - wide;
+    bx -= ax * zs;
+    this.shadowAt(bx, by, 6 * zs, 0.22);
+    this.sticks(bx, y, zs, [[ax, -tall, ax, (ay - y) / zs + 1]], cls === 'nbradio' ? 0.9 : 2.2, up ? c.tower : c['node-off']);
     if (cls === 'nbradio') this.sticks(bx, y, zs, [[ax, -tall, ax, -tall - 4]], 2, up ? c.tower : c['node-off']); // spring
     this.poly(bx, y, zs, [[-wide, -tall], [wide, -tall], [wide, 0], [-wide, 0]], body);
     this.poly(bx, y, zs, [[wide, -tall], [wide + 2, -tall - 1], [wide + 2, -1], [wide, 0]], up ? c.tower : c['node-off']);
@@ -1496,7 +1501,9 @@ export class IsoRenderer {
     const corner = (fl, fw) => [x + dx * L * fl - dy * W * fw, y + dy * L * fl + dx * W * fw];
     const [gx, gy] = this.project(x, y, 0);
     this.shadowAt(gx, gy + 1, (halfL + 2) * zs, 0.25);
-    return { gx, gy, part: (from, to, side) => [corner(to, side), corner(to, -side), corner(from, -side), corner(from, side)] };
+    // Is it heading away from the viewer? Its front is then drawn first.
+    const away = this.depth(x + dx, y + dy) < this.depth(x, y);
+    return { gx, gy, away, part: (from, to, side) => [corner(to, side), corner(to, -side), corner(from, -side), corner(from, side)] };
   }
 
   /** Car: an oriented box with a glass cabin, coloured per vehicle, driving
@@ -1524,13 +1531,11 @@ export class IsoRenderer {
   /** Relay vehicle: a van, its cab lower than the body, a mast on the roof. */
   van(pos, i, up, zs) {
     const { colors: c } = this;
-    const { gx, gy, part } = this.chassis(pos, i, 11, 4.5, zs);
+    const { gx, gy, away, part } = this.chassis(pos, i, 11, 4.5, zs);
     const paint = up ? c['bldg-top'] : c['node-off'];
     const cab = () => this.prism(part(0.45, 1, 0.95), 1 * zs, 6.5 * zs, up ? c['dev-2'] : c['dev-down']);
     const body = () => this.prism(part(-1, 0.45, 1), 1 * zs, 11 * zs, paint);
     // The nearer end is drawn last, so the body hides the cab when it drives away.
-    const m = this.motion[i];
-    const away = m && (m.dx || m.dy) && this.depth(pos[4 * i] + m.dx, pos[4 * i + 1] + m.dy) < this.depth(pos[4 * i], pos[4 * i + 1]);
     if (away) { cab(); body(); } else { body(); cab(); }
     const top = -DEVICE_LIFT.vehicle;
     this.sticks(gx, gy, zs, [[0, -11, 0, top], [-5, top + 3, 5, top + 3], [-5, top + 1, -5, top + 6], [5, top + 1, 5, top + 6]], 1.3, up ? c.tower : c['node-off']);
