@@ -121,14 +121,16 @@ def inside(root: str, rel: str) -> str:
     return path
 
 
-def one_run(tree: str, run: str) -> dict:
-    """{family: {arm: values}} of one run, its manifest validated and its cells hashed first."""
+def one_run(tree: str, run: str, seeds: list) -> dict:
+    """{family: {arm: values}} of one run, its manifest validated and its cells hashed first; `seeds` label the values."""
     path = inside(os.path.join(tree, "runs"), run)
     with open(inside(path, "manifest.json"), encoding="utf-8") as f:
         m = json.load(f)
     wrong = run_manifest.manifest_errors(m, run)
     if wrong:
         raise Bad(f"run {run}: its manifest is not valid: {'; '.join(wrong)[:400]}")
+    if seeds != m["seeds"]:
+        raise Bad(f"run {run}: the seeds data/leaderboard.json names are not the manifest's, in its order")
     text: dict[str, str] = {}
     for e in m["files"]:
         if e["kind"] != "cell":
@@ -147,7 +149,7 @@ def one_run(tree: str, run: str) -> dict:
 def build(board: dict, tree: str) -> dict:
     """The file's content for the leaderboard `board`, from benchmarks' `tree` at its commit."""
     try:
-        runs = {name: one_run(tree, name) for name in sorted(board["runs"])}
+        runs = {name: one_run(tree, name, board["runs"][name]["seeds"]) for name in sorted(board["runs"])}
         for r in board["rows"]:
             arms = runs[r["run"]][r["family"]]
             for metric, m in r["metrics"].items():
@@ -255,7 +257,7 @@ def self_test() -> None:
 
     def board(pdr=10.5):
         m = {"pdr": {"delta": pdr}, "delay99": {"delta": -20.0}, "nrl": {"delta": -2.25}}  # delay99: seed 2 measured nothing
-        return {"commit": a, "runs": {b: {}}, "rows": [{"run": b, "family": "grid", "protocol": "ant", "reference": "aodv", "metrics": m}]}
+        return {"commit": a, "runs": {b: {"seeds": [1, 2]}}, "rows": [{"run": b, "family": "grid", "protocol": "ant", "reference": "aodv", "metrics": m}]}
 
     def refused(f, *args) -> str:
         try:
@@ -274,6 +276,7 @@ def self_test() -> None:
         assert text == render(build(board(), tree(tmp))) and json.loads(text) == d and "[90.5, 91.5]" in text, text
         for change, why in (({"schema_version": 2}, "must be 1"), ({"campaign": "y"}, "is not <date>-<campaign>"),
                             ({"harness": {"program": "run", "module": "bee"}}, "is not in modules"), ({"markers": {"schema_version": 2}}, "has no schemas/markers"),
+                            ({"seeds": [2, 1]}, "not the manifest's, in its order"), ({"seeds": [1, 2, 3]}, "not the manifest's, in its order"),
                             ({"new": 1}, "unknown field 'new'"), ({"at": "../../verdicts/history.json"}, "does not match")):
             assert why in refused(build, board(), tree(tmp, **change)), why
         assert "sha256" in refused(build, board(), tree(tmp, sha="0" * 64))
@@ -281,7 +284,7 @@ def self_test() -> None:
         os.symlink(os.path.join(tmp, "verdicts"), os.path.join(tmp, "runs", b, "out"))
         assert "outside its directory" in refused(build, board(), tree(tmp, at="out/history.json")), "a link that leads out of the run"
         for path in ("../verdicts", "/etc/hostname"):
-            assert "outside its directory" in refused(one_run, tmp, path), path
+            assert "outside its directory" in refused(one_run, tmp, path, [1, 2]), path
         assert render({"a": [-1.5] * 60 + ["x"], "b": [-1.5, None]}).endswith('"b": [-1.5, null]\n}\n'), "a long list with a word in it"
         for text, why in ((lines.replace("##RUN## 2 ant", "##RUN## 3 ant"), "has no ##RUN## row"),
                           (lines + "##RUN## 1 ant 90.5 1 10 1 2 1\n", "twice"), (lines + "##RUN## 1 ant\n", "short line"),

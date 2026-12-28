@@ -98,7 +98,7 @@ def strip(cid: str, a: str, b: str, metric: str, m: dict, seeds: list, ds: list,
     places = max(0, -int(f"{k:e}".split("e")[1]))
     grid = "".join(f'<path class="rs-grid" d="M{x(t)} {TOP}V{base + 26}"/><text class="rs-tick" x="{x(t)}" y="{base + 42}">'
                    f'{"0" if abs(t) < k / 2 else f"{t:+,.{places}f}"}</text>' for t in ticks)
-    dots = "".join(f'<circle class="rs-dot" cx="{x(d)}" cy="{TOP + ROW * n + 5}" r="4"><title>seed {s}: {signed(d)} {unit}</title></circle>'
+    dots = "".join(f'<circle class="rs-dot" cx="{x(d)}" cy="{TOP + ROW * n + 5}" r="4"><title>seed {E(str(s))}: {signed(d)} {unit}</title></circle>'
                    for n, (s, d) in enumerate(zip(seeds, ds, strict=True)) if d is not None)
     worse, better = ("worse", "better") if good > 0 else ("better", "worse")
     zero = x(0)
@@ -166,7 +166,7 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
                 cid = re.sub(r"[^\w-]", "-", f'{fam}-{k}-{r["protocol"]}-{r["reference"]}')
                 cls, words = rh.VERDICT[r["verdict"]]
                 img = run["campaign_image"]["digest"]
-                table = "".join(f'<tr><th scope="row">{s}</th><td>{num(p)}</td><td>{num(q)}</td><td>{signed(d)}</td></tr>' for s, p, q, d in
+                table = "".join(f'<tr><th scope="row">{E(str(s))}</th><td>{num(p)}</td><td>{num(q)}</td><td>{signed(d)}</td></tr>' for s, p, q, d in
                                 zip(run["seeds"], arms[r["protocol"]][k], arms[r["reference"]][k], ds, strict=True))
                 label = f' <span class="img-sub">{E(r["label"])}</span>' if r["label"] else ""
                 parts.append(f"""<article class="fig rs" id="{cid}" data-family="{E(fam)}" data-metric="{k}" data-a="{E(r["protocol"])}" data-b="{E(r["reference"])}">
@@ -175,7 +175,7 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
 {"Higher" if good > 0 else "Lower"} is better. All three measures together:
 <span class="chip {cls}">{E(words)}</span> <code class="rs-v">{E(r["verdict"])}</code></p>
 {strip(cid, a, b, k, m, run["seeds"], ds, ext)}
-<p class="note">{rh.plural(r["n"], "paired seed")} · ns-3 {E(r["ns3_version"])} · image <code title="{E(img)}">{E(img[:19])}…</code> ·
+<p class="note">{E(rh.plural(r["n"], "paired seed"))} · ns-3 {E(r["ns3_version"])} · image <code title="{E(img)}">{E(img[:19])}…</code> ·
 run {manifest(r["run"])}</p>
 <details><summary>The values, seed by seed</summary><div class="table-scroll" tabindex="0" role="group" aria-label="{E(a)} and {E(b)}, {E(name.lower())}, by seed">
 <table class="tree rs-n"><thead><tr><th scope="col">Seed</th><th scope="col">{E(a)}</th><th scope="col">{E(b)}</th><th scope="col">Difference</th></tr></thead>
@@ -256,7 +256,7 @@ def write(out: str, data: dict, board, path: str = RESULTS) -> None:
     os.makedirs(d, exist_ok=True)
     try:
         html = results_page(board, load(board, path), data)
-    except (KeyError, TypeError, ValueError, AttributeError) as e:  # a field gone from either file: this page says so, the rest of the hub is built
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as e:  # a field gone from either file, a number no float holds: this page says so, the rest of the hub is built
         print(f"results_page.py: the results cannot be drawn ({e!r}); /results/ says they are not available", file=sys.stderr)
         html = results_page(board, None, data)
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
@@ -284,6 +284,9 @@ def self_test() -> None:
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 4 and out.count("2 paired seeds") == 3, "provenance on every chart"
     assert "<strong>0.3000</strong>" in out and "0.2000 to 0.4000" in out and "<strong>2.0</strong>" in out, "cost: median and range"
     assert "superseded" in out and "ns-3 3.48" in out and out.count("better →") + out.count("← better") == 3, out
+    marked = {**board, "rows": [{**board["rows"][0], "n": "<b>"}], "runs": {"r1": {**board["runs"]["r1"], "seeds": ["<script>", 8]}}}
+    text = results_page(marked, res, ps)
+    assert "<b>" not in text and text.count("&lt;script&gt;") == 6 and text.count("<script") == out.count("<script"), "a label is text, never markup"
     bare = {**res, "runs": {"r1": {"static-mesh": {k: {x: y for x, y in v.items() if x in METRICS} for k, v in vals.items()}}}}
     assert "No recorded run measured its cost yet" in results_page(board, bare, ps)
     empty = results_page({**board, "rows": [], "runs": {}}, {"commit": c, "runs": {}, "history": []}, ps)
@@ -302,13 +305,14 @@ def self_test() -> None:
         assert os.path.isfile(page)
         # what load() lets pass and the page cannot draw: a measure or a run's seeds missing
         short = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {"pdr": [1.0, 2.0]}}}}}
+        huge = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {**vals["ant"], "nrl": [10**400, 1]}}}}}  # no float holds it
         seedless = {**board, "runs": {"r1": {k: v for k, v in board["runs"]["r1"].items() if k != "seeds"}}}
-        for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True)):
+        for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True), (board, huge, True)):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             write(tmp, ps, b, path)
             with open(page, encoding="utf-8") as f:
-                assert ('data-results="none"' in f.read()) == want, d
+                assert ('data-results="none"' in f.read()) == want, str(d)[:400]
     print("results_page.py self-test: ok")
 
 
