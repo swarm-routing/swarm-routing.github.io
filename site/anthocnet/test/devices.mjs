@@ -138,6 +138,19 @@ export async function checkDevices(browser, base, check) {
     const after = await classes();
     check('level 6.1 draws a command post and rescuers', before.includes('post') && before.includes('rescuer'), before.join());
     check('a mast the player sets down is drawn as one', after.length === before.length + 1 && after.at(-1) === 'mast', after.join());
+    // A browser that lost the connection during a deploy can pair this renderer with the level
+    // files its service worker kept from the release before, which name the drawings 'tower',
+    // 'phone', ...: the map must go on, with the default for a name it does not know.
+    const drawn = await p.evaluate(async () => {
+      const { playground } = await import('./js/app.js');
+      const R = playground.renderer, draw = R.draw.bind(R);
+      let n = 0;
+      R.draw = (frame) => { draw(frame); n++; };
+      R.meta.sprites = R.meta.sprites.map((_, i) => ['tower', 'constructor', null, 'phone'][i % 4]);
+      await new Promise((done) => setTimeout(done, 500));
+      return n;
+    });
+    check('the map goes on with level files of an older release', drawn > 1, `${drawn} frames`);
     await p.close();
   }
 }
