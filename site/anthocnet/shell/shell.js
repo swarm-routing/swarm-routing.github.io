@@ -73,7 +73,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 function initFind() {
   const link = document.querySelector('.ahn-find');
   if (!link) return;
-  const open = () => import(new URL('../arena/find.js', link.href)).then((m) => m.openFind(), () => location.assign(link.href));
+  const open = () => { import(new URL('../arena/find.js', link.href)).then((m) => m.openFind()).catch(() => location.assign(link.href)); };
   link.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();

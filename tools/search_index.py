@@ -94,7 +94,12 @@ def squeeze(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def read(path: str) -> Sections:
+def read(out: str, at: str) -> Sections:
+    """The page at the address `at` of the site in `out`, and nothing outside it."""
+    root = os.path.realpath(out)
+    path = os.path.realpath(os.path.join(root, at, "index.html") if at.endswith("/") or not at else os.path.join(root, at))
+    if not path.startswith(root + os.sep):
+        raise SystemExit(f"search_index.py: {at} is not in the site")
     p = Sections()
     with open(path, encoding="utf-8") as f:
         p.feed(f.read())
@@ -115,12 +120,12 @@ def index(out: str, own, others, books) -> dict:
     """Write /search.json: `own` and `others` are addresses under the site root, `books` (name, address) pairs."""
     docs = []
     for at in own:
-        found = entries(read(os.path.join(out, at, "index.html")), at)
+        found = entries(read(out, at), at)
         if not found:
             raise SystemExit(f"search_index.py: /{at} has no heading with an id, so nothing to find on it")
         docs += found
     for at in others:
-        p = read(os.path.join(out, at, "index.html") if at.endswith("/") else os.path.join(out, at))
+        p = read(out, at)
         docs.append({"location": at, "title": p.title, "page": p.title, "text": squeeze(p.description)})
     data = {"docs": docs, "books": [{"name": n, "at": a} for n, a in books]}
     with open(os.path.join(out, NAME), "w", encoding="utf-8") as f:
@@ -153,12 +158,13 @@ def self_test() -> None:
         assert 0 < size(os.path.join(d, NAME)) < BUDGET
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write("<title>x</title><main><h1>no id</h1></main>")
-        try:
-            index(d, [""], [], [])
-        except SystemExit:
-            pass
-        else:
-            raise AssertionError("a page with nothing to find is refused")
+        for own, others, why in (([""], [], "a page with nothing to find"), ([], ["../"], "a page outside the site")):
+            try:
+                index(d, own, others, [])
+            except SystemExit:
+                pass
+            else:
+                raise AssertionError(f"{why} is refused")
     print("search_index.py: self-test ok")
 
 
