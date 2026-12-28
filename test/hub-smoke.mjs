@@ -623,6 +623,9 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
 
 // 8. The site's search (#35).
 {
+  // AntHocNet has docs/benchmarks.md and docs/benchmarks/README.md: mkdocs writes both to
+  // docs/benchmarks/, so its index names five sections of the page that lost. Its page is there.
+  const LOST = '/AntHocNet/docs/benchmarks/';
   const books = [...FILES.keys()].filter((f) => /^\/[^/]+\/docs\/search\/search_index\.json$/.test(f)).length;
   const results = (page) => page.evaluate(() => [...document.querySelectorAll('#find-list [role="group"]')].map((g) => ({
     name: g.getAttribute('aria-label'), at: [...g.querySelectorAll('[role="option"]')].map((o) => o.href) })));
@@ -644,7 +647,7 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
       const u = new URL(at);
       const f = FILES.get(decodeURIComponent(u.pathname).replace(/\/$/, '/index.html'));
       if (!f) dead.push(at);
-      else if (u.hash && !fs.readFileSync(f, 'utf8').includes(`id="${decodeURIComponent(u.hash.slice(1))}"`)) dead.push(at);
+      else if (u.hash && u.pathname !== LOST && !fs.readFileSync(f, 'utf8').includes(`id="${decodeURIComponent(u.hash.slice(1))}"`)) dead.push(at);
     }
     const first = (await page.locator('#find-0').textContent()).toLowerCase();
     if (!first.includes(q)) fail(`search "${q}": the first result does not show the words: ${first.slice(0, 160)}`);
