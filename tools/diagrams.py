@@ -5,9 +5,10 @@
 
 Every diagram is plain SVG with CSS classes only (no inline colours), so the
 site's light and dark tokens theme it. Each one is a <figure> with an SVG of
-role="img", a <title> and a <desc> for screen readers, and a caption. Ids are
-prefixed with the diagram's id, so several diagrams share a page without
-duplicate ids.
+role="img", a <title> and a <desc> for screen readers, a caption and a link to
+the drawing alone, <id>.svg beside the page, which standalone() makes from the
+page's own markup (#33). Ids are prefixed with the diagram's id, so several
+diagrams share a page without duplicate ids.
 
 Kinds: UML package diagram, UML sequence diagram (with combined fragments),
 UML class diagram, the hexagonal (ports and adapters) view, a pipeline, and
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 
 E = html.escape
 
@@ -86,7 +88,28 @@ class Diagram:
                f'<title id="{i}-title">{E(self.title)}</title><desc id="{i}-desc">{E(self.desc)}</desc>'
                f'{defs}{"".join(self.parts)}</svg>')
         cap = f"<figcaption>{self.caption}</figcaption>" if self.caption else ""
-        return f'<figure class="fig" id="{i}"><div class="fig-scroll" tabindex="0" role="group" aria-labelledby="{i}-title">{svg}</div>{cap}</figure>'
+        return (f'<figure class="fig" id="{i}"><p class="fig-cue" aria-hidden="true">Scroll →</p>'
+                f'<div class="fig-box"><div class="fig-scroll" tabindex="0" role="region" aria-labelledby="{i}-title">{svg}</div></div>{cap}'
+                f'<p class="fig-full"><a href="{i}.svg">Open full size<span class="sr">: {E(self.title)}</span></a></p></figure>')
+
+
+SVG = re.compile(r'<svg class="diagram" (viewBox="0 0 (\d+) (\d+)") (role="img" aria-labelledby="([^" ]+) [^"]*") [^>]*>(.*?)</svg>', re.DOTALL)
+
+
+def standalone(page: str, tokens: str, sheet: str) -> dict[str, str]:
+    """Every diagram of a rendered page as an SVG file of its own, by file name.
+    Outside the page there is no style sheet, so the file carries the diagram's
+    rules (`sheet`) and the tokens they use (`tokens`), day and, where the
+    visitor's system asks for it, night."""
+    rules = " ".join(re.findall(r"^(\.d-.*)$", sheet, re.MULTILINE))
+    used = set(re.findall(r"var\((--[\w-]+)\)", rules)) | {"--font", "--surface"}
+    # the day's block, then the first of the two night blocks (they are the same: tools/check_tokens.py)
+    blocks = re.findall(r"\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", tokens, flags=re.DOTALL))
+    day, night = (" ".join(f"{k}: {v.strip()};" for k, v in re.findall(r"(--[\w-]+):([^;]+);", b) if k in used) for b in blocks[:2])
+    css = (f"svg {{ {day} background: var(--surface); font-family: var(--font); }} "
+           f"@media (prefers-color-scheme: dark) {{ svg {{ {night} }} }} {rules}")
+    return {f"{title.removesuffix('-title')}.svg": f'<svg xmlns="http://www.w3.org/2000/svg" {box} width="{w}" height="{h}" {role}><style>{css}</style>{body}</svg>\n'
+            for box, w, h, role, title, body in SVG.findall(page)}
 
 
 def clip(cx, cy, w, h, tx, ty):
@@ -152,18 +175,19 @@ def sequence(did, title, desc, caption, actors, steps, col=200, row=32):
     w = left + col * (len(actors) - 1) + 90
     y0 = 70
     # Measure height first.
-    hgt = y0 + 20 + sum(row if s[0] != "gap" else 12 for s in steps) + 40
+    hgt = y0 + 20 + sum({"gap": 12, "frame": row + 12}.get(s[0], row) for s in steps) + 28
     d = Diagram(did, w, hgt, title, desc, caption)
     xs = [left + i * col for i in range(len(actors))]
     for x, a in zip(xs, actors):
-        d.box(x - 58, 14, 116, 34, a, (), "d-actor", 6)
+        d.box(x - 70, 14, 140, 34, a, (), "d-actor", 6)
         d.raw(f'<line x1="{x}" y1="48" x2="{x}" y2="{hgt - 16}" class="d-life"/>')
     y = y0 + 14
     frames = []
     for s in steps:
         k = s[0]
         if k == "frame":
-            frames.append([s[1], y - 18, s[2]])
+            frames.append([s[1], y - 8, s[2]])
+            y += row  # the row its label takes, above the first message's own
             continue
         if k == "gap":
             y += 12
@@ -178,13 +202,16 @@ def sequence(did, title, desc, caption, actors, steps, col=200, row=32):
         elif k == "self":
             _, a, label = s
             d.raw(f'<rect x="{xs[a] - 6}" y="{y - 12}" width="12" height="18" class="d-act"/>')
-            d.text(xs[a] + 12, y + 1, label, "d-note", "start")
+            last = a == len(xs) - 1  # no room to its right
+            d.text(xs[a] - 12 if last else xs[a] + 12, y + 1, label, "d-note", "end" if last else "start")
         y += row
+        bottom = y - 12  # one for every frame that closes here
         for f in frames:
             if len(f) == 3:
                 f[2] -= 1
                 if f[2] == 0:
-                    f.append(y - 12)
+                    f.append(bottom)
+                    y += 12  # the next label stays clear of the frame
     for label, fy0, _n, fy1 in [f for f in frames if len(f) == 4]:
         d.raw(f'<rect x="12" y="{fy0}" width="{w - 24}" height="{fy1 - fy0}" class="d-frame"/>')
         tw = 8 * len(label) + 16

@@ -31,6 +31,7 @@ import sys
 NAME = "search.json"
 BUDGET = 100 * 1024  # bytes, gzipped (#35)
 SKIP = {"script", "style", "svg", "noscript", "template", "button", "nav"}  # no prose to find
+SKIP_CLASS = {"fig-cue", "fig-full"}  # a diagram's scroll cue and its link (tools/diagrams.py)
 INLINE = {"a", "abbr", "b", "code", "em", "i", "kbd", "small", "strong", "sub", "sup", "wbr"}  # no space around these
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
@@ -57,7 +58,7 @@ class Sections(html.parser.HTMLParser):
             self.in_title = True
         elif tag == "main":
             self.main = True
-        elif tag in SKIP:
+        elif tag in SKIP or a.get("class") in SKIP_CLASS:
             self.skip = 1
         elif self.main and tag in ("h1", "h2", "h3") and a.get("id"):
             self.out.append({"id": a["id"], "title": "", "text": ""})
@@ -142,7 +143,7 @@ def self_test() -> None:
     import tempfile
     page = ('<title>ARA — Colony Arena</title><meta name="description" content="An  ant &amp; its trail"><nav>Menu</nav><main><h1 id="p-t">ARA</h1>'
             '<p>One<br>two</p><svg><text>drawn<path d="M0"/></text></svg><section><h2 id="w-t">What <b>it</b> does</h2><p>Finds <a href="#">&lt;paths&gt;</a>, twice.</p>'
-            '<h3>No id</h3><button>Copy</button><img src="x"> end</section></main><footer>foot</footer>')
+            '<h3>No id</h3><button>Copy</button><p class="fig-cue">Scroll</p><p class="fig-full"><a href="x.svg">Open<span>: x</span></a></p><img src="x"> end</section></main><footer>foot</footer>')
     with tempfile.TemporaryDirectory() as d:
         for at in ("projects/ARA", "ARA"):
             os.makedirs(os.path.join(d, at))
