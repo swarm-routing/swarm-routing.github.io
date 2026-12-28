@@ -12,7 +12,8 @@
 //   3b. a link whose pheromone the bench lowers gets a fainter trail;
 //   4. under prefers-reduced-motion the renderer is still and the counts
 //      still match (a still frame shows the ants; it does not drop them).
-// Then devices.mjs, on the same server: every device class has its own drawing (#97).
+// Then devices.mjs, on the same server: every device class has its own drawing (#97);
+// and scenery.mjs: every chapter's ground has its own look.
 // The counter is read-only: nothing in the page decides anything from it.
 //
 // Usage: node web/test/ants.test.mjs <assembled-site-root>
@@ -24,6 +25,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { blockTags } from './no-tags.mjs';
 import { checkDevices } from './devices.mjs';
+import { checkScenery } from './scenery.mjs';
 import { until } from './open-page.mjs';
 
 if (!process.argv[2]) { console.error('usage: ants.test.mjs <site-root>'); process.exit(2); }
@@ -212,6 +214,7 @@ const KINDS = ['reactive', 'backward', 'proactive', 'repair', 'linkfail', 'hello
 }
 
 await checkDevices(browser, base, check);
+await checkScenery(browser, base, check);
 
 await browser.close();
 server.close();

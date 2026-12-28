@@ -29,6 +29,7 @@ protocol by running **the** protocol, not a look-alike.
 | `test/smoke.mjs` | the learn-site browser smoke (#548): every world, the shared protocol defaults (ADR-0019), a mission played to the end, axe-core day and night |
 | `test/ants.test.mjs` | the map draws the ants the core logs (swarm-routing/swarm-routing.github.io#94): on a fixed seed, the ants and crumbs the renderer was asked to draw equal the event log's `TxAnt` and `TxData` counts, kind by kind; one colour token and one legend entry per kind; the sprite cap on the 64-satellite world; the same under reduced motion |
 | `test/devices.mjs` | run by `ants.test.mjs`: every device class of the campaign has its own drawing (swarm-routing/swarm-routing.github.io#97): none is missing, no two share an outline, one that is off looks off, and a level hands the map its devices' classes, day and night |
+| `test/scenery.mjs` | run by `ants.test.mjs`: the ground of every chapter has its own look (swarm-routing/swarm-routing.github.io#97: town, roofs, streets, canopy, orbit), the same on every draw, and a device's contrast to it holds, day and night |
 
 ## Build
 

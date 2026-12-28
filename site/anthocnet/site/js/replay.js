@@ -15,7 +15,7 @@ const CELLS = [
   { id: 'mesh', sprite: 'tower', page: DOC + 'static-mesh/' },
   { id: 'fanet', sprite: 'phone', page: DOC + 'scenarios/fanet/' },
   { id: 'vanet', sprite: 'phone', page: DOC + 'scenarios/vanet/' },
-  { id: 'isl', sprite: 'tower', page: DOC + 'satellite/isl-grid/' },
+  { id: 'isl', sprite: 'tower', scene: 'field', page: DOC + 'satellite/isl-grid/' },
   { id: 'leo', sprite: 'tower', page: DOC + 'satellite/leo-walker/' },
 ];
 const EARTH_FIELD = 2.2e7;  // the game's space worlds: Earth's centre mid-field
@@ -54,7 +54,7 @@ function layout(h, step, next, a) {
 }
 
 function meta(h, cell) {
-  if (h.layout === 'grid') return { areaX: GRID_FIELD, areaY: GRID_FIELD, areaZ: 0, channel: 0, range: 0, sprite: cell.sprite };
+  if (h.layout === 'grid') return { areaX: GRID_FIELD, areaY: GRID_FIELD, areaZ: 0, channel: 0, range: 0, sprite: cell.sprite, scene: cell.scene };
   if (h.coords === 'ecef') return { areaX: EARTH_FIELD, areaY: EARTH_FIELD, areaZ: 0, channel: 2, range: 0, sprite: cell.sprite };
   const [x, y, z] = h.area;
   const urban = h.propagation === 'urban';
