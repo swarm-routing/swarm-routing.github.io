@@ -17,6 +17,7 @@ difference (one value minus the other) and, for the cost, a median.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import statistics
@@ -33,11 +34,19 @@ METRICS = {"pdr": ("Delivery", "points", 1), "delay99": ("99th-percentile delay"
 W, LEFT, RIGHT, TOP, ROW = 440, 18, 18, 26, 8  # narrow: a phone shows all of it, the zero line included
 
 
+def finite(text: str) -> float:
+    """A JSON number, or one of json's NaN and Infinity: no page shows a value that is not finite."""
+    x = float(text)
+    if not math.isfinite(x):
+        raise ValueError(f"{text} is not a finite number")
+    return x
+
+
 def load(board, path: str = RESULTS) -> dict | None:
     """data/results.json, or None when it is missing, unreadable or not at the leaderboard's commit."""
     try:
         with open(path, encoding="utf-8") as f:
-            d = json.load(f)
+            d = json.load(f, parse_float=finite, parse_constant=finite)
         if not board or d["commit"] != board["commit"]:
             raise ValueError("not at data/leaderboard.json's commit: run python3 tools/results_data.py")
         for r in board["rows"]:
@@ -76,7 +85,10 @@ def step(span: float) -> float:
 def extent(rows: list) -> tuple[float, float]:
     """One axis for every protocol of a family and metric: all their seeds, their intervals, and zero."""
     lo, hi = min([0.0, *rows]), max([0.0, *rows])
-    pad = (hi - lo or 1.0) * 0.05
+    width = hi - lo or 1.0
+    if not 1e-300 < width < math.inf:
+        raise ValueError(f"no axis from {lo} to {hi}")
+    pad = width * 0.05
     return lo - pad, hi + pad
 
 
@@ -338,8 +350,14 @@ def self_test() -> None:
         # what load() lets pass and the page cannot draw: a measure or a run's seeds missing
         short = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {"pdr": [1.0, 2.0]}}}}}
         huge = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {**vals["ant"], "nrl": [10**400, 1]}}}}}  # no float holds it
+        endless = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": {**vals["ant"], "cpu_s": [math.inf, 1]}}}}}
+        flat = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": vals["aodv"]}}}}  # no difference: the interval alone makes the axis
+
+        def ci(lo, hi):
+            return {**board, "rows": [{**board["rows"][0], "metrics": {k: {"delta": 0, "ci95_lo": lo, "ci95_hi": hi} for k in m}}]}
         seedless = {**board, "runs": {"r1": {k: v for k, v in board["runs"]["r1"].items() if k != "seeds"}}}
-        for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True), (board, huge, True)):
+        for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True), (board, huge, True),
+                           (board, endless, True), (ci(-1e308, 1e308), res, True), (ci(0, 5e-324), flat, True), (ci(0, 0), flat, False)):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             write(tmp, ps, b, path)
