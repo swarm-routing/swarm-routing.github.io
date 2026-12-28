@@ -53,6 +53,7 @@ tools/images_data.py  writes data/images.json from ghcr.io's anonymous registry 
 tools/leaderboard.py  writes data/leaderboard.json (the /leaderboard/ page) from benchmarks' verdicts/{latest,index}.json at a pinned commit (`--check`, run by the full build: regenerates at that pin, fails on a hand edit; `--self-test`; refreshed by release-sync.yml's bot/leaderboard PR)
 tools/results_data.py  writes data/results.json from benchmarks' runs/ at data/leaderboard.json's commit (the one pin; `--check`, run by the full build; `--self-test`); tools/results_page.py: /results/, the explorer (#56), every chart drawn at build time
 tools/release_sync.py what a release changed in the files the facts come from: the [release-sync] issue's body (#122)
+.devcontainer/, tools/dev-setup.sh  the dev container for the full build, parity and smokes (#171): the script installs the tools, each version read from the file CI reads (never typed)
 tools/bot_pr.sh       opens or updates one bot/ PR from a change (release-sync.yml)
 .github/workflows/release-sync.yml  on an org release (repository_dispatch org-release) and weekly: redeploy, bot/hub-data, bot/lock, the ticket (#120)
 .github/workflows/images-data.yml  daily: data/images.json in the bot/images-data PR (ns3-dev's rolling tags move on every sim-containers main push)

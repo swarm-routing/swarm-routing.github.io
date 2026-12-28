@@ -1,0 +1,17 @@
+// The dev container for the full site build (#171): `make build`, the parity
+// check and the browser smokes run inside it with nothing to install by hand
+// (docs/development.md, "Docker and dev containers"). GitHub Codespaces, or
+// VS Code's "Dev Containers: Reopen in Container".
+{
+  "name": "Colony Arena site",
+
+  // Ubuntu 24.04, CI's system (pages.yml), so doxygen, CMake and GCC are its
+  // versions. No tool version is written here: tools/dev-setup.sh reads each
+  // from where CI reads it.
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+
+  "postCreateCommand": "tools/dev-setup.sh",
+
+  // python3 -m http.server 8000 -d build/site
+  "forwardPorts": [8000]
+}
