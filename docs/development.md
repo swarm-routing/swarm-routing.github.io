@@ -26,7 +26,8 @@ org's [CONTRIBUTING.md](https://github.com/swarm-routing/.github/blob/main/CONTR
 | actionlint | 1.7.12 (`pip install actionlint-py==1.7.12.25`) | `make lint` |
 
 The hub and project pages need Python alone; everything under `/AntHocNet/`
-needs the rest.
+needs the rest. The [dev container](#docker-and-dev-containers) has all of it
+but actionlint.
 
 ## Get the code
 
@@ -160,10 +161,30 @@ full procedure (parity, smokes, README figures).
 
 ## Docker and dev containers
 
-The site needs no Docker image of its own; the `make shell` target opens a
-shell in `ghcr.io/swarm-routing/ns3-dev:latest-debug` with this checkout at
-`/src`, which has Python and a C++ toolchain but not emsdk. There is no
-`.devcontainer/`.
+The dev container has everything the full site needs: open the repository in
+GitHub Codespaces, or in VS Code with "Dev Containers: Reopen in Container"
+(`.devcontainer/devcontainer.json`, Ubuntu 24.04 as in CI). When the container
+is made, `tools/dev-setup.sh` installs emsdk with its own Node, AntHocNet's
+mkdocs-material, doxygen, a C++ compiler with CMake, and the browser tools
+with their Chromium. A new shell then has them on its `PATH`:
+
+```bash
+make build
+(cd build/src/AntHocNet && FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42")
+repo=$PWD
+(cd "$SITE_BROWSER_TOOLS" && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
+  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+```
+
+The script writes no tool version down: it reads each from the file CI reads
+(the emsdk action and the requirements of AntHocNet at the commit in
+`protocols.lock`, and `package-lock.json`). After one of them moved, run
+`tools/dev-setup.sh` again; it installs only what changed. It also sets up an
+Ubuntu 24.04 machine or container of your own: the tools go to
+`~/.cache/site-dev`, and one line in `~/.bashrc` puts them on the `PATH`.
+
+`make shell` opens another container, `ghcr.io/swarm-routing/ns3-dev:latest-debug`
+with this checkout at `/src`: Python and a C++ toolchain, but not emsdk.
 
 ## Lint and format
 
