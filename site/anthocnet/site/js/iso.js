@@ -17,7 +17,7 @@ const CAR_PAINT = ['#c0392b', '#2e5aa8', '#e8e6df', '#3f4a59', '#d9a21b', '#2f7d
 // above the ground, in sprite units: where links and pulses attach. A class
 // placed by orbit, on the globe or in the air has its aerial at its position.
 export const DEVICE_LIFT = {
-  phone: 20, laptop: 16, pc: 21, gateway: 14, router: 26, repeater: 20, rsu: 32, sensor: 21, mast: 36, post: 27,
+  phone: 20, laptop: 16, pc: 19, gateway: 14, router: 26, repeater: 20, rsu: 32, sensor: 21, mast: 36, post: 27,
   ranger: 24, rescuer: 24, nbradio: 32, car: 14, bus: 18, vehicle: 28,
   drone: 4, satellite: 4, haps: 4, station: 4, dish: 4, radio: 4,
 };
