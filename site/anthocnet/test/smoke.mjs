@@ -68,37 +68,33 @@ const browser = blockTags(await chromium.launch({ executablePath }));  // no Goo
 let failed = 0;
 const fail = (msg) => { console.log('FAIL: ' + msg); failed++; };
 
-/** Opens every url in one colour scheme, SWEEP pages at a time (#47): the top
-    bar, one breadcrumb, no page error (but `notOurs`), axe (serious/critical).
-    Failures are printed after the sweep, in the order of `urls`. */
-const SWEEP = Math.max(1, Number(process.env.SMOKE_CONCURRENCY) || 4);
+/** Opens every url in one colour scheme: the top bar, one breadcrumb, no page
+    error (but `notOurs`), axe (serious/critical). */
 async function sweep(urls, scheme, what, notOurs) {
-  const problems = urls.map(() => []);
-  let next = 0;
-  await Promise.all(Array.from({ length: SWEEP }, async () => {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-    let i = 0;  // the page open now: a late error is its own
-    p.on('pageerror', (e) => { if (!notOurs?.test(e.message)) problems[i].push('page error: ' + e.message); });
-    await p.addInitScript({ content: axeSource });
-    while (next < urls.length) {
-      i = next++;
-      await p.goto(base + urls[i], { waitUntil: 'load' });
-      if (!await p.locator('.ahn-bar').count()) problems[i].push('no top bar');
-      if (await p.locator('.ahn-crumb [aria-current="page"]').count() !== 1) problems[i].push('no breadcrumb');
-      problems[i].push(...await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; '))));
-    }
-    await p.close();
-  }));
-  problems.forEach((bad, i) => { if (bad.length) fail(`${urls[i]} (${scheme}): ${bad.join(' | ')}`); });
-  if (!problems.some((bad) => bad.length)) console.log(`ok: ${what} (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+  let problems = [];
+  p.on('pageerror', (e) => { if (!notOurs?.test(e.message)) problems.push('page error: ' + e.message); });
+  await p.addInitScript({ content: axeSource });
+  let bad = 0;
+  for (const u of urls) {
+    problems = [];
+    await p.goto(base + u, { waitUntil: 'load' });
+    if (!await p.locator('.ahn-bar').count()) problems.push('no top bar');
+    if (await p.locator('.ahn-crumb [aria-current="page"]').count() !== 1) problems.push('no breadcrumb');
+    problems.push(...await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; '))));
+    if (problems.length) { bad++; fail(`${u} (${scheme}): ${problems.join(' | ')}`); }
+  }
+  await p.close();
+  if (!bad) console.log(`ok: ${what} (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
 }
 
 // Every docs page (#626): from mkdocs' sitemap, each one loads without a
 // page error, carries the top bar, and passes axe (serious/critical), day
 // and night (the night palette is a separate set of colours to get wrong).
-// It runs beside the checks below, which mostly wait for a world (#47); the
-// end of this file waits for it.
+// It runs beside the checks below, which mostly wait for a world, and the end
+// of this file waits for it (#47). One page at a time: a page costs the
+// browser almost two seconds of CPU, and two or four at a time were slower.
 const docsSweep = (async () => {
   const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));

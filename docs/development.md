@@ -131,8 +131,7 @@ cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-to
 `tools/browser-smokes.sh` runs them in three lanes side by side, as CI does;
 each line starts with its lane's name. For one of them alone, run its script
 from the same directory, such as `node "$repo/test/hub-smoke.mjs"
-"$repo/build/site"`. `SMOKE_CONCURRENCY` sets how many docs pages the game's
-smoke opens at a time (4 by default).
+"$repo/build/site"`.
 
 `make test` and the hub crawl run with Python alone; parity, the web tests
 and the smokes need the full build. On `main`, CI also deploys and then
