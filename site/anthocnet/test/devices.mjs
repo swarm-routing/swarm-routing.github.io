@@ -80,7 +80,8 @@ export async function checkDevices(browser, base, check) {
     });
     const close = r.close.filter(([, , d]) => d < MIN_OUTLINE).map((x) => x.join(' '));
     check(`${scheme}: each of the ${r.names.length} device classes has a drawing`, !r.missing.length && r.names.length > 20, r.missing.join('; '));
-    check(`${scheme}: the aerial heights name the same classes`, [...r.lifts].sort().join() === [...r.names].sort().join(), `${r.lifts} against ${r.names}`);
+    const unmatched = [...r.names.filter((n) => !r.lifts.includes(n)), ...r.lifts.filter((n) => !r.names.includes(n))];
+    check(`${scheme}: the aerial heights name the same classes`, !unmatched.length, `only on one side: ${unmatched}`);
     check(`${scheme}: no two share an outline (nearest: ${r.nearest} px)`, !close.length, close.join('; '));
     check(`${scheme}: a device that is off looks off`, !r.off.length, r.off.join('; '));
     check(`${scheme}: links attach to the top of a device on the ground`, !r.reach.length, r.reach.join('; '));
