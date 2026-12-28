@@ -389,7 +389,7 @@ for (const u of urls) {
           b.scrollLeft = b.scrollWidth;
           return { over: b.scrollWidth - b.clientWidth, cue: e.querySelector('.fig-cue').checkVisibility(),
             fade: getComputedStyle(e.querySelector('.fig-box'), '::after').content !== 'none',
-            clear: b.getBoundingClientRect().right - svg.getBoundingClientRect().right + parseFloat(getComputedStyle(svg).paddingRight),
+            clear: b.getBoundingClientRect().right - svg.getBoundingClientRect().right + Number.parseFloat(getComputedStyle(svg).paddingRight),
             href: a.href, title: svg.querySelector('title').textContent };
         });
         drawings.set(r.href, r.title);

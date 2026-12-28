@@ -93,7 +93,7 @@ class Diagram:
                 f'<p class="fig-full"><a href="{i}.svg">Open full size<span class="sr">: {E(self.title)}</span></a></p></figure>')
 
 
-SVG = re.compile(r'<svg class="diagram" (viewBox="0 0 (\d+) (\d+)") (role="img" aria-labelledby="([\w-]+)-title [^"]*") .*?>(.*?)</svg>', re.DOTALL)
+SVG = re.compile(r'<svg class="diagram" (viewBox="0 0 (\d+) (\d+)") (role="img" aria-labelledby="([^" ]+) [^"]*") [^>]*>(.*?)</svg>', re.DOTALL)
 
 
 def standalone(page: str, tokens: str, sheet: str) -> dict[str, str]:
@@ -105,11 +105,11 @@ def standalone(page: str, tokens: str, sheet: str) -> dict[str, str]:
     used = set(re.findall(r"var\((--[\w-]+)\)", rules)) | {"--font", "--surface"}
     # the day's block, then the first of the two night blocks (they are the same: tools/check_tokens.py)
     blocks = re.findall(r"\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", tokens, flags=re.DOTALL))
-    day, night = (" ".join(f"{k}: {v};" for k, v in re.findall(r"(--[\w-]+):\s*([^;]+);", b) if k in used) for b in blocks[:2])
+    day, night = (" ".join(f"{k}: {v.strip()};" for k, v in re.findall(r"(--[\w-]+):([^;]+);", b) if k in used) for b in blocks[:2])
     css = (f"svg {{ {day} background: var(--surface); font-family: var(--font); }} "
            f"@media (prefers-color-scheme: dark) {{ svg {{ {night} }} }} {rules}")
-    return {f"{did}.svg": f'<svg xmlns="http://www.w3.org/2000/svg" {box} width="{w}" height="{h}" {role}><style>{css}</style>{body}</svg>\n'
-            for box, w, h, role, did, body in SVG.findall(page)}
+    return {f"{title.removesuffix('-title')}.svg": f'<svg xmlns="http://www.w3.org/2000/svg" {box} width="{w}" height="{h}" {role}><style>{css}</style>{body}</svg>\n'
+            for box, w, h, role, title, body in SVG.findall(page)}
 
 
 def clip(cx, cy, w, h, tx, ty):
