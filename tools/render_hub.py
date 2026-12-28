@@ -2302,6 +2302,7 @@ def test_leaderboard_page() -> None:
                            (json.dumps({k: v for k, v in lb.items() if k != "repo"}), None),
                            *((json.dumps({**{k: v for k, v in lb.items() if k != gone}, "rows": []}), None) for gone in ("repo", "runs")),
                            (json.dumps({**lb, "rows": [], "runs": []}), None),
+                           *((json.dumps({**lb, "rows": [r("ant", n)]}), None) for n in (float("nan"), float("inf"), 10**400)),
                            *((json.dumps({**lb, "rows": [r("ant", 1.0, **kw)]}), None) for kw in
                              ({"metrics": {}}, {"verdict": "BEST"}, {"label": 3}, {"family": "not-in-the-run"})),
                            (json.dumps({**lb, "runs": {"r1": {}}}), None)):
