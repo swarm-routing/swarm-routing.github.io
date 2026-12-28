@@ -94,6 +94,19 @@ async function sweep(urls, scheme, what, notOurs) {
   if (!problems.some((bad) => bad.length)) console.log(`ok: ${what} (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
 }
 
+// Every docs page (#626): from mkdocs' sitemap, each one loads without a
+// page error, carries the top bar, and passes axe (serious/critical), day
+// and night (the night palette is a separate set of colours to get wrong).
+// It runs beside the checks below, which mostly wait for a world (#47); the
+// end of this file waits for it.
+const docsSweep = (async () => {
+  const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
+  // Material loads mermaid from a CDN; whether the CDN answered is not
+  // what this checks (and CI must not fail on a CDN hiccup).
+  for (const scheme of ['light', 'dark']) await sweep(urls, scheme, `all ${urls.length} docs pages`, /^Invalid script: https?:\/\//);
+})().catch((e) => fail('docs pages: ' + e.message));
+
 async function page(hash) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
@@ -765,14 +778,6 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
       await p.close();
     }
   }
-  // Every docs page (#626): from mkdocs' sitemap, each one loads without a
-  // page error, carries the top bar, and passes axe (serious/critical), day
-  // and night (the night palette is a separate set of colours to get wrong).
-  const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
-  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
-  // Material loads mermaid from a CDN; whether the CDN answered is not
-  // what this checks (and CI must not fail on a CDN hiccup).
-  for (const scheme of ['light', 'dark']) await sweep(urls, scheme, `all ${urls.length} docs pages`, /^Invalid script: https?:\/\//);
   // The in-game reader (#630): '?' opens the world's Field guide page over the
   // running world; the clock keeps advancing; a docs link stays in the reader;
   // search from the bar opens a hit in the reader; axe passes with it open.
@@ -1550,6 +1555,7 @@ gone = ''; prelude = '';
   pages.close();
 }
 
+await docsSweep;
 await browser.close();
 server.close();
 if (failed) { console.log(`learn smoke: FAIL (${failed})`); process.exit(1); }
