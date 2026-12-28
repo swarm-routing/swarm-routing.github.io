@@ -559,6 +559,8 @@ for (const [old, to] of olds) {
       if (outs.length !== 2 || !outs[1].startsWith('@')) fail(`projects/${p.id}/: the cite block needs a text and a BibTeX citation`);
       const dois = await page.locator('#cite a.doi').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
       for (const d of dois) if (!/^https:\/\/doi\.org\/10\./.test(d)) fail(`projects/${p.id}/: a DOI link that is not a doi.org link: ${d}`);
+      const tag = await page.locator('meta[name="citation_doi"]').evaluateAll((ms) => ms.map((m) => `https://doi.org/${m.content}`));
+      if (tag.join() !== (dois[0] || '')) fail(`projects/${p.id}/: citation_doi is ${tag.join() || 'missing'}, the cite block says ${dois[0]}`);
       const b = page.locator('#cite [data-copy]').first();
       if ((await b.getAttribute('data-copy')) !== outs[0]) fail(`projects/${p.id}/: the copy button does not carry the citation shown`);
     }
