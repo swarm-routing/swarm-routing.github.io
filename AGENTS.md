@@ -37,6 +37,7 @@ tools/lock.py         reads/validates protocols.lock, `bump` moves an entry to a
 tools/check_tokens.py fails on a colour literal, a radius or a font stack outside shell/tokens.css, and on night blocks that differ (#97)
 tools/check_image_refs.py  fails on a container image named under site/ that data/images.json does not list (owner, package, tag; #386)
 tools/gtm.py          Google Tag Manager (#494): GTM_ID (GTM-TS42HT9N, the one place), Google's standard head snippet in every built page, after the Consent Mode v2 default (#499: REGIONS, EEA+UK+CH, all denied; elsewhere analytics granted, ads denied; no banner) (build-site.sh, before check_hub.py, which requires it; none on a redirect); `live` checks the deployed pages; smokes stub its requests (site/anthocnet/test/no-tags.mjs)
+tools/browser-smokes.sh  every browser smoke of a built site, in three lanes side by side (#47), as pages.yml runs them
 tools/stamp_build.py  the build marker (#28): stamps every page with the site commit; the live smoke requires it
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
 test/og-image.mjs     draws site/hub/og.png (the link-preview image) and icon-32.png from a built hub (#29); render_hub.py writes each page's head (canonical, Open Graph, icons, JSON-LD), /robots.txt, /sitemap.xml and /favicon.ico, and check_hub.py requires them
@@ -83,8 +84,7 @@ python3 site/anthocnet/shell/inject.py --self-test && python3 tools/check_tokens
 repo=$PWD; pw=$(mktemp -d)
 cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
 (cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
-  && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+  && "$repo/tools/browser-smokes.sh" "$repo/build/site")   # every smoke, in three lanes (#47)
 make headers   # licence headers: the Go gate CI runs (swarm-routing/.github tools/checks/check-headers.sh: docker, or go)
 ```
 

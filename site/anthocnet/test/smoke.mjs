@@ -68,6 +68,32 @@ const browser = blockTags(await chromium.launch({ executablePath }));  // no Goo
 let failed = 0;
 const fail = (msg) => { console.log('FAIL: ' + msg); failed++; };
 
+/** Opens every url in one colour scheme, SWEEP pages at a time (#47): the top
+    bar, one breadcrumb, no page error (but `notOurs`), axe (serious/critical).
+    Failures are printed after the sweep, in the order of `urls`. */
+const SWEEP = Math.max(1, Number(process.env.SMOKE_CONCURRENCY) || 4);
+async function sweep(urls, scheme, what, notOurs) {
+  const problems = urls.map(() => []);
+  let next = 0;
+  await Promise.all(Array.from({ length: SWEEP }, async () => {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+    let i = 0;  // the page open now: a late error is its own
+    p.on('pageerror', (e) => { if (!notOurs?.test(e.message)) problems[i].push('page error: ' + e.message); });
+    await p.addInitScript({ content: axeSource });
+    while (next < urls.length) {
+      i = next++;
+      await p.goto(base + urls[i], { waitUntil: 'load' });
+      if (!await p.locator('.ahn-bar').count()) problems[i].push('no top bar');
+      if (await p.locator('.ahn-crumb [aria-current="page"]').count() !== 1) problems[i].push('no breadcrumb');
+      problems[i].push(...await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; '))));
+    }
+    await p.close();
+  }));
+  problems.forEach((bad, i) => { if (bad.length) fail(`${urls[i]} (${scheme}): ${bad.join(' | ')}`); });
+  if (!problems.some((bad) => bad.length)) console.log(`ok: ${what} (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
+}
+
 async function page(hash) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
@@ -744,28 +770,9 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   // and night (the night palette is a separate set of colours to get wrong).
   const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
-  for (const scheme of ['light', 'dark']) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-    let errorsHere = [];
-    p.on('pageerror', (e) => errorsHere.push(e.message));
-    await p.addInitScript({ content: axeSource });
-    let bad = 0;
-    for (const u of urls) {
-      errorsHere = [];
-      await p.goto(base + u, { waitUntil: 'load' });
-      const bar = await p.locator('.ahn-bar').count();
-      const crumb = await p.locator('.ahn-crumb [aria-current="page"]').count();
-      const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
-      // Material loads mermaid from a CDN; whether the CDN answered is not
-      // what this checks (and CI must not fail on a CDN hiccup).
-      const own = errorsHere.filter((e) => !/^Invalid script: https?:\/\//.test(e));
-      const problems = [...(bar ? [] : ['no top bar']), ...(crumb === 1 ? [] : ['no breadcrumb']), ...result, ...own.map((e) => 'page error: ' + e)];
-      if (problems.length) { bad++; fail(`docs ${u} (${scheme}): ${problems.join(' | ')}`); }
-    }
-    await p.close();
-    if (!bad) console.log(`ok: all ${urls.length} docs pages (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
-  }
+  // Material loads mermaid from a CDN; whether the CDN answered is not
+  // what this checks (and CI must not fail on a CDN hiccup).
+  for (const scheme of ['light', 'dark']) await sweep(urls, scheme, `all ${urls.length} docs pages`, /^Invalid script: https?:\/\//);
   // The in-game reader (#630): '?' opens the world's Field guide page over the
   // running world; the clock keeps advancing; a docs link stays in the reader;
   // search from the bar opens a hit in the reader; axe passes with it open.
@@ -859,25 +866,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     'api/classanthocnet_1_1core_1_1AntRouterLogic.html', 'api/structanthocnet_1_1core_1_1AntMessage.html',
     'api/structanthocnet_1_1core_1_1ClassicMetric.html',
     'api/ant__message__codec_8h.html', 'api/ant__message__codec_8h_source.html'];
-  for (const scheme of ['light', 'dark']) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-    let errorsHere = [];
-    p.on('pageerror', (e) => errorsHere.push(e.message));
-    await p.addInitScript({ content: axeSource });
-    let bad = 0;
-    for (const u of apiSample) {
-      errorsHere = [];
-      await p.goto(base + u, { waitUntil: 'load' });
-      const bar = await p.locator('.ahn-bar').count();
-      const crumb = await p.locator('.ahn-crumb [aria-current="page"]').count();
-      const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
-      const problems = [...(bar ? [] : ['no top bar']), ...(crumb === 1 ? [] : ['no breadcrumb']), ...result, ...errorsHere.map((e) => 'page error: ' + e)];
-      if (problems.length) { bad++; fail(`${u} (${scheme}): ${problems.join(' | ')}`); }
-    }
-    await p.close();
-    if (!bad) console.log(`ok: ${apiSample.length} API templates (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
-  }
+  for (const scheme of ['light', 'dark']) await sweep(apiSample, scheme, `${apiSample.length} API templates`);
   // Old URLs (#648): the stubs web/site-redirects.sh writes must land on the
   // new page with the query and the hash intact, so deep links in papers,
   // issues and Zenodo records keep pointing at the same place.
