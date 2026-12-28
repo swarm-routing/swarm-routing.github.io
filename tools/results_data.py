@@ -107,9 +107,18 @@ def cell(text: str, seeds: list[int], arms: list[str]) -> dict:
     return out
 
 
+def inside(root: str, rel: str) -> str:
+    """The real path of `rel` under `root`; a path or a link that leads out of it is refused."""
+    top = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(top, rel))
+    if not path.startswith(top + os.sep):
+        raise Bad(f"{rel!r} is outside its directory")
+    return path
+
+
 def one_run(tree: str, run: str) -> dict:
     """{family: {arm: values}} of one run, its manifest validated and its cells hashed first."""
-    path = os.path.join(tree, "runs", run)
+    path = inside(os.path.join(tree, "runs"), run)
     manifest = os.path.join(path, "manifest.json")
     r = subprocess.run([sys.executable, "-I", os.path.join(tree, "tools", "validate_run.py"), "manifest", manifest],
                        capture_output=True, text=True, timeout=120, check=False)
@@ -121,7 +130,7 @@ def one_run(tree: str, run: str) -> dict:
     for e in m["files"]:
         if e["kind"] != "cell":
             continue
-        with open(os.path.join(path, e["path"]), "rb") as f:
+        with open(inside(path, e["path"]), "rb") as f:
             raw = f.read()
         if hashlib.sha256(raw).hexdigest() != e["sha256"]:
             raise Bad(f"run {run}: {e['path']} is not the file its manifest names (sha256)")
@@ -157,8 +166,8 @@ def build(board: dict, tree: str) -> dict:
 def render(d: dict) -> str:
     """Sorted keys, one line per list of seeds."""
     text = json.dumps(d, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False)
-    return re.sub(r"\[\s+((?:-?[\d.e+-]+|null)(?:,\s+(?:-?[\d.e+-]+|null))*)\s+\]",
-                  lambda m: "[" + re.sub(r"\s+", " ", m.group(1)) + "]", text) + "\n"
+    # A list of plain values: json.dumps breaks the line after its "[", and no string holds a line break.
+    return re.sub(r'\[\n([^][{}"]+)\]', lambda m: "[" + " ".join(m.group(1).split()) + "]", text) + "\n"
 
 
 def make() -> tuple[str, dict]:
@@ -177,12 +186,12 @@ def self_test() -> None:
              "##RUN## 1 aodv 80.0 1 30.0 1 5.0 1 2 3 1\n##RUN## 2 aodv 81.0 1 40.0 1 4.0 1 2 3 1\n"
              "##PERF## paper ant 1 3.5 3.6 100 2048\n##PERF## paper ant 2 3.25 3.6 100 -\n##PERF## paper all 9.9 100\n")
 
-    def tree(root: str, text: str = lines, sha: str = "", ok: bool = True) -> str:
+    def tree(root: str, text: str = lines, sha: str = "", ok: bool = True, at: str = "cells/grid.txt") -> str:
         """A benchmarks checkout of one run; its validator refuses a manifest without schema_version."""
         for d in ("tools", "verdicts", f"runs/{b}/cells"):
             os.makedirs(os.path.join(root, d), exist_ok=True)
         m = {"seeds": [1, 2], "scenarios": [{"name": "grid", "arms": ["ant", "aodv"]}],
-             "files": [{"path": "cells/grid.txt", "kind": "cell", "scenario": "grid",
+             "files": [{"path": at, "kind": "cell", "scenario": "grid",
                         "sha256": sha or hashlib.sha256(text.encode()).hexdigest()}, {"path": "plan.toml", "kind": "other", "sha256": "0"}]}
         hist = [dict.fromkeys(HISTORY) | {"p": 0.5, "delta": -1.5}]
         for path, body in (("tools/validate_run.py", "import json, sys\nassert sys.argv[1] == 'manifest'\n"
@@ -214,6 +223,11 @@ def self_test() -> None:
         assert "refuses its manifest" in refused(build, board(), tree(tmp, ok=False))
         assert "sha256" in refused(build, board(), tree(tmp, sha="0" * 64))
         assert "is not the verdict's 11" in refused(build, board(11.0), tree(tmp))
+        os.symlink(os.path.join(tmp, "tools"), os.path.join(tmp, "runs", b, "out"))
+        for at in ("../../tools/validate_run.py", "/etc/hostname", "out/validate_run.py"):
+            assert "outside its directory" in refused(build, board(), tree(tmp, at=at)), at
+        assert "outside its directory" in refused(one_run, tmp, "../tools")
+        assert render({"a": [-1.5] * 60 + ["x"], "b": [-1.5, None]}).endswith('"b": [-1.5, null]\n}\n'), "a long list with a word in it"
         for text, why in ((lines.replace("##RUN## 2 ant", "##RUN## 3 ant"), "has no ##RUN## row"),
                           (lines + "##RUN## 1 ant 90.5 1 10 1 2 1\n", "twice"), (lines + "##RUN## 1 ant\n", "short line"),
                           (lines.replace("90.5", "9o.5"), "not a number")):
