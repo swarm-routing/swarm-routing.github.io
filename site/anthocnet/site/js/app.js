@@ -206,7 +206,7 @@ function setTool(t0) {
   toast(t(`app.toolHint.${t0 === 'bulldoze' && playground.worldId === 'satellite' ? 'bulldozeSat' : t0}`), 2600);
 }
 
-function selectNode(i) { playground.selected = i; playground.xray = -1; lastInspector = 0; }
+function selectNode(i) { $('inspBody').replaceChildren(); playground.selected = i; playground.xray = -1; lastInspector = 0; }
 
 function toast(msg, ms = 3500) {
   const t = $('toast');
@@ -481,7 +481,7 @@ function showAnt(id) {
   const box = document.createElement('div');
   renderAnt(playground.M, playground.world, id, box, (href, title) => openReader(href, title));
   const back = Object.assign(document.createElement('button'), { type: 'button', className: 'bevel', textContent: t('xray.back') });
-  back.addEventListener('click', () => { playground.xray = -1; lastInspector = 0; });
+  back.addEventListener('click', () => { $('inspBody').replaceChildren(); playground.xray = -1; lastInspector = 0; });
   box.append(back);
   $('inspBody').replaceChildren(box);
 }
@@ -491,6 +491,8 @@ function renderInspector(w) {
   const i = playground.selected;
   const body = $('inspBody');
   if (i < 0) { body.replaceChildren(); $('inspHint').hidden = false; return; }
+  // Drawn anew under a press or the keyboard's focus, a button would lose it: that click never comes.
+  if (body.querySelector(':active, :focus-visible')) return;
   $('inspHint').hidden = true;
   const d = playground.watch;
   const up = w.positions()[4 * i + 3] > 0;

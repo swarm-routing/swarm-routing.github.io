@@ -275,6 +275,29 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.keyboard.press(']');
   const chip = p.locator('#inspBody button.chip-btn').first();
   await chip.waitFor({ timeout: 15000 }).catch(() => fail('x-ray: no recent ants listed for node 0'));
+  // The window is drawn anew several times a second while the world runs: a slow press on an ant still opens it, and
+  // an ant focused from the keyboard keeps its focus; Back returns to the list, also from the keyboard.
+  const opened = () => p.locator('#inspBody .xray-bytes').waitFor({ timeout: 2000 }).then(() => true, () => false);
+  await p.evaluate(() => document.getElementById('inspBody').scrollIntoView({ block: 'center' }));
+  const at = await chip.boundingBox();
+  await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(1000);
+  await p.mouse.up();
+  const slow = await opened();
+  if (slow) await p.locator('#inspBody > div > button').last().press('Enter');
+  const back = await chip.waitFor({ timeout: 2000 }).then(() => true, () => false);
+  await p.locator('.speeds button').last().click();
+  await p.locator('#map').focus();
+  for (let n = 0; n < 40 && !(await p.evaluate(() => document.activeElement.matches('#inspBody .chip-btn'))); n++) await p.keyboard.press('Tab');
+  await p.waitForTimeout(1000);
+  await p.keyboard.press('Enter');
+  const keyed = await opened();
+  if (keyed) await p.locator('#inspBody > div > button').last().click();
+  if (!slow || !back || !keyed) fail(`x-ray: a slow press opens an ant ${slow}, Back returns ${back}, Tab and Enter open one ${keyed}`);
+  else console.log('ok: x-ray — a slow press and the keyboard open an ant while the world runs');
+  await p.locator('.speeds button').last().click();
+  await chip.waitFor({ timeout: 5000 });
   await chip.tap();
   const spans = await p.locator('#inspBody .xray-bytes .xr').count().catch(() => 0);
   const fields = await p.locator('#inspBody .xray-fields tbody tr').count().catch(() => 0);
