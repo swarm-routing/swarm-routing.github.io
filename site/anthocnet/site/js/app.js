@@ -131,6 +131,7 @@ async function load(worldId, seed, opts = {}) {
     zones: Array.from(w.zones()),
     sprite: opts.meta ? opts.meta.sprite : worldById(playground.worldId).sprite,
     sprites: opts.meta ? opts.meta.sprites : null,
+    scene: opts.meta?.scene,
     keepScale: Object.keys(opts.config || {}).length > 0,
   });
   if (!opts.meta) $('world').value = playground.worldId;
