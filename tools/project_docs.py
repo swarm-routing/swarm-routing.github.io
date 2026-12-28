@@ -175,6 +175,8 @@ def build(name: str, checkout: str, ref: str, repo: str, site: str) -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         docs = os.path.join(tmp, "docs")
         shutil.copytree(os.path.join(checkout, "docs"), docs, symlinks=False)
+        for lost, kept in clashes(docs):
+            print(f"::warning::project_docs.py: {repo}: docs/{lost} is not published: docs/{kept} has the same address")
         cfg = os.path.join(tmp, "mkdocs.yml")
         with open(cfg, "w", encoding="utf-8") as f:
             json.dump(config(name, docs), f, indent=1)  # JSON is YAML
@@ -199,7 +201,24 @@ def build(name: str, checkout: str, ref: str, repo: str, site: str) -> bool:
     return True
 
 
+def clashes(docs: str) -> list[tuple[str, str]]:
+    """The pages mkdocs writes to one address, as (lost, kept) paths under `docs`: x.md beside x/README.md or
+    x/index.md. mkdocs says nothing and the second replaces the first (AntHocNet's benchmarks.md, #35)."""
+    out = []
+    for d, _, files in os.walk(docs):
+        page = d + ".md"
+        kept = next((f for f in ("index.md", "README.md") if f in files), None)
+        if d != docs and kept and os.path.isfile(page):
+            out.append((os.path.relpath(page, docs).replace(os.sep, "/"), os.path.relpath(os.path.join(d, kept), docs).replace(os.sep, "/")))
+    return sorted(out)
+
+
 def self_test() -> None:
+    with tempfile.TemporaryDirectory() as d:
+        for f in ("README.md", "a.md", "a/README.md", "a/b.md", "a/b/index.md", "a/b/README.md", "c/README.md", "d.md", "d/e.md"):
+            os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+            open(os.path.join(d, f), "w", encoding="utf-8").close()
+        assert clashes(d) == [("a.md", "a/README.md"), ("a/b.md", "a/b/index.md")], clashes(d)
     r, t = "o/p", "v1"
     for target, page, want in (
         ("fidelity.md", "README.md", "fidelity.md"),

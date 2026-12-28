@@ -74,6 +74,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bib  # noqa: E402  (vendored from swarm-routing/.github tools/fidelity/bib.py)
 import diagrams as dg  # noqa: E402
 import lock  # noqa: E402
+import search_index  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 HUB = os.path.join(ROOT, "site", "hub")
@@ -1760,7 +1761,7 @@ def not_found_names(data) -> dict:
         for alias in [p.get("repo", "").rpartition("/")[2], *p.get("was", [])]:
             if alias:
                 names.setdefault(alias.lower(), p["id"])
-    return {"projects": dict(sorted(names.items())), "places": ["projects", "references", "images", "pipeline"]}
+    return {"projects": dict(sorted(names.items())), "places": ["projects", "references", "images", "pipeline", "search"]}
 
 
 # The 404 page's script (#32). Pages serves one 404.html for every missing
@@ -1848,6 +1849,21 @@ Each is read from a repository's <code>docs/references.bib</code> when this site
 <section class="reflist" aria-label="All references">{f'<ul class="sources refs">{items}</ul>' if works else '<p class="intro">No project lists a reference yet.</p>'}</section>
 """
     return page("References — Colony Arena", "Every work the swarm-routing projects cite, with its DOI link.", root, body, "refs", path="references/")
+
+
+def search_page() -> str:
+    """/search/ (#35): the search box of the top bar as a page of its own, which a link or a browser without
+    the dialog can reach; its links stay until the box has loaded. The box is shell/find.js, over /search.json (tools/search_index.py) and each docs/ index."""
+    root = "../"
+    body = f"""
+{crumb(root, [("Search", None)])}
+<section aria-labelledby="se-t"><h1 id="se-t">Search the site</h1>
+<p class="intro">The hub, the project pages and every project's docs. On any page, the <kbd>/</kbd> key or the bar's Search opens this box.</p>
+<div id="find-page"><p>The search box needs JavaScript and has not loaded. Without it: <a href="{root}{PROJECTS}/">every project</a>,
+<a href="{root}references/">every reference</a>, <a href="{root}llms-full.txt">the hub as one text file</a>.</p></div></section>
+<script type="module">import {{ rank }} from "{root}arena/{asset("shell.js")}"; import {{ initFindPage }} from "{root}arena/{asset("find.js")}"; initFindPage(rank);</script>
+"""
+    return page("Search — Colony Arena", "Search the Colony Arena hub, its project pages and every project's docs.", root, body, path="search/")
 
 
 # -- /leaderboard/: benchmarks' paired verdicts, from data/leaderboard.json (tools/leaderboard.py, #12) --
@@ -2514,6 +2530,9 @@ def self_test_diagrams() -> None:
     d.edge([(0, 0), (9, 9)])
     page = "<main>" + d.render() + "<svg viewBox='0 0 1 1'></svg></main>"
     assert '<a href="t-x.svg">Open full size' in page
+    nested = dg.sequence("t-n", "t", "d", "", ["A", "B"], [("frame", "x", 1), ("frame", "y", 1), ("msg", 0, 1, "m", "")])
+    ends = {int(y) + int(h) for y, h in re.findall(r'y="(\d+)" width="\d+" height="(\d+)" class="d-frame"', nested)}
+    assert len(ends) == 1, f"frames that close together end together: {ends}"
     tokens = ":root { /* --d-ink: no; */ --d-ink: day; --d-fill: f; --other: o; } @media (x) { :root { --d-ink: night; } } [y] { --d-ink: night; }"
     files = dg.standalone(page, tokens, ".fig { x: y; }\n.d-t { fill: var(--d-ink); }\n.d-box { fill: var(--d-fill); }\n")
     assert list(files) == ["t-x.svg"]
@@ -2793,7 +2812,7 @@ def main(argv) -> int:
     os.makedirs(os.path.join(out, "arena"), exist_ok=True)
     for name in ("arena.css", "arena.js"):
         shutil.copyfile(os.path.join(HUB, name), os.path.join(out, "arena", name))
-    for name in SHELL_ASSETS + ("docs.css",):  # copied, so the hub also works without /AntHocNet/ beside it
+    for name in SHELL_ASSETS + ("docs.css", "find.js"):  # copied, so the hub also works without /AntHocNet/ beside it
         shutil.copyfile(os.path.join(SHELL, name), os.path.join(out, "arena", name))  # docs.css: /<id>/docs/ (#437)
     with open(os.path.join(SHELL, "tokens.css"), encoding="utf-8") as f:
         tokens = f.read()
@@ -2824,6 +2843,7 @@ def main(argv) -> int:
     write(PROJECTS, projects_index(data))
     write("arena", redirect(f"../{PROJECTS}/", "Projects — Colony Arena"))
     write("references", references_page(sink))
+    write("search", search_page())
     write("images", images_page(load_images(), data))
     board = load_leaderboard()
     write("leaderboard", leaderboard_page(board, data))
@@ -2841,6 +2861,8 @@ def main(argv) -> int:
     with open(os.path.join(out, "favicon.ico"), "wb") as f:
         f.write(favicon)
     paths = ["", "pipeline/", f"{PROJECTS}/"] + [f"{PROJECTS}/{p['id']}/" for p in data["projects"]] + ["references/", "images/", "leaderboard/", "results/"]
+    own = [p for p in paths if p != "results/"]  # the pages /search.json reads section by section; that one's text is its numbers
+    paths.append("search/")
     # AntHocNet's half, when this build has it: the game and the API reference here, its docs in mkdocs' own sitemap.
     paths += [rel for rel in ("AntHocNet/", "AntHocNet/api/") if os.path.isfile(os.path.join(out, rel, "index.html"))]
     # Every other pinned protocol's play page, when this build has it (tools/protocol_page.py writes it first).
@@ -2858,8 +2880,11 @@ def main(argv) -> int:
     for name, text in sitemaps(paths, docmaps, build_date()).items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(text)
+    # /search.json (#35): the hub's sections, the other pages by title, and where each docs/ index is.
+    found = search_index.index(out, own, [p for p in paths if p not in own and p != "search/"],
+                               [(f"{m.split('/')[0]} docs", m.removesuffix("sitemap.xml")) for m in docmaps])
     print(f"render_hub.py: hub, pipeline page, {len(data['projects'])} project pages, the references page "
-          f"({len(sink)} works), the images page, the leaderboard, the results explorer and {len(old)} redirects from old addresses in {out}")
+          f"({len(sink)} works), the images page, the leaderboard, the results explorer, {len(found['docs'])} sections to search and {len(old)} redirects from old addresses in {out}")
     return 0
 
 

@@ -62,10 +62,29 @@
 .ahn-results a:hover, .ahn-results a:focus { background: var(--accent-soft); outline: none; }
 .ahn-results small { display: block; color: var(--ink-3); font-weight: 500; }
 .ahn-results .ahn-place-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* The site's search (#35, find.js): in /search/, and over any page in a dialog */
+.find { display: flex; flex-direction: column; min-height: 0; max-height: inherit; font: 500 15px/1.4 var(--font); color: var(--ink); }
+.find input { width: 100%; box-sizing: border-box; flex: none; padding: 10px 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--well);
+  color: var(--ink); font: 600 16px var(--font); }
+.find input::placeholder { color: var(--ink-3); opacity: 1; }
+.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.find-say { flex: none; margin: 8px 4px; min-height: 1.4em; color: var(--ink-3); font-size: 14px; }
+.find-list { overflow: auto; }
+.find-list p { margin: 10px 10px 2px; font: 800 12px/1.4 var(--font); letter-spacing: 0.06em; color: var(--ink-3); }
+.find-list a { display: block; padding: 8px 10px; border-radius: var(--r-md); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.find-list a:hover { background: var(--surface-2); }
+.find-list a[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.find-list small { display: block; color: var(--ink-3); font-size: 13px; }
+.find-over { width: min(640px, calc(100vw - 24px)); max-height: min(70vh, 640px); box-sizing: border-box; margin: 64px auto auto; padding: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--elev); }
+.find-over[open] { display: flex; flex-direction: column; }
+.find-over .find { flex: 1; }
+
 .ahn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 860px) {
-  /* Up to the width the unfolded bar needs (830 px in Portuguese with a wide
+@media (max-width: 910px) {
+  /* Up to the width the unfolded bar needs (876 px in Portuguese with a wide
      font): one row (the brand, Menu, day/night); the places and AntHocNet's
      row open under it. The bar scrolls away with the page. Without script
      (no .js on <html>, theme.js sets it) everything stays open and wraps. */
@@ -81,6 +100,10 @@
   .ahn-search input { width: 100%; max-width: none; }
   .js .ahn-menu { display: inline-flex; }
   .js .ahn-bar:not(.ahn-open) .ahn-tops, .js .ahn-bar:not(.ahn-open) .ahn-row2 { display: none; }
+}
+@media (max-width: 360px) {
+  /* The smallest phones: the menu's sign alone; its word stays its name. */
+  .js .ahn-menu [data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 
 /* The breadcrumb (#652, #97): the trail from the site root to the page, on

@@ -89,7 +89,7 @@ class Diagram:
                f'{defs}{"".join(self.parts)}</svg>')
         cap = f"<figcaption>{self.caption}</figcaption>" if self.caption else ""
         return (f'<figure class="fig" id="{i}"><p class="fig-cue" aria-hidden="true">Scroll →</p>'
-                f'<div class="fig-box"><div class="fig-scroll" tabindex="0" role="group" aria-labelledby="{i}-title">{svg}</div></div>{cap}'
+                f'<div class="fig-box"><div class="fig-scroll" tabindex="0" role="region" aria-labelledby="{i}-title">{svg}</div></div>{cap}'
                 f'<p class="fig-full"><a href="{i}.svg">Open full size<span class="sr">: {E(self.title)}</span></a></p></figure>')
 
 
@@ -205,11 +205,12 @@ def sequence(did, title, desc, caption, actors, steps, col=200, row=32):
             last = a == len(xs) - 1  # no room to its right
             d.text(xs[a] - 12 if last else xs[a] + 12, y + 1, label, "d-note", "end" if last else "start")
         y += row
+        bottom = y - 12  # one for every frame that closes here
         for f in frames:
             if len(f) == 3:
                 f[2] -= 1
                 if f[2] == 0:
-                    f.append(y - 12)
+                    f.append(bottom)
                     y += 12  # the next label stays clear of the frame
     for label, fy0, _n, fy1 in [f for f in frames if len(f) == 4]:
         d.raw(f'<rect x="12" y="{fy0}" width="{w - 24}" height="{fy1 - fy0}" class="d-frame"/>')

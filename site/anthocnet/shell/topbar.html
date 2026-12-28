@@ -8,6 +8,8 @@
        {TOP:<id>}  ' aria-current="page"' (or "true": a page inside it) on the
                    active first-level place: play, projects, refs, images, run
        {ON:<id>}   ' aria-current="page"' on the active AntHocNet place
+     The Search button is a link to /search/; shell.js opens the same box over
+     the page (#35).
      The block between the AHN-ROW2 comments is AntHocNet's own row: its
      places and the docs search. Pages outside AntHocNet drop it. The data-i18n
      marks translate the bar on the game's pages (#622); elsewhere the text
@@ -24,6 +26,7 @@
       <a class="ahn-top" data-top="run" href="{HUB}pipeline/"{TOP:run} data-i18n="bar.run">How it runs</a>
       <a class="ahn-top ahn-ext" href="https://github.com/swarm-routing" data-i18n-attr="title:bar.source" title="swarm-routing on GitHub">GitHub</a>
     </nav>
+    <a class="ahn-btn ahn-find" href="{HUB}search/" data-i18n-attr="aria-label:bar.find;title:bar.find" aria-label="Search the site" title="Search the site"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 4 4"/></svg></a>
     <button id="theme" type="button" class="ahn-btn" data-i18n-attr="aria-label:bar.theme;title:bar.themeTitle" aria-label="Switch day and night" title="Day / night">☾</button>
   </div>
   <!--AHN-ROW2-->
