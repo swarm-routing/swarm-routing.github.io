@@ -9,6 +9,9 @@
 // The box is a combobox with a listbox: the arrow keys choose, Enter opens,
 // the focus stays in the text field.
 //
+// What is typed stays in the page: it never goes into an address, which the
+// analytics tag (tools/gtm.py) reads.
+//
 // The scorer, shell.js' `rank`, is handed in by whoever opens the box: an import
 // of plain ./shell.js here could meet an older copy in the browser's cache.
 
@@ -36,7 +39,8 @@ function load() {
     for (const b of books.slice(1)) {
       json(`${b.at}search/search_index.json`).then((j) => {
         const pages = new Map(j.docs.filter((d) => !d.location.includes('#')).map((d) => [d.location, d.title]));
-        b.docs = j.docs.filter((d) => d.location && d.title).map((d) => ({ ...d, page: pages.get(d.location.split('#')[0]) }));
+        const gone = new Set(b.gone);  // named by the index, not on the published page
+        b.docs = j.docs.filter((d) => d.location && d.title && !gone.has(d.location)).map((d) => ({ ...d, page: pages.get(d.location.split('#')[0]) }));
         b.state = '';
         arrived();
       }).catch(() => { b.state = 'lost'; arrived(); });  // the others still answer
@@ -51,15 +55,15 @@ function el(tag, props, ...children) {
   return e;
 }
 
-/** Put the box into `host`; `rank` is shell.js' scorer, `each` how many results a group shows. `typed`
- *  runs with every new query, `gone` when a result is opened. */
-function box(host, rank, each, { typed = () => {}, gone = () => {} } = {}) {
+/** Put the box into `host`; `rank` is shell.js' scorer, `each` how many results a group shows.
+ *  `opened` runs when a result is opened. */
+function box(host, rank, each, opened = () => {}) {
   const w = WORDS[document.documentElement.lang.slice(0, 2)] || WORDS.en;
-  const input = el('input', { id: 'find-q', name: 'q', type: 'search', role: 'combobox', placeholder: w.hint, autocomplete: 'off', spellcheck: false,
+  const input = el('input', { id: 'find-q', type: 'search', role: 'combobox', placeholder: w.hint, autocomplete: 'off', spellcheck: false,
     'aria-expanded': 'false', 'aria-controls': 'find-list', 'aria-autocomplete': 'list' });
   const say = el('p', { className: 'find-say', role: 'status' });
   const list = el('div', { id: 'find-list', className: 'find-list', role: 'listbox', 'aria-label': w.label, hidden: true });
-  const form = el('form', { className: 'find', role: 'search', action: new URL('search/', SITE).href },
+  const form = el('form', { className: 'find', role: 'search' },
     el('label', { className: 'ahn-sr', htmlFor: 'find-q' }, w.label), input, say, list);
   let on = -1;
   const options = () => [...list.querySelectorAll('[role="option"]')];
@@ -89,18 +93,18 @@ function box(host, rank, each, { typed = () => {}, gone = () => {} } = {}) {
     choose(kept ? options().findIndex((o) => o.href === kept) : -1);
   }
   let later = 0;
-  input.addEventListener('input', () => { clearTimeout(later); later = setTimeout(() => { on = -1; draw(); typed(input.value.trim()); }, 80); });
+  input.addEventListener('input', () => { clearTimeout(later); later = setTimeout(() => { on = -1; draw(); }, 80); });
   input.addEventListener('keydown', (e) => {
     const all = options().length;
     if (e.key === 'ArrowDown' && all) { e.preventDefault(); choose((on + 1) % all); }
     if (e.key === 'ArrowUp' && all) { e.preventDefault(); choose(on > 0 ? on - 1 : all - 1); }
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(later); draw(); options()[Math.max(on, 0)]?.click(); });
-  list.addEventListener('click', (e) => { if (e.target.closest('a') && !e.ctrlKey && !e.metaKey && !e.shiftKey) gone(); });
+  list.addEventListener('click', (e) => { if (e.target.closest('a') && !e.ctrlKey && !e.metaKey && !e.shiftKey) opened(); });
   host.replaceChildren(form);
   waiting.add(draw);
   load();
-  return { input, draw };
+  return { input };
 }
 
 let dialog = null;
@@ -111,7 +115,7 @@ export function openFind(rank) {
   if (!dialog) {
     dialog = el('dialog', { className: 'find-over' });
     document.body.append(dialog);
-    const { input } = box(dialog, rank, 5, { gone: () => dialog.close() });
+    const { input } = box(dialog, rank, 5, () => dialog.close());
     dialog.setAttribute('aria-label', input.labels[0].textContent);
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('keydown', (e) => e.stopPropagation());  // the game's keys stay the game's
@@ -121,11 +125,7 @@ export function openFind(rank) {
   dialog.querySelector('input').select();
 }
 
-/** /search/: the box in the page, with the query in its address. */
+/** /search/: the box in the page. */
 export function initFindPage(rank) {
-  const { input, draw } = box(document.getElementById('find-page'), rank, 15, {
-    typed: (q) => history.replaceState(null, '', q ? `?q=${encodeURIComponent(q)}` : location.pathname) });
-  input.value = new URLSearchParams(location.search).get('q') || '';
-  draw();
-  input.focus();
+  box(document.getElementById('find-page'), rank, 15).input.focus();
 }

@@ -15,18 +15,23 @@ written. The file is {"docs": [...], "books": [...]}:
          page's title) and `text`. A page of another generator (the game, a
          protocol's play page) is one entry: its title and its description.
   books  every docs/ this build has, whose own search_index.json the browser
-         loads beside this file: `name` and `at`, its address.
+         loads beside this file: `name`, `at` (its address) and `gone`, the
+         sections that index names but the published page does not have (two
+         sources that build to one address: the page that lost is still in the
+         index). The box leaves those out.
 
 check_hub.py checks each address and anchor, and the size (BUDGET).
 """
 from __future__ import annotations
 
 import gzip
+import html
 import html.parser
 import json
 import os
 import re
 import sys
+import urllib.parse
 
 NAME = "search.json"
 BUDGET = 100 * 1024  # bytes, gzipped (#35)
@@ -117,6 +122,25 @@ def entries(p: Sections, at: str) -> list[dict]:
     return out
 
 
+def gone(out: str, at: str) -> list[str]:
+    """The locations in the search index of the docs at `at` that are not on their published page."""
+    with open(os.path.join(out, at, "search", "search_index.json"), encoding="utf-8") as f:
+        locations = [d["location"] for d in json.load(f)["docs"]]
+    ids: dict[str, set[str] | None] = {}
+    lost = []
+    for where in locations:
+        page, _, anchor = urllib.parse.unquote(where).partition("#")
+        if page not in ids:
+            path = os.path.join(out, at, page, "index.html") if page.endswith("/") or not page else os.path.join(out, at, page)
+            ids[page] = None
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as f:
+                    ids[page] = {html.unescape(i) for i in re.findall(r'\sid="([^"]*)"', f.read())}
+        if ids[page] is None or (anchor and anchor not in ids[page]):
+            lost.append(where)
+    return lost
+
+
 def index(out: str, own, others, books) -> dict:
     """Write /search.json: `own` and `others` are addresses under the site root, `books` (name, address) pairs."""
     docs = []
@@ -128,7 +152,10 @@ def index(out: str, own, others, books) -> dict:
     for at in others:
         p = read(out, at)
         docs.append({"location": at, "title": p.title, "page": p.title, "text": squeeze(p.description)})
-    data = {"docs": docs, "books": [{"name": n, "at": a} for n, a in books]}
+    data = {"docs": docs, "books": [{"name": n, "at": a, "gone": gone(out, a)} for n, a in books]}
+    for b in data["books"]:
+        if b["gone"]:
+            print(f"search_index.py: {b['name']}: {len(b['gone'])} sections of its index are not on their page, left out: {', '.join(b['gone'])}")
     with open(os.path.join(out, NAME), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     return data
@@ -149,11 +176,18 @@ def self_test() -> None:
             os.makedirs(os.path.join(d, at))
             with open(os.path.join(d, at, "index.html"), "w", encoding="utf-8") as f:
                 f.write(page)
+        os.makedirs(os.path.join(d, "ARA/docs/search"))
+        os.makedirs(os.path.join(d, "ARA/docs/b"))
+        with open(os.path.join(d, "ARA/docs/b/index.html"), "w", encoding="utf-8") as f:
+            f.write('<h1 id="here">B</h1><h2 id="a&amp;b">C</h2>')
+        with open(os.path.join(d, "ARA/docs/search/search_index.json"), "w", encoding="utf-8") as f:
+            json.dump({"docs": [{"location": at} for at in ("b/", "b/#here", "b/#a%26b", "b/#lost", "no-page/")]}, f)
         got = index(d, ["projects/ARA/"], ["ARA/"], [("ARA docs", "ARA/docs/")])
         assert got["docs"] == [
             {"location": "projects/ARA/", "title": "ARA", "page": "ARA", "text": "ARA One two"},
             {"location": "projects/ARA/#w-t", "title": "What it does", "page": "ARA", "text": "Finds <paths>, twice. No id end"},
             {"location": "ARA/", "title": "ARA", "page": "ARA", "text": "An ant & its trail"}], got["docs"]
+        assert got["books"] == [{"name": "ARA docs", "at": "ARA/docs/", "gone": ["b/#lost", "no-page/"]}], got["books"]
         with open(os.path.join(d, NAME), encoding="utf-8") as f:
             assert json.load(f) == got
         assert 0 < size(os.path.join(d, NAME)) < BUDGET

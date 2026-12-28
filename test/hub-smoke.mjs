@@ -45,8 +45,8 @@
 //   8. the site's search (#35): the bar's Search and the / key open the box,
 //      which finds sections of the hub and, when they were built, of every
 //      docs/, each at an anchor that exists; by keyboard alone; axe day and
-//      night; /search/?q= shows the same, and is where the bar's link goes
-//      when the box cannot load.
+//      night; what is typed goes into no address; /search/ holds the same box
+//      and is where the bar's link goes when the box cannot load.
 // Usage: node test/hub-smoke.mjs <assembled-site-root>   (tools/build-site.sh's output)
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory
@@ -676,9 +676,6 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
 
 // 8. The site's search (#35).
 {
-  // AntHocNet has docs/benchmarks.md and docs/benchmarks/README.md: mkdocs writes both to
-  // docs/benchmarks/, so its index names five sections of the page that lost. Its page is there.
-  const LOST = '/AntHocNet/docs/benchmarks/';
   const books = [...FILES.keys()].filter((f) => /^\/[^/]+\/docs\/search\/search_index\.json$/.test(f)).length;
   const results = (page) => page.evaluate(() => [...document.querySelectorAll('#find-list [role="group"]')].map((g) => ({
     name: g.getAttribute('aria-label'), at: [...g.querySelectorAll('[role="option"]')].map((o) => o.href) })));
@@ -700,7 +697,7 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
       const u = new URL(at);
       const f = FILES.get(decodeURIComponent(u.pathname).replace(/\/$/, '/index.html'));
       if (!f) dead.push(at);
-      else if (u.hash && u.pathname !== LOST && !fs.readFileSync(f, 'utf8').includes(`id="${decodeURIComponent(u.hash.slice(1))}"`)) dead.push(at);
+      else if (u.hash && !fs.readFileSync(f, 'utf8').includes(`id="${decodeURIComponent(u.hash.slice(1))}"`)) dead.push(at);
     }
     const first = (await page.locator('#find-0').textContent()).toLowerCase();
     if (!first.includes(q)) fail(`search "${q}": the first result does not show the words: ${first.slice(0, 160)}`);
@@ -731,7 +728,7 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   await page.close();
 
   for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['320 px', { width: 320, height: 640 }]]) for (const scheme of ['light', 'dark']) {
-    for (const [u, act] of [['projects/ARA/', (p) => p.locator('.ahn-find').click()], ['search/?q=wire+format', async () => {}]]) {
+    for (const [u, act] of [['projects/ARA/', (p) => p.locator('.ahn-find').click()], ['search/', async () => {}]]) {
       const { page: p } = await open(u, scheme, viewport);
       await act(p);
       await p.locator('#find-q').fill('wire format');
@@ -744,7 +741,7 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
       await p.close();
     }
   }
-  // The box cannot load: the link still leads to /search/. A query in the address is searched for.
+  // The box cannot load: the link still leads to /search/.
   const p = await browser.newPage();
   await p.route('**/arena/find.js', (r) => r.abort());
   await p.goto(base);
@@ -759,14 +756,26 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   // One docs index does not load: the box says which.
   if (books) {
     await p.route('**/ARA/docs/search/search_index.json', (r) => r.abort());
-    await p.goto(`${base}search/?q=pheromone`);
+    await p.goto(`${base}search/`);
+    await p.locator('#find-q').fill('pheromone');
     await p.waitForFunction(() => /result.*Not searched.*ARA/.test(document.querySelector('.find-say').textContent), null, { timeout: 5000 })
       .then(() => console.log('ok: search — names the docs whose index did not load'), () => fail('search: does not say that an index is missing'));
     await p.unroute('**/ARA/docs/search/search_index.json');
   }
-  await p.goto(`${base}search/?q=pheromone`);
-  if (!(await settled(p, 'pheromone')).length) fail('search: /search/?q=pheromone shows nothing');
-  else console.log('ok: search — /search/?q= shows results, and is where the link goes without the box');
+  // What is typed goes into no address, which the analytics tag reads, no request and no dataLayer.
+  await p.unroute('**/arena/find.js');
+  const sent = [];
+  p.on('request', (r) => { if (/pheromone/i.test(`${r.url()} ${r.postData() || ''}`)) sent.push(r.url()); });
+  for (const u of ['search/', '']) {
+    await p.goto(base + u);
+    await p.evaluate(() => { window.went = []; for (const f of ['pushState', 'replaceState']) { const was = history[f]; history[f] = function (...a) { window.went.push(String(a[2])); return was.apply(this, a); }; } });
+    if (!u) await p.locator('.ahn-find').click();
+    await p.locator('#find-q').pressSequentially('pheromone');
+    const n = (await settled(p, 'pheromone')).length;
+    const { went, layer } = await p.evaluate(() => ({ went: window.went, layer: JSON.stringify((window.dataLayer || []).map((x) => (x.length === undefined ? x : [...x]))) }));
+    if (!n || p.url() !== base + u || went.length || sent.length || /pheromone/i.test(layer)) fail(`search on /${u}: ${n} groups; what was typed left the box: ${[p.url(), ...went, ...sent, layer].join(' ')}`);
+    else console.log(`ok: search on /${u} — what is typed is in no address, request or dataLayer`);
+  }
   await p.close();
   // The game and the docs have the same bar: Search opens the box over them too.
   for (const u of ['AntHocNet/#manet?seed=1', 'AntHocNet/docs/', 'ARA/', 'ARA/docs/'].filter((v) => FILES.has(`/${v.split('#')[0]}index.html`))) {
