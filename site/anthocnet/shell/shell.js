@@ -208,8 +208,8 @@ export async function initSearchPage() {
 }
 
 /** Everything a docs or API page needs from the shell, in one call. */
-export function initPage() {
-  initBar();
+export function initPage(onChange) {
+  initBar(onChange);
   initSearch();
   initSearchPage();
   // Scrollable tables must be reachable by keyboard (axe scrollable-region-
