@@ -8,8 +8,8 @@ Checks swarm-routing/benchmarks out at the commit data/leaderboard.json names
 (the one pin: tools/leaderboard.py moves it, by PR), and for each run the
 leaderboard shows:
   runs/<run>/manifest.json   must pass benchmarks' manifest check (the copy
-                             in tools/run_manifest.py, against the schemas at
-                             that commit); each cell must have its sha256
+                             in tools/run_manifest.py); each cell must have
+                             its sha256
   runs/<run>/cells/*         the ##RUN## values per seed and arm, and the
                              ##PERF## cost (CPU seconds, peak memory), where
                              the run printed it
@@ -124,8 +124,9 @@ def inside(root: str, rel: str) -> str:
 def one_run(tree: str, run: str) -> dict:
     """{family: {arm: values}} of one run, its manifest validated and its cells hashed first."""
     path = inside(os.path.join(tree, "runs"), run)
-    m = run_manifest.load_json(inside(path, "manifest.json"))
-    wrong = run_manifest.manifest_errors(m, inside(tree, "schemas"), run)
+    with open(inside(path, "manifest.json"), encoding="utf-8") as f:
+        m = json.load(f)
+    wrong = run_manifest.manifest_errors(m, run)
     if wrong:
         raise Bad(f"run {run}: its manifest is not valid: {'; '.join(wrong)[:400]}")
     text: dict[str, str] = {}
@@ -232,19 +233,21 @@ def self_test() -> None:
              "##RUN## 1 aodv 80.0 1 30.0 1 5.0 1 2 3 1\n##RUN## 2 aodv 81.0 1 40.0 1 4.0 1 2 3 1\n"
              "##PERF## paper ant 1 3.5 3.6 100 2048\n##PERF## paper ant 2 3.25 3.6 100 -\n##PERF## paper all 9.9 100\n")
 
-    def tree(root: str, text: str = lines, sha: str = "", at: str = "cells/grid.txt", schema: tuple = (), **kw) -> str:
-        """A benchmarks checkout of one run; `kw` changes its manifest, `schema` adds a keyword to its schema."""
-        for d in ("schemas/markers", "verdicts", f"runs/{b}/cells"):
+    def tree(root: str, text: str = lines, sha: str = "", at: str = "cells/grid.txt", **kw) -> str:
+        """A benchmarks checkout of one run; `kw` changes its manifest."""
+        for d in ("verdicts", f"runs/{b}/cells"):
             os.makedirs(os.path.join(root, d), exist_ok=True)
-        m = {"schema_version": 1, "date": b[:10], "campaign": "x", "base_image": {"ref": "o/ns3:3.49-1", "digest": "d1", "ns3_version": "3.49"},
-             "campaign_image": {"ref": "o/ant:1.0-optimized", "digest": "d2"}, "modules": [{"name": "ant", "commit": a}],
-             "harness": {"module": "ant"}, "preregistration": {"url": "u"}, "markers": {"schema_version": 1}, "seeds": [1, 2], "scenarios": [{"name": "grid", "arms": ["ant", "aodv"]}],
-             "files": [{"path": at, "kind": "cell", "scenario": "grid",
-                        "sha256": sha or hashlib.sha256(text.encode()).hexdigest()}, {"path": "plan.toml", "kind": "other", "sha256": "0"}]} | kw
-        rules = {"type": "object", "required": ["schema_version"], "properties": {"schema_version": {"const": 1}}} | dict(schema)
+        m = {"schema_version": 1, "date": b[:10], "campaign": "x", "commands": ["run"], "seeds": [1, 2], "markers": {"schema_version": 1},
+             "base_image": {"ref": "ghcr.io/swarm-routing/ns3-dev:3.49-optimized-1a2b3c4", "digest": "sha256:" + "b" * 64,
+                            "ns3_version": "3.49", "profile": "optimized"},
+             "campaign_image": {"ref": "ghcr.io/swarm-routing/ant:1.0.0-optimized", "digest": "sha256:" + "c" * 64},
+             "modules": [{"name": "ant", "repo": "o/ant", "commit": a}], "harness": {"program": "run", "module": "ant"},
+             "preregistration": {"url": "https://github.com/o/ant/issues/1"},
+             "scenarios": [{"name": "grid", "arms": ["ant", "aodv"], "parameters": {}}],
+             "files": [{"path": at, "kind": "cell", "scenario": "grid", "sha256": sha or hashlib.sha256(text.encode()).hexdigest()},
+                       {"path": "plan.toml", "kind": "other", "sha256": "0" * 64}]} | kw
         hist = [dict.fromkeys(HISTORY) | {"p": 0.5, "delta": -1.5}]
-        for path, body in (("schemas/manifest.schema.json", json.dumps(rules)), ("schemas/markers/v1.json", "{}"),
-                           (f"runs/{b}/manifest.json", json.dumps(m)),
+        for path, body in ((f"runs/{b}/manifest.json", json.dumps(m)),
                            (f"runs/{b}/cells/grid.txt", text), ("verdicts/history.json", json.dumps({"schema_version": 1, "rows": hist}))):
             with open(os.path.join(root, path), "w", encoding="utf-8") as f:
                 f.write(body)
@@ -260,6 +263,7 @@ def self_test() -> None:
         except Bad as e:
             return str(e)
         raise AssertionError("accepted")
+    run_manifest.SCHEMA["properties"]["seeds"]["minItems"] = 2  # twenty in a real run; two are enough to read here
     with tempfile.TemporaryDirectory() as tmp:
         d = build(board(), tree(tmp))
         ant = d["runs"][b]["grid"]["ant"]
@@ -269,15 +273,15 @@ def self_test() -> None:
         text = render(d)
         assert text == render(build(board(), tree(tmp))) and json.loads(text) == d and "[90.5, 91.5]" in text, text
         for change, why in (({"schema_version": 2}, "must be 1"), ({"campaign": "y"}, "is not <date>-<campaign>"),
-                            ({"harness": {"module": "bee"}}, "is not in modules"), ({"markers": {"schema_version": 9}}, "has no schemas/markers"),
-                            ({"schema": (("maxItems", 3),)}, "does not check: $.maxItems")):
+                            ({"harness": {"program": "run", "module": "bee"}}, "is not in modules"), ({"markers": {"schema_version": 2}}, "has no schemas/markers"),
+                            ({"new": 1}, "unknown field 'new'"), ({"at": "../../verdicts/history.json"}, "does not match")):
             assert why in refused(build, board(), tree(tmp, **change)), why
         assert "sha256" in refused(build, board(), tree(tmp, sha="0" * 64))
         assert "is not the verdict's 11" in refused(build, board(11.0), tree(tmp))
-        os.symlink(os.path.join(tmp, "schemas"), os.path.join(tmp, "runs", b, "out"))
-        for at in ("../../schemas/manifest.schema.json", "/etc/hostname", "out/manifest.schema.json"):
-            assert "outside its directory" in refused(build, board(), tree(tmp, at=at)), at
-        assert "outside its directory" in refused(one_run, tmp, "../schemas")
+        os.symlink(os.path.join(tmp, "verdicts"), os.path.join(tmp, "runs", b, "out"))
+        assert "outside its directory" in refused(build, board(), tree(tmp, at="out/history.json")), "a link that leads out of the run"
+        for path in ("../verdicts", "/etc/hostname"):
+            assert "outside its directory" in refused(one_run, tmp, path), path
         assert render({"a": [-1.5] * 60 + ["x"], "b": [-1.5, None]}).endswith('"b": [-1.5, null]\n}\n'), "a long list with a word in it"
         for text, why in ((lines.replace("##RUN## 2 ant", "##RUN## 3 ant"), "has no ##RUN## row"),
                           (lines + "##RUN## 1 ant 90.5 1 10 1 2 1\n", "twice"), (lines + "##RUN## 1 ant\n", "short line"),

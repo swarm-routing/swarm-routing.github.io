@@ -1,17 +1,18 @@
 # Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 # SPDX-License-Identifier: MIT OR GPL-2.0-only
 # Vendored from swarm-routing/benchmarks tools/validate_run.py at f3f0bf2280d320ba18013f89cf017577c220bc95:
-# its manifest check only (`validate_run.py manifest`). Two changes: the schemas' directory is an argument, and a
-# schema with a keyword this copy does not check is refused. Refresh by copying those functions again.
+# its manifest check only (`validate_run.py manifest`), with schemas/manifest.schema.json as SCHEMA, unchanged.
+# One change: the known marker contracts are MARKERS, those tools/results_data.py reads. Refresh by copying both again.
 """Is a benchmark run's manifest valid? (tools/results_data.py, #56)
 
-A copy, so that benchmarks supplies data and never code: what a data pin names
-must not run beside the release bot's token or in the build of the site.
+A copy, so that benchmarks supplies data and never code or a pattern to match:
+what a data pin names must not run beside the release bot's token or in the
+build of the site. A manifest of a newer schema is refused until this is
+refreshed.
 """
 
 import datetime
 import json
-import os
 import re
 
 MANIFEST = "manifest.json"
@@ -27,23 +28,6 @@ BASE_REPOS = {"ghcr.io/swarm-routing/ns3", "ghcr.io/swarm-routing/ns3-dev"}
 
 # --- the JSON Schema subset ---------------------------------------------------
 
-ANNOTATIONS = {"$schema", "$id", "title", "description", "$defs"}
-KEYWORDS = {
-    "$ref",
-    "type",
-    "const",
-    "enum",
-    "pattern",
-    "minLength",
-    "minimum",
-    "items",
-    "minItems",
-    "uniqueItems",
-    "properties",
-    "required",
-    "additionalProperties",
-    "anyOf",
-}
 TYPES = {
     "object": lambda v: isinstance(v, dict),
     "array": lambda v: isinstance(v, list),
@@ -52,24 +36,6 @@ TYPES = {
     "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
     "boolean": lambda v: isinstance(v, bool),
 }
-
-
-def unsupported_keywords(schema, where="$"):
-    """Keywords of `schema` this interpreter does not enforce (must be none)."""
-    out = []
-    if isinstance(schema, dict):
-        for k, v in schema.items():
-            if k not in KEYWORDS and k not in ANNOTATIONS:
-                out.append(f"{where}.{k}")
-            if k in ("properties", "$defs"):
-                for name, sub in v.items():
-                    out += unsupported_keywords(sub, f"{where}.{k}.{name}")
-            elif k == "items" or (k == "additionalProperties" and isinstance(v, dict)):
-                out += unsupported_keywords(v, f"{where}.{k}")
-            elif k == "anyOf":
-                for i, sub in enumerate(v):
-                    out += unsupported_keywords(sub, f"{where}.anyOf[{i}]")
-    return out
 
 
 def _same(a, b):
@@ -126,30 +92,233 @@ def schema_errors(inst, schema, root, path="manifest"):
     return errs
 
 
-def load_json(path):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def known_marker_versions(schemas):
-    out = {}
-    for name in sorted(os.listdir(os.path.join(schemas, "markers"))):
-        m = re.fullmatch(r"v([0-9]+)\.json", name)
-        if m:
-            out[int(m.group(1))] = load_json(os.path.join(schemas, "markers", name))
-    return out
-
+# schemas/markers/v<N>.json
+MARKERS = {1}
+SCHEMA = json.loads(r"""
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/swarm-routing/benchmarks/blob/main/schemas/manifest.schema.json",
+  "title": "benchmarks run manifest, schema version 1",
+  "description": "runs/<yyyy-mm-dd>-<campaign>/manifest.json: everything needed to reproduce one run (golden rule 11). tools/validate_run.py enforces this file with a stdlib interpreter of the keywords it uses, then checks what JSON Schema cannot (the directory name, tag/field agreement, file hashes, seeds and ##PROV## lines in the data). A field change bumps schema_version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "campaign",
+    "date",
+    "base_image",
+    "campaign_image",
+    "modules",
+    "harness",
+    "scenarios",
+    "preregistration",
+    "seeds",
+    "commands",
+    "markers",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "This manifest schema's version.",
+      "const": 1
+    },
+    "campaign": {
+      "description": "The campaign id: the run directory is <date>-<campaign>.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+    },
+    "date": {
+      "description": "The UTC date the campaign was dispatched (YYYY-MM-DD).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "base_image": {
+      "description": "The ns-3 base image the campaign image is built FROM (ns3, or ns3-dev before swarm-routing/.github#370): the immutable versioned tag and its digest (golden rules 11 and 13: the optimized profile).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "digest", "ns3_version", "profile"],
+      "properties": {
+        "ref": {
+          "description": "ghcr.io/swarm-routing/ns3:<ver>[-<base>]-optimized-<sha7> (ns3-dev: before swarm-routing/.github#370), or that tag with -r<run id>-<attempt> for a later image of the same commit (swarm-routing/sim-containers#356); never a rolling tag.",
+          "type": "string",
+          "pattern": "^ghcr\\.io/swarm-routing/ns3(-dev)?:[0-9]+\\.[0-9]+(\\.[0-9]+)?(-(debian|slim|alpine))?-optimized-[0-9a-f]{7}(-r[0-9]+-[0-9]+)?$"
+        },
+        "digest": {"$ref": "#/$defs/digest"},
+        "ns3_version": {
+          "description": "The ns-3 release in the tag.",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+        },
+        "profile": {
+          "description": "Benchmarks run on the optimized image (golden rule 13).",
+          "const": "optimized"
+        }
+      }
+    },
+    "campaign_image": {
+      "description": "The image every cell pulled by digest: a campaign image <repo>-dev:<commit7>-<basesha7> or <commit7>-<basesha7>-optimized (the tag reusable-ns3-image.yml pushes; <repo>-ns3-campaign before swarm-routing/.github#370), or a release image <repo>:<version>-optimized (<repo>-ns3 before #370; swarm-routing/.github#107). Never the base package, never a rolling tag.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "digest"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^ghcr\\.io/swarm-routing/[a-z0-9._-]+:[A-Za-z0-9._-]+$"
+        },
+        "digest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "modules": {
+      "description": "Every ns-3 module built into the campaign image, at the commit built: the protocols under test, swarm-core, routing-bench and each arm the plan names.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "repo", "commit"],
+        "properties": {
+          "name": {
+            "description": "The contrib module name (e.g. routing-bench, swarm-core, ara).",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "repo": {
+            "description": "owner/name on github.com.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+          },
+          "commit": {"$ref": "#/$defs/commit"}
+        }
+      }
+    },
+    "harness": {
+      "description": "The program that printed the marker lines and the module that holds it (one of modules).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["program", "module"],
+      "properties": {
+        "program": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "module": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+      }
+    },
+    "scenarios": {
+      "description": "Each scenario (cell) of the campaign, its arms and its parameters.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "arms", "parameters"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+          "arms": {
+            "description": "The arms (protocols) the data must carry ##RUN## rows for.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"}
+          },
+          "parameters": {
+            "description": "The harness flags of this cell, by name (as in its ##CONFIG##); {} when the pre-registration file gives them.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "preregistration": {
+      "description": "The plan written before the run: a file in the run directory (listed in files) or a pinned URL (a blob at a commit, or an issue). This schema alone accepts both, so a manifest checked on its own (validate_run.py manifest, the example) may point to an issue; a run is stricter (validate_run.py check, #89): its plan file must be TOML with a `reference` among every scenario's arms, or its URL a suite pinned at a commit, so its verdict can name the reference arm.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {"path": {"$ref": "#/$defs/relpath"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url"],
+          "properties": {"url": {"type": "string", "pattern": "^https://github\\.com/[^\\s]+$"}}
+        }
+      ]
+    },
+    "seeds": {
+      "description": "The RngRun values every arm of every scenario ran (golden rule 6: paired, >= 20).",
+      "type": "array",
+      "minItems": 20,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "commands": {
+      "description": "The exact command lines run, in order (dispatch and harness).",
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "markers": {
+      "description": "The marker-line contract the data follows: a version in schemas/markers/.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "files": {
+      "description": "Every file of the run directory except manifest.json, with its sha256. A cell holds marker lines and names its scenario.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "kind"],
+        "properties": {
+          "path": {"$ref": "#/$defs/relpath"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "kind": {"enum": ["cell", "preregistration", "other"]},
+          "scenario": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"}
+        }
+      }
+    },
+    "supersedes": {
+      "description": "A correction names the run it replaces and the issue that says why (golden rule 10).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "issue"],
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+        },
+        "issue": {
+          "type": "string",
+          "pattern": "^https://github\\.com/swarm-routing/[A-Za-z0-9._-]+/issues/[0-9]+$"
+        }
+      }
+    },
+    "notes": {
+      "description": "Free text: anything a reader needs that no field holds.",
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "relpath": {
+      "description": "A path inside the run directory: relative, no '..', no leading '/'.",
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$"
+    }
+  }
+}
+""")
 
 # --- the manifest's own consistency ------------------------------------------
 
 
-def manifest_errors(m, schemas, run_name=None):
+def manifest_errors(m, run_name=None):
     """Schema, then the checks that need no data. `run_name` is the directory's name."""
-    schema = load_json(os.path.join(schemas, "manifest.schema.json"))
-    unknown = unsupported_keywords(schema)
-    if unknown:
-        return [f"manifest.schema.json: keywords this copy does not check: {', '.join(unknown)}"]
-    errs = schema_errors(m, schema, schema)
+    errs = schema_errors(m, SCHEMA, SCHEMA)
     if errs:
         return errs  # the semantic checks below assume the shape
     try:
@@ -208,7 +377,7 @@ def manifest_errors(m, schemas, run_name=None):
         errs.append(f"preregistration: {prereg} is not a files entry of kind preregistration")
     if prereg is None and listed_prereg:
         errs.append("files: a preregistration file is listed but the manifest points to a URL")
-    if m["markers"]["schema_version"] not in known_marker_versions(schemas):
+    if m["markers"]["schema_version"] not in MARKERS:
         errs.append(
             f"markers: schema_version {m['markers']['schema_version']} has no "
             "schemas/markers/v<N>.json"
