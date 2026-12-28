@@ -175,18 +175,19 @@ def sequence(did, title, desc, caption, actors, steps, col=200, row=32):
     w = left + col * (len(actors) - 1) + 90
     y0 = 70
     # Measure height first.
-    hgt = y0 + 20 + sum(row if s[0] != "gap" else 12 for s in steps) + 40
+    hgt = y0 + 20 + sum({"gap": 12, "frame": row + 12}.get(s[0], row) for s in steps) + 28
     d = Diagram(did, w, hgt, title, desc, caption)
     xs = [left + i * col for i in range(len(actors))]
     for x, a in zip(xs, actors):
-        d.box(x - 58, 14, 116, 34, a, (), "d-actor", 6)
+        d.box(x - 70, 14, 140, 34, a, (), "d-actor", 6)
         d.raw(f'<line x1="{x}" y1="48" x2="{x}" y2="{hgt - 16}" class="d-life"/>')
     y = y0 + 14
     frames = []
     for s in steps:
         k = s[0]
         if k == "frame":
-            frames.append([s[1], y - 18, s[2]])
+            frames.append([s[1], y - 8, s[2]])
+            y += row  # the row its label takes, above the first message's own
             continue
         if k == "gap":
             y += 12
@@ -201,13 +202,15 @@ def sequence(did, title, desc, caption, actors, steps, col=200, row=32):
         elif k == "self":
             _, a, label = s
             d.raw(f'<rect x="{xs[a] - 6}" y="{y - 12}" width="12" height="18" class="d-act"/>')
-            d.text(xs[a] + 12, y + 1, label, "d-note", "start")
+            last = a == len(xs) - 1  # no room to its right
+            d.text(xs[a] - 12 if last else xs[a] + 12, y + 1, label, "d-note", "end" if last else "start")
         y += row
         for f in frames:
             if len(f) == 3:
                 f[2] -= 1
                 if f[2] == 0:
                     f.append(y - 12)
+                    y += 12  # the next label stays clear of the frame
     for label, fy0, _n, fy1 in [f for f in frames if len(f) == 4]:
         d.raw(f'<rect x="12" y="{fy0}" width="{w - 24}" height="{fy1 - fy0}" class="d-frame"/>')
         tw = 8 * len(label) + 16

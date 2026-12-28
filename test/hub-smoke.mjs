@@ -409,10 +409,13 @@ for (const u of urls) {
     const res = await page.goto(href);
     const got = await page.evaluate(() => [document.documentElement.namespaceURI, document.documentElement.querySelector(':scope > title')?.textContent,
       document.documentElement.querySelector(':scope > desc')?.textContent.length > 0, document.querySelector('parsererror') === null].join(' | '));
+    const out = await page.evaluate(() => { const v = document.documentElement.viewBox?.baseVal; return [...document.querySelectorAll('text')]
+      .filter((t) => { const b = t.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > v.width || b.y + b.height > v.height; }).map((t) => t.textContent); });
+    if (out.length) { bad++; fail(`${href}: text runs off the drawing: ${out.join(' | ')}`); }
     if (res.status() !== 200 || got !== `http://www.w3.org/2000/svg | ${title} | true | true`) { bad++; fail(`${href}: HTTP ${res.status()}, ${got}`); }
   }
   if (!drawings.size) fail('no diagram links its full-size drawing');
-  else if (!bad) console.log(`ok: ${drawings.size} full-size drawings — each an SVG with its title and description`);
+  else if (!bad) console.log(`ok: ${drawings.size} full-size drawings — each an SVG with its title and description, no text off its edge`);
   await page.close();
 }
 // The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and
