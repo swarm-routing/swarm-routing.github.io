@@ -22,16 +22,16 @@ ROOT=$(pwd -P)
 DEV=${SITE_DEV:-$HOME/.cache/site-dev}
 mkdir -p "$DEV"
 
-root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+root() { if [[ $(id -u) == 0 ]]; then "$@"; else sudo "$@"; fi; }
 # done_for NAME KEY: true when NAME was installed for this KEY already
-done_for() { [ "$(cat "$DEV/$1.done" 2>/dev/null)" = "$2" ]; }
+done_for() { [[ $(cat "$DEV/$1.done" 2>/dev/null) == "$2" ]]; }
 mark() { echo "$2" > "$DEV/$1.done"; }
 
 # Ubuntu's packages, the index refreshed inside a retry (golden rule 8). The
 # fonts are the wide and the narrow one test/hub-smoke.mjs measures with (#602).
 for i in 1 2 3; do
   root apt-get update -qq --error-on=any && break
-  [ "$i" = 3 ] && exit 1
+  [[ $i == 3 ]] && exit 1
   sleep $((i * 15))
 done
 root apt-get install -y -qq --no-install-recommends build-essential ca-certificates cmake curl doxygen \
@@ -39,7 +39,7 @@ root apt-get install -y -qq --no-install-recommends build-essential ca-certifica
 
 repo=$(python3 tools/lock.py AntHocNet repo)
 commit=$(python3 tools/lock.py AntHocNet commit)
-at_pin() { curl -fsSL --retry 3 "https://raw.githubusercontent.com/$repo/$commit/$1"; }
+at_pin() { curl -fsSL --proto '=https' --retry 3 "https://raw.githubusercontent.com/$repo/$commit/$1"; }
 
 action=$(at_pin .github/actions/setup-emsdk/action.yml)
 emsdk=$(sed -n "s/^ *default: *'\([0-9][0-9.]*\)' *$/\1/p" <<< "$action")
