@@ -354,7 +354,7 @@ def self_test() -> None:
         flat = {**res, "runs": {"r1": {"static-mesh": {**vals, "ant": vals["aodv"]}}}}  # no difference: the interval alone makes the axis
 
         def ci(lo, hi):
-            return {**board, "rows": [{**board["rows"][0], "metrics": dict.fromkeys(m, {"delta": 0, "ci95_lo": lo, "ci95_hi": hi})}]}
+            return {**board, "rows": [{**board["rows"][0], "metrics": {k: {"delta": 0, "ci95_lo": lo, "ci95_hi": hi} for k in m}}]}
         seedless = {**board, "runs": {"r1": {k: v for k, v in board["runs"]["r1"].items() if k != "seeds"}}}
         for b, d, want in ((board, res, False), (board, short, True), (seedless, res, True), (board, huge, True),
                            (board, endless, True), (ci(-1e308, 1e308), res, True), (ci(0, 5e-324), flat, True), (ci(0, 0), flat, False)):
