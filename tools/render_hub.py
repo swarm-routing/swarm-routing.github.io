@@ -1798,7 +1798,7 @@ def leaderboard_page(lb, data) -> str:
 (<code>tools/leaderboard.py</code> writes it). The verdicts are in
 <a href="{GH}/benchmarks/tree/main/verdicts">swarm-routing/benchmarks</a>.</p></div></section>
 """, "", path="leaderboard/")
-    src = f'https://github.com/{lb["repo"]}'
+    src = f'https://github.com/{E(lb["repo"])}'
     proj = {p["id"].replace("-", "").lower(): p for p in data["projects"] if p["kind"] == "protocol"}
 
     def delta(m) -> str:
@@ -1818,7 +1818,7 @@ def leaderboard_page(lb, data) -> str:
                 f'{"".join(delta(r["metrics"][m]) for m in ("pdr", "delay99", "nrl"))}'
                 f'<td><span class="chip {cls}">{E(words)}</span><span class="img-sub"><code>{E(r["verdict"])}</code></span></td>'
                 f'<td><a href="{src}/blob/{E(lb["commit"])}/runs/{E(r["run"])}/manifest.json">{E(r["run"])}</a>'
-                f'<span class="img-sub">{code} · ns-3 {E(r["ns3_version"])} · {plural(r["n"], "paired seed")} · '
+                f'<span class="img-sub">{code} · ns-3 {E(r["ns3_version"])} · {E(plural(r["n"], "paired seed"))} · '
                 f'image <code title="{E(img)}">{E(img[:19])}…</code></span></td></tr>')
 
     out = []

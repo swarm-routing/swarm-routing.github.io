@@ -136,7 +136,7 @@ def results_page(board, res, data) -> str:
 commit (<code>tools/results_data.py</code> writes it). The runs are in
 <a href="{rh.GH}/benchmarks/tree/main/runs">swarm-routing/benchmarks</a>.</p></div></section>
 """, "", path="results/")
-    src, commit = f'https://github.com/{board["repo"]}', board["commit"]
+    src, commit = f'https://github.com/{E(board["repo"])}', board["commit"]
     names = {p["id"].replace("-", "").lower(): p["name"] for p in data["projects"] if p["kind"] == "protocol"}
 
     def show(arm: str) -> str:
@@ -263,6 +263,40 @@ def write(out: str, data: dict, board, path: str = RESULTS) -> None:
         f.write(html)
 
 
+def leaves(x, at: tuple = ()):
+    """The path of every value in a JSON document."""
+    if isinstance(x, (dict, list)):
+        for k in x if isinstance(x, dict) else range(len(x)):
+            yield from leaves(x[k], (*at, k))
+    else:
+        yield at
+
+
+def test_escaped(board: dict, res: dict, ps: dict) -> None:
+    """Markup in any one value or name of either file is text on /results/ and /leaderboard/, or no page is drawn."""
+    mark, shown = "zq\"'><zq>", 0
+    row = {**board["rows"][0], "protocol_commit": "e" * 40}
+    run = {**board["runs"]["r1"], "modules": [{"repo": "o/ant", "commit": "e" * 40}]}
+    whole = {"board": {**board, "rows": [row], "runs": {"r1": run}}, "res": res}
+    assert "lb-t" in rh.leaderboard_page(whole["board"], ps) and "rs-svg" in results_page(whole["board"], res, ps)
+    cases = [json.loads(json.dumps(whole).replace(f'"{name}"', json.dumps(mark))) for name in ("ant", "aodv", "static-mesh", "r1")]
+    for path in leaves(whole):
+        cases.append(json.loads(json.dumps(whole)))
+        at = cases[-1]
+        for k in path[:-1]:
+            at = at[k]
+        at[path[-1]] = mark
+    for d in cases:
+        for draw in (lambda d: results_page(d["board"], d["res"], ps), lambda d: rh.leaderboard_page(d["board"], ps)):
+            try:
+                text = draw(d)
+            except (KeyError, TypeError, ValueError, AttributeError):  # not a number, or a name the page needs
+                continue
+            assert "<zq>" not in text, text[max(0, text.index("<zq>") - 200):][:260]
+            shown += "&lt;zq&gt;" in text
+    assert shown > 20, shown
+
+
 def self_test() -> None:
     import tempfile
     c, e = "c" * 40, "e" * 40
@@ -284,9 +318,7 @@ def self_test() -> None:
     assert out.count(f'href="https://github.com/o/b/blob/{c}/runs/r1/manifest.json"') == 4 and out.count("2 paired seeds") == 3, "provenance on every chart"
     assert "<strong>0.3000</strong>" in out and "0.2000 to 0.4000" in out and "<strong>2.0</strong>" in out, "cost: median and range"
     assert "superseded" in out and "ns-3 3.48" in out and out.count("better →") + out.count("← better") == 3, out
-    marked = {**board, "rows": [{**board["rows"][0], "n": "<b>"}], "runs": {"r1": {**board["runs"]["r1"], "seeds": ["<script>", 8]}}}
-    text = results_page(marked, res, ps)
-    assert "<b>" not in text and text.count("&lt;script&gt;") == 6 and text.count("<script") == out.count("<script"), "a label is text, never markup"
+    test_escaped(board, res, ps)
     bare = {**res, "runs": {"r1": {"static-mesh": {k: {x: y for x, y in v.items() if x in METRICS} for k, v in vals.items()}}}}
     assert "No recorded run measured its cost yet" in results_page(board, bare, ps)
     empty = results_page({**board, "rows": [], "runs": {}}, {"commit": c, "runs": {}, "history": []}, ps)
