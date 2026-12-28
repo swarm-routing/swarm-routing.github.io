@@ -82,7 +82,6 @@ body { background: var(--bg); }
 .ahn-cards a:hover { border-color: var(--md-accent-fg-color); }
 .ahn-cards a strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
 .ahn-cards a span { display: block; color: var(--ink-3); font-size: 0.78rem; line-height: 1.45; }
-#ahn-search-page li { margin-bottom: 0.6em; }
 
 @media (max-width: 76.1875em) { .md-sidebar { top: 0; } .md-nav--primary { border-radius: 0; box-shadow: none; } }
 @media (max-width: 720px) { .md-content__inner { padding: 0 14px 18px; } .ahn-titlebar { margin: 0 -14px 14px; } }
