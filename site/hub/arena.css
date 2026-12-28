@@ -118,6 +118,18 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 .rules article { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 4px 16px 8px; }
 .fig { margin: 18px 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px; }
 .fig-scroll { overflow-x: auto; }
+/* A diagram keeps 620 px: where its figure is narrower, a word and a faded edge say that it scrolls, and
+   the drawing ends before the fade (#33). */
+figure.fig { container-type: inline-size; }
+.fig-cue { display: none; margin: 0 0 4px; text-align: right; color: var(--ink-2); font-size: .85rem; font-weight: 700; }
+.fig-box { position: relative; }
+@container (width < 620px) {
+  .fig-cue { display: block; }
+  .fig-box::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 28px; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--surface)); }
+  .fig .diagram { box-sizing: content-box; width: 620px; padding-right: 28px; }
+}
+.fig-full { margin: 6px 0 0; font-size: .9rem; }
 .fig figcaption { color: var(--ink-2); font-size: .9rem; margin-top: 6px; }
 .diagram { display: block; width: 100%; min-width: 620px; margin: 0 auto; height: auto; font-family: var(--font); }
 .d-box { fill: var(--d-fill); stroke: var(--d-line); stroke-width: 1.5; }

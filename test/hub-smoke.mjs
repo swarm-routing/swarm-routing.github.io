@@ -10,6 +10,8 @@
 //      that focusing a place by keyboard fills the map card;
 //   3. checks the day/night switch flips the theme and the hub has no
 //      horizontal scroll at 320 px;
+//   3a. every diagram (#33) says that it scrolls where it does, scrolls by keyboard,
+//      and links its full-size drawing, a valid SVG;
 //   3b. the site's one top bar (#97): the same bar on the hub, a project
 //      page, /references/ and /pipeline/ (and, when /AntHocNet/ was built, on
 //      the game, a docs page and an API page, which add AntHocNet's row),
@@ -363,6 +365,57 @@ for (const u of urls) {
   const bar = await page.locator('.ahn-bar').evaluate((e) => e.getBoundingClientRect().height);
   if (bar > 64) fail(`${u || '/'} at 320 px: the top bar is ${bar.toFixed(2)} px tall, expected at most 64 (#30)`);
   if (over <= 0 && bar <= 64) console.log(`ok: ${u || '/'} at 320 px — no horizontal page scroll, top bar ${Math.round(bar)} px`);
+  await page.close();
+}
+// The diagrams (#33): where one is wider than its figure, a word and a faded edge say so, the arrow keys scroll it and
+// its end clears the fade; on a desktop there is no cue. Each links the drawing alone, an SVG with its own title.
+{
+  const drawings = new Map();  // a drawing's address -> its title
+  for (const u of urls) {
+    let bad = 0, n = 0;
+    for (const width of [320, 375, 1280]) {
+      const { page } = await open(u, 'light', { width, height: 800 });
+      for (const f of await page.locator('figure.fig').all()) {
+        n++;
+        const box = f.locator('.fig-scroll');
+        await box.focus();
+        await box.press('ArrowRight');
+        const moves = await box.evaluate((e) => new Promise((done) => {
+          const end = performance.now() + 2000;
+          (function look() { if (e.scrollLeft > 0 || performance.now() > end || e.scrollWidth <= e.clientWidth) done(e.scrollLeft > 0); else requestAnimationFrame(look); })();
+        }));
+        const r = await f.evaluate((e) => {
+          const b = e.querySelector('.fig-scroll'), a = e.querySelector('.fig-full a'), svg = e.querySelector('.diagram');
+          b.scrollLeft = b.scrollWidth;
+          return { over: b.scrollWidth - b.clientWidth, cue: e.querySelector('.fig-cue').checkVisibility(),
+            fade: getComputedStyle(e.querySelector('.fig-box'), '::after').content !== 'none',
+            clear: b.getBoundingClientRect().right - svg.getBoundingClientRect().right + Number.parseFloat(getComputedStyle(svg).paddingRight),
+            href: a.href, title: svg.querySelector('title').textContent };
+        });
+        drawings.set(r.href, r.title);
+        const wide = r.over > 0;
+        if (wide !== (width < 600) || r.cue !== wide || r.fade !== wide || moves !== wide || (wide && r.clear < 28)) {
+          bad++;
+          fail(`${u || '/'} at ${width} px, ${r.title}: ${r.over} px to scroll, cue ${r.cue}, fade ${r.fade}, arrow key scrolls ${moves}, end ${r.clear} px clear`);
+        }
+      }
+      await page.close();
+    }
+    if (n && !bad) console.log(`ok: ${u || '/'} — ${n / 3} diagrams: a scroll cue at 320 and 375 px that the arrow keys follow, none at 1280 px`);
+  }
+  const page = await browser.newPage();
+  let bad = 0;
+  for (const [href, title] of drawings) {
+    const res = await page.goto(href);
+    const got = await page.evaluate(() => [document.documentElement.namespaceURI, document.documentElement.querySelector(':scope > title')?.textContent,
+      document.documentElement.querySelector(':scope > desc')?.textContent.length > 0, document.querySelector('parsererror') === null].join(' | '));
+    const out = await page.evaluate(() => { const v = document.documentElement.viewBox?.baseVal; return [...document.querySelectorAll('text')]
+      .filter((t) => { const b = t.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > v.width || b.y + b.height > v.height; }).map((t) => t.textContent); });
+    if (out.length) { bad++; fail(`${href}: text runs off the drawing: ${out.join(' | ')}`); }
+    if (res.status() !== 200 || got !== `http://www.w3.org/2000/svg | ${title} | true | true`) { bad++; fail(`${href}: HTTP ${res.status()}, ${got}`); }
+  }
+  if (!drawings.size) fail('no diagram links its full-size drawing');
+  else if (!bad) console.log(`ok: ${drawings.size} full-size drawings — each an SVG with its title and description, no text off its edge`);
   await page.close();
 }
 // The menu of every project on a project page (#31): opened from the keyboard, all the projects in it, axe clean, and
