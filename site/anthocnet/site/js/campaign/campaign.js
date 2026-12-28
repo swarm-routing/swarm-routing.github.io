@@ -208,6 +208,7 @@ export function initCampaign(pg) {
       world: run.world, plan: true, hellos: l.hellos,
       meta: {
         title: t('campaign.level', { id: l.id, title: l.title }), sprite: 'phone', sprites: spritesFor(),
+        scene: { 1: 'town', 2: 'roofs' }[l.chapter] || 'field',  // the open chapters' ground; the others show theirs by their world
         blurb: ups.length ? `${l.story} ${t('campaign.upgradesOn', { list: ups.map((id) => upgradeName(UPGRADES.find((u) => u.id === id))).join(', ') })}` : l.story,
         honest: t('campaign.honest'),
         results: chapter.results,

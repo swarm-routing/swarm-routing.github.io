@@ -244,6 +244,16 @@ export class IsoRenderer {
     return this.meta.areaZ > 0 ? 'sky' : 'field';
   }
 
+  /** What the ground is dressed as (#97): roofs, streets, canopy, orbit, town or
+   *  field. Paint only: the radio, the paths and the core never see it. */
+  get scene() {
+    const k = this.kind;
+    if (k === 'space') return 'orbit';
+    if (k === 'city') return 'streets';
+    if (k === 'sky' || this.meta?.zones?.length) return 'canopy';
+    return this.meta?.scene || (this.meta?.sprite === 'tower' ? 'roofs' : 'town');
+  }
+
   /** Where a node's antenna is: the point links and pulses attach to. */
   antenna(pos, i) {
     const x = pos[4 * i], y = pos[4 * i + 1], z = pos[4 * i + 2];
@@ -828,6 +838,7 @@ export class IsoRenderer {
       const blocks = [];
       for (let i = 0; i < meta.blocksX; i++) for (let j = 0; j < meta.blocksY; j++) blocks.push([i, j]);
       blocks.sort((a, b) => this.depth(a[0] * bw, a[1] * bh) - this.depth(b[0] * bw, b[1] * bh));
+      this.streetMarks(bw, bh, sw);
       for (const [i, j] of blocks) {
         const h = 12 + 28 * hash2(i, j);
         this.box(i * bw + sw / 2, j * bh + sw / 2, (i + 1) * bw - sw / 2, (j + 1) * bh - sw / 2, h, hash2(j, i));
@@ -853,6 +864,11 @@ export class IsoRenderer {
       return inside;
     });
 
+    const scene = this.scene;
+    if (scene === 'roofs') { this.roofs(); return; }
+    if (scene === 'town') this.town();
+    this.undergrowth(scene, inZone);
+
     // Trees on a deterministic sprinkle of tiles (decoration only); dense
     // inside a canopy zone.
     const trees = [];
@@ -863,7 +879,136 @@ export class IsoRenderer {
       }
     }
     trees.sort((a, b) => this.depth(a[0], a[1]) - this.depth(b[0], b[1]));
-    for (const [x, y] of trees) this.tree(x, y);
+    for (const [x, y] of trees) if (scene === 'canopy' && inZone(x, y)) this.fir(x, y); else this.tree(x, y);
+  }
+
+  // --- field dressing (#97): one look per chapter, in the cached ground layer.
+  // Flat or knee-high, so no device, link or ant is ever behind it; the houses
+  // of the town stand along its two far edges.
+  /** A quad given in the rotated frame, as fractions of the field. */
+  plot(u0, v0, u1, v1, fill, edge) {
+    const [U, V] = this.dims();
+    const [x0, y0] = this.unrotate(u0 * U, v0 * V), [x1, y1] = this.unrotate(u1 * U, v1 * V);
+    this.tile(x0, y0, x1, y1, fill, edge);
+  }
+
+  /** Lane dashes along every street and a zebra crossing on each arm of a corner. */
+  streetMarks(bw, bh, sw) {
+    const { colors: c, meta: { areaX: W, areaY: H, blocksX: nx, blocksY: ny } } = this;
+    const m = c['road-mark'], w = sw * 0.03;
+    const street = (n, step, len, count, cell) => {
+      for (let i = 0; i <= n; i++) for (let j = 0; j < count; j++) {
+        const at = i * step, from = j * cell + sw / 2, to = (j + 1) * cell - sw / 2;
+        for (let k = 1; k < 6; k++) len(at - w, from + (to - from) * (k + 0.2) / 7, at + w, from + (to - from) * (k + 0.8) / 7);
+        for (let k = 0; k < 5; k++) for (const e of [from, to - sw * 0.18]) {
+          len(at + sw * (k * 0.18 - 0.41), e, at + sw * (k * 0.18 - 0.31), e + sw * 0.18);
+        }
+      }
+    };
+    const inside = (x0, y0, x1, y1) => {
+      if (x0 >= 0 && y0 >= 0 && x1 <= W && y1 <= H) this.tile(x0, y0, x1, y1, m);
+    };
+    street(nx, bw, inside, ny, bh);
+    street(ny, bh, (y0, x0, y1, x1) => inside(x0, y0, x1, y1), nx, bw);
+  }
+
+  /** The mesh stands on flat roofs: parapets, skylights and vents over alleys. */
+  roofs() {
+    const { colors: c } = this, n = 6, gap = 0.09;
+    this.plot(0, 0, 1, 1, c.road);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const at = (a, b, q, s, fill, edge) => this.plot((i + gap + a * (1 - 2 * gap)) / n, (j + gap + b * (1 - 2 * gap)) / n,
+        (i + gap + q * (1 - 2 * gap)) / n, (j + gap + s * (1 - 2 * gap)) / n, fill, edge);
+      const h = hash2(i + 31, j + 17);
+      at(0, 0, 1, 1, c['bldg-right']);
+      at(0.05, 0.05, 1, 1, c['bldg-top']);
+      at(0.05, 0.05, 0.95, 0.95, h < 0.3 ? c['grass-a'] : c['slab-right']);
+      if (h < 0.3) continue;                                              // a planted roof
+      this.ctx.globalAlpha = 0.4;                                         // light enough for a link, dark enough for a pale gateway
+      at(0.05, 0.05, 0.95, 0.95, c['bldg-top']);
+      this.ctx.globalAlpha = 1;
+      const a = 0.14 + 0.4 * hash2(i, j + 40), b = 0.14 + 0.4 * hash2(i + 40, j);
+      if (h < 0.65) for (const k of [0, 0.17]) at(a + k, b, a + k + 0.12, b + 0.3, c.window, c['bldg-top']);
+      else { at(a, b, a + 0.2, b + 0.2, c['bldg-right']); at(a + 0.04, b + 0.04, a + 0.16, b + 0.16, c['bldg-top']); }
+    }
+  }
+
+  /** Footpaths to a paved square, and a row of houses along the far edges. */
+  town() {
+    const { colors: c } = this, path = c['road-mark'];
+    this.ctx.globalAlpha = c.night ? 0.35 : 0.6;
+    this.plot(0.485, 0, 0.515, 0.42, path); this.plot(0.485, 0.58, 0.515, 1, path);
+    this.plot(0, 0.485, 0.42, 0.515, path); this.plot(0.58, 0.485, 1, 0.515, path);
+    this.plot(0.42, 0.42, 0.58, 0.58, path);
+    this.ctx.globalAlpha = 1;
+    const row = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k + 0.62) / 10.4;
+      if (Math.abs(a - 0.5) < 0.05) continue;                             // where the path leaves
+      row.push([a, 0.022, k], [0.022, a, k + 20]);
+    }
+    row.sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+    for (const [u, v, k] of row) if (hash2(k, 9) < 0.75) this.house(u, v, k);
+  }
+
+  /** A small house with a pitched roof, its size fixed on the screen like a tree's. */
+  house(u, v, k) {
+    const { ctx, colors: c } = this, [U, V] = this.dims();
+    const [px, py] = this.project(...this.unrotate(u * U, v * V));
+    const s = this.treeSize() * 1.15, h = s * 0.9, top = s * 1.7;
+    const face = (pts, fill) => {
+      ctx.beginPath(); pts.forEach(([x, y]) => ctx.lineTo(px + x * s, py + y)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    };
+    const roof = hash2(k, 3) < 0.5 ? c['slab-right'] : c['grass-edge'];
+    face([[-1, 0], [0, s / 2], [0, s / 2 - h], [-1, -h]], c['bldg-top']);
+    face([[1, 0], [0, s / 2], [0, s / 2 - h], [1, -h]], c['bldg-left']);
+    face([[1, -h], [0, s / 2 - h], [0.5, s / 4 - top]], c['bldg-left']);  // the gable
+    face([[-1, -h], [0, s / 2 - h], [0.5, s / 4 - top], [-0.5, -s / 4 - top]], roof);
+    ctx.fillStyle = c.night ? c['window-lit'] : c.window;
+    ctx.fillRect(px - s * 0.65, py - h * 0.45, s * 0.3, s * 0.35);
+  }
+
+  /** Tufts, flowers and pebbles; under the canopy ferns and fallen logs. */
+  undergrowth(scene, inZone) {
+    const { ctx, colors: c, meta: { areaX: W, areaY: H } } = this;
+    const s = this.treeSize() / 9;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 170; k++) {
+      const x = W * (0.02 + 0.96 * hash2(k, 101)), y = H * (0.02 + 0.96 * hash2(k, 202)), what = hash2(k, 303);
+      const [px, py] = this.project(x, y), deep = scene === 'canopy' && inZone(x, y);
+      if (deep && what > 0.85) {                                          // a fallen log
+        ctx.strokeStyle = c.trunk; ctx.lineWidth = 3.4 * s;
+        ctx.beginPath(); ctx.moveTo(px - 6 * s, py - 2 * s); ctx.lineTo(px + 6 * s, py + 2 * s); ctx.stroke();
+      } else if (deep || what < 0.6) {                                    // a tuft; a fern is a wider one
+        const n = deep ? 2 : 1;
+        ctx.strokeStyle = deep ? c.tree : c['tree-dark']; ctx.lineWidth = 1.3 * s; ctx.globalAlpha = 0.75;
+        ctx.beginPath();
+        for (let b = -n; b <= n; b++) { ctx.moveTo(px + b * s, py); ctx.quadraticCurveTo(px + b * 2 * s, py - 4 * s, px + b * 4 * s, py - (6 - Math.abs(b)) * s); }
+        ctx.stroke(); ctx.globalAlpha = 1;
+      } else if (what < 0.8) {                                            // a pebble
+        ctx.fillStyle = c['bldg-right'];
+        ctx.beginPath(); ctx.ellipse(px, py, 3 * s, 1.7 * s, 0, 0, 2 * Math.PI); ctx.fill();
+      } else {                                                            // a flower
+        ctx.fillStyle = c['road-mark'];
+        for (let b = 0; b < 5; b++) { ctx.beginPath(); ctx.arc(px + Math.cos(b * 1.257) * 2 * s, py - 3 * s + Math.sin(b * 1.257) * 2 * s, 1.3 * s, 0, 2 * Math.PI); ctx.fill(); }
+        ctx.fillStyle = c['window-lit'];
+        ctx.beginPath(); ctx.arc(px, py - 3 * s, 1.1 * s, 0, 2 * Math.PI); ctx.fill();
+      }
+    }
+  }
+
+  /** A tree's size on the screen, which everything on the field is drawn to. */
+  treeSize() { return Math.max(3, Math.min(9, this.c * 9)); }
+
+  /** The forest's own tree: a fir of three tiers. */
+  fir(x, y) {
+    const { ctx, colors: c } = this, [px, py] = this.project(x, y), s = this.treeSize();
+    ctx.fillStyle = c.trunk; ctx.fillRect(px - 1, py - s * 0.5, 2, s * 0.5);
+    for (let k = 0; k < 3; k++) {
+      const w = s * (0.8 - 0.2 * k), b = py - s * (0.4 + 0.55 * k);
+      ctx.fillStyle = k % 2 ? c.tree : c['tree-dark'];
+      ctx.beginPath(); ctx.moveTo(px - w, b); ctx.lineTo(px + w, b); ctx.lineTo(px, b - s * 0.95); ctx.closePath(); ctx.fill();
+    }
   }
 
   /** #582: the jamming zones active now (a jammer, a fire front), from the
@@ -927,6 +1072,7 @@ export class IsoRenderer {
     g.addColorStop(1, '#0c2347');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.fill();
+    this.weather();
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 0.8;
@@ -950,6 +1096,32 @@ export class IsoRenderer {
     for (let lon = 0; lon < 180; lon += 30) {
       const f = lon * Math.PI / 180;
       line((t) => [EARTH_R * Math.cos(t) * Math.cos(f), EARTH_R * Math.cos(t) * Math.sin(f), EARTH_R * Math.sin(t)]);
+    }
+    ctx.restore();
+  }
+
+  /** Ice at the poles and bands of cloud (#97), front half only. No coastlines:
+   *  a made-up one would put a ground station in the sea. */
+  weather() {
+    const { ctx, colors: c, meta: { areaX, areaY } } = this;
+    const puff = (lat, lon, size, alpha) => {
+      const r = EARTH_R * Math.cos(lat), x = areaX / 2 + r * Math.cos(lon), y = areaY / 2 + r * Math.sin(lon), z = EARTH_R * Math.sin(lat);
+      const facing = this.depth(x, y, z) / EARTH_R;                       // 1 towards the viewer, 0 at the limb
+      if (facing <= 0.05) return;
+      const [px, py] = this.project(x, y, z);
+      ctx.globalAlpha = alpha * Math.min(1, facing * 2);
+      ctx.beginPath(); ctx.ellipse(px, py, size * EARTH_R * this.c, size * EARTH_R * this.c * 0.4, 0, 0, 2 * Math.PI); ctx.fill();
+    };
+    ctx.save();
+    ctx.beginPath(); ctx.arc(this.ox, this.oy, EARTH_R * this.c, 0, 2 * Math.PI); ctx.clip();
+    ctx.fillStyle = c.star;
+    for (let k = 0; k < 90; k++) {                                        // the ice, denser towards the pole
+      const lat = (72 + 18 * Math.sqrt(hash2(k, 11))) * Math.PI / 180;
+      puff(k % 2 ? lat : -lat, 2 * Math.PI * hash2(k, 12), 0.09, 0.3);
+    }
+    for (let k = 0; k < 26; k++) {                                        // a cloud: a short run of puffs along a parallel
+      const lat = (hash2(k, 21) - 0.5) * 2.1, lon = 2 * Math.PI * hash2(k, 22);
+      for (let q = 0; q < 6; q++) puff(lat + 0.03 * hash2(k, q + 30), lon + q * 0.06, 0.03 + 0.03 * hash2(k, q + 40), 0.16);
     }
     ctx.restore();
   }
@@ -1061,7 +1233,7 @@ export class IsoRenderer {
   tree(x, y) {
     const { ctx, colors: c } = this;
     const [px, py] = this.project(x, y);
-    const s = Math.max(3, Math.min(9, this.c * 9));
+    const s = this.treeSize();
     ctx.fillStyle = c.trunk;
     ctx.fillRect(px - 1, py - s * 0.6, 2, s * 0.6);
     ctx.fillStyle = c['tree-dark'];
