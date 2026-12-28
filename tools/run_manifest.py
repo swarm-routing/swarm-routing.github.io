@@ -14,6 +14,7 @@ refreshed.
 import datetime
 import json
 import re
+import sys
 
 MANIFEST = "manifest.json"
 BASE_TAG = re.compile(r":([0-9]+\.[0-9]+(?:\.[0-9]+)?)-")
@@ -386,3 +387,74 @@ def manifest_errors(m, run_name=None):
     if sup and run_name is not None and sup["run"] == run_name:
         errs.append("supersedes: a run cannot supersede itself")
     return errs
+
+
+# --- the self-test (not vendored) ---------------------------------------------
+
+
+def self_test():
+    """A valid manifest is accepted; one change at a time, every rule refuses it for its own reason."""
+    a, h = "a" * 40, "0" * 64
+    cell = {"path": "cells/g.txt", "kind": "cell", "scenario": "g", "sha256": h}
+    plan = {"path": "plan.md", "kind": "preregistration", "sha256": h}
+    repo = "ghcr.io/swarm-routing/"
+    good = {
+        "schema_version": 1, "campaign": "x", "date": "2026-01-02", "seeds": list(range(1, 21)), "commands": ["run"],
+        "base_image": {"ref": repo + "ns3:3.49-optimized-1a2b3c4", "digest": "sha256:" + h, "ns3_version": "3.49", "profile": "optimized"},
+        "campaign_image": {"ref": repo + "ant:1.0.0-optimized", "digest": "sha256:" + "1" * 64},
+        "modules": [{"name": "ant", "repo": "o/ant", "commit": a}], "harness": {"program": "run", "module": "ant"},
+        "scenarios": [{"name": "g", "arms": ["ant"], "parameters": {}}], "preregistration": {"path": "plan.md"},
+        "markers": {"schema_version": 1}, "files": [cell, plan],
+    }
+    run = "2026-01-02-x"
+    assert manifest_errors(good, run) == [], manifest_errors(good, run)
+    dev = good["campaign_image"] | {"ref": repo + "ant-dev:aaaaaaa-1a2b3c4-optimized"}
+    assert manifest_errors(good | {"campaign_image": dev}, run) == []
+
+    def image(ref):
+        return {"campaign_image": good["campaign_image"] | {"ref": repo + ref}}
+
+    for change, why in (
+        ({"commands": "run"}, "expected array, got str"),
+        ({"schema_version": True}, "must be 1"),
+        ({"files": [plan | {"kind": "x"}]}, "must be one of"),
+        ({"campaign": "X"}, "does not match"),
+        ({"commands": [""]}, "shorter than 1"),
+        ({"seeds": list(range(20))}, "below the minimum 1"),
+        ({"seeds": [1]}, "1 items, at least 20 required"),
+        ({"seeds": [1] * 20}, "items are not unique"),
+        ({"harness": {"program": "run"}}, "missing required 'module'"),
+        ({"new": 1}, "unknown field 'new'"),
+        ({"files": [cell | {"path": "../g.txt"}]}, "does not match"),
+        ({"preregistration": {}}, "matches none of its forms"),
+        ({"date": "2026-02-30"}, "is not a calendar date"),
+        ({"campaign": "y"}, "is not <date>-<campaign>"),
+        ({"base_image": good["base_image"] | {"ns3_version": "3.48"}}, "tag names ns-3 3.49"),
+        ({"base_image": good["base_image"] | {"digest": "sha256:" + "1" * 64}}, "same digest as the base image"),
+        ({"modules": good["modules"] * 2}, "a module is listed twice"),
+        (image("ant:latest"), "is a rolling tag"),
+        (image("ns3:1.0-optimized"), "is the base image"),
+        (image("ant-dev:1.0.0"), "is not <commit7>-<basesha7>"),
+        (image("ant-dev:bbbbbbb-1a2b3c4"), "is none of the modules' commits"),
+        (image("ant:1.0.0"), "is not <version>-optimized"),
+        ({"harness": {"program": "run", "module": "bee"}}, "bee is not in modules"),
+        ({"scenarios": good["scenarios"] * 2}, "a scenario is listed twice"),
+        ({"files": [cell, plan, plan]}, "a path is listed twice"),
+        ({"files": [cell, plan, plan | {"path": MANIFEST}]}, "lists itself"),
+        ({"files": [cell | {"scenario": "z"}, plan]}, "names no scenario of the manifest"),
+        ({"files": [cell, plan | {"scenario": "g"}]}, "is not a cell but names a scenario"),
+        ({"files": [plan]}, "g has no cell file"),
+        ({"files": [cell]}, "is not a files entry of kind preregistration"),
+        ({"preregistration": {"url": "https://github.com/o/r"}}, "the manifest points to a URL"),
+        ({"markers": {"schema_version": 2}}, "has no schemas/markers"),
+        ({"supersedes": {"run": run, "issue": "https://github.com/swarm-routing/r/issues/1"}}, "cannot supersede itself"),
+    ):
+        errs = manifest_errors(good | change, run)
+        assert any(why in e for e in errs), (why, errs)
+    print("run_manifest.py self-test: ok")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--self-test"]:
+        sys.exit("usage: run_manifest.py --self-test (tools/results_data.py uses the check)")
+    self_test()
