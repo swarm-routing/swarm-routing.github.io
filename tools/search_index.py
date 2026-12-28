@@ -100,15 +100,25 @@ def squeeze(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def read(out: str, at: str) -> Sections:
-    """The page at the address `at` of the site in `out`, and nothing outside it."""
+def text(out: str, at: str) -> str | None:
+    """The file at the address `at` of the site in `out` (None when it is not there), and nothing outside it."""
     root = os.path.realpath(out)
     path = os.path.realpath(os.path.join(root, at, "index.html") if at.endswith("/") or not at else os.path.join(root, at))
     if not path.startswith(root + os.sep):
         raise SystemExit(f"search_index.py: {at} is not in the site")
-    p = Sections()
+    if not os.path.isfile(path):
+        return None
     with open(path, encoding="utf-8") as f:
-        p.feed(f.read())
+        return f.read()
+
+
+def read(out: str, at: str) -> Sections:
+    """The page at the address `at`."""
+    p = Sections()
+    page = text(out, at)
+    if page is None:
+        raise SystemExit(f"search_index.py: no page at /{at}")
+    p.feed(page)
     p.title = squeeze(p.title).removesuffix(" — Colony Arena").removesuffix(" — swarm-routing")
     return p
 
@@ -124,18 +134,17 @@ def entries(p: Sections, at: str) -> list[dict]:
 
 def gone(out: str, at: str) -> list[str]:
     """The locations in the search index of the docs at `at` that are not on their published page."""
-    with open(os.path.join(out, at, "search", "search_index.json"), encoding="utf-8") as f:
-        locations = [d["location"] for d in json.load(f)["docs"]]
+    listed = text(out, f"{at}search/search_index.json")
+    if listed is None:
+        raise SystemExit(f"search_index.py: /{at} has no search index")
+    locations = [d["location"] for d in json.loads(listed)["docs"]]
     ids: dict[str, set[str] | None] = {}
     lost = []
     for where in locations:
         page, _, anchor = urllib.parse.unquote(where).partition("#")
         if page not in ids:
-            path = os.path.join(out, at, page, "index.html") if page.endswith("/") or not page else os.path.join(out, at, page)
-            ids[page] = None
-            if os.path.isfile(path):
-                with open(path, encoding="utf-8") as f:
-                    ids[page] = {html.unescape(i) for i in re.findall(r'\sid="([^"]*)"', f.read())}
+            found = text(out, at + page)
+            ids[page] = None if found is None else {html.unescape(i) for i in re.findall(r'\sid="([^"]*)"', found)}
         if ids[page] is None or (anchor and anchor not in ids[page]):
             lost.append(where)
     return lost
@@ -191,11 +200,16 @@ def self_test() -> None:
         with open(os.path.join(d, NAME), encoding="utf-8") as f:
             assert json.load(f) == got
         assert 0 < size(os.path.join(d, NAME)) < BUDGET
+        os.makedirs(os.path.join(d, "X/docs/search"))
+        with open(os.path.join(d, "X/docs/search/search_index.json"), "w", encoding="utf-8") as f:
+            json.dump({"docs": [{"location": "../../../"}]}, f)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write("<title>x</title><main><h1>no id</h1></main>")
-        for own, others, why in (([""], [], "a page with nothing to find"), ([], ["../"], "a page outside the site")):
+        for own, others, books, why in (([""], [], [], "a page with nothing to find"), ([], ["../"], [], "a page outside the site"),
+                                        ([], ["no/"], [], "a page that is not there"), ([], [], [("X", "X/docs/")], "a docs index that leads outside the site"),
+                                        ([], [], [("N", "N/docs/")], "docs without an index")):
             try:
-                index(d, own, others, [])
+                index(d, own, others, books)
             except SystemExit:
                 pass
             else:
