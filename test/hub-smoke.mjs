@@ -753,8 +753,14 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   if (!(await p.locator('#find-page a[href="../projects/"]').isVisible())) fail('search: /search/ without its script shows no links');
   else console.log('ok: search — /search/ without its script lists where to go');
   await p.unroute('**/arena/find.js?*');
+  await p.route('**/search.json', (r) => r.abort());
+  await p.reload();
+  await p.locator('#find-q').waitFor();
+  await p.locator('#find-page a[href="../projects/"]').waitFor({ timeout: 5000 })
+    .then(() => console.log('ok: search — /search/ without its index lists where to go'), () => fail('search: /search/ without its index shows no links'));
+  await p.unroute('**/search.json');
   // One docs index does not load: the box says which.
-  if (books) {
+  if (FILES.has('/ARA/docs/search/search_index.json')) {
     await p.route('**/ARA/docs/search/search_index.json', (r) => r.abort());
     await p.goto(`${base}search/`);
     await p.locator('#find-q').fill('pheromone');

@@ -159,7 +159,8 @@ export function rank(docs, q, limit) {
     const plain = read(d.text || '');
     const low = plain.toLowerCase();
     const at = low.includes(phrase) ? low.indexOf(phrase) : low.search(words[0]) < 0 ? low.indexOf(terms[0]) : low.search(words[0]);
-    const from = at <= 40 ? 0 : plain.indexOf(' ', at - 40) + 1;  // from the start of a word
+    const word = plain.indexOf(' ', at - 40) + 1;  // from the start of a word, unless that is after the match
+    const from = at <= 40 ? 0 : word && word <= at ? word : at - 40;
     const snippet = plain.slice(from, from + 140);
     hits.push({ score, title: read(d.title), location: d.location, page: d.page, snippet });
   }

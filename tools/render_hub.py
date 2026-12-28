@@ -1853,13 +1853,13 @@ Each is read from a repository's <code>docs/references.bib</code> when this site
 
 def search_page() -> str:
     """/search/ (#35): the search box of the top bar as a page of its own, which a link or a browser without
-    the dialog can reach; its links stay until the box has loaded. The box is shell/find.js, over /search.json (tools/search_index.py) and each docs/ index."""
+    the dialog can reach; its links stay until the box has loaded, and come back when its index has not. The box is shell/find.js, over /search.json (tools/search_index.py) and each docs/ index."""
     root = "../"
     body = f"""
 {crumb(root, [("Search", None)])}
 <section aria-labelledby="se-t"><h1 id="se-t">Search the site</h1>
 <p class="intro">The hub, the project pages and every project's docs. On any page, the <kbd>/</kbd> key or the bar's Search opens this box.</p>
-<div id="find-page"><p>The search box needs JavaScript and has not loaded. Without it: <a href="{root}{PROJECTS}/">every project</a>,
+<div id="find-page"><p>The search needs JavaScript and its index, and one has not loaded. Without them: <a href="{root}{PROJECTS}/">every project</a>,
 <a href="{root}references/">every reference</a>, <a href="{root}llms-full.txt">the hub as one text file</a>.</p></div></section>
 <script type="module">import {{ rank }} from "{root}arena/{asset("shell.js")}"; import {{ initFindPage }} from "{root}arena/{asset("find.js")}"; initFindPage(rank);</script>
 """
