@@ -56,6 +56,7 @@ from __future__ import annotations
 import hashlib
 import html
 import http.client
+import io
 import json
 import os
 import re
@@ -1059,28 +1060,36 @@ def cite_formats(p, cff) -> tuple[str, str]:
 
 def fetch_versions(concept: str, version: str) -> list:
     """Zenodo's records of one version of a work, by its concept DOI ([] when it
-    cannot be reached: a warning, never a failed build). The version is asked for
-    by name: an anonymous answer holds 25 records, and a project may have more."""
+    cannot be reached or answers in another shape: a warning, never a failed
+    build). The version is asked for by name: an anonymous answer holds 25
+    records, and a project may have more. Asked twice: Zenodo is at times slow
+    to answer a question the first time."""
     q = f'conceptdoi:"{concept}" AND metadata.version:("v{version}" OR "{version}")'
     url = f"{ZENODO}/records?{urlencode({'q': q, 'all_versions': 'true', 'size': 25})}"
-    try:
-        with urllib.request.urlopen(url, timeout=10) as r:
-            return json.load(r)["hits"]["hits"]
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
-        print(f"render_hub.py: warning: {url}: {e}; no version DOI shown", file=sys.stderr)
+    why = None
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                hits = json.load(r)["hits"]["hits"]
+            if not isinstance(hits, list) or not all(isinstance(h, dict) and isinstance(h.get("metadata"), dict) for h in hits):
+                raise TypeError("not a list of records")
+            return hits
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
+            why = e
+    print(f"render_hub.py: warning: {url}: {why}; no version DOI shown", file=sys.stderr)
     return []
 
 
 def version_doi(cff, versions=fetch_versions) -> str:
     """The DOI Zenodo gave the version the file names, '' when there is none. Read
     from the record, never from the file, whose own line for it may be an older
-    release's (#103); only an exact match of work and version counts."""
+    release's (#103); only the same work (a DOI has no case) and version count."""
     concept, version = cff.get("doi", ""), str(cff.get("version", ""))
     if not concept or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", version):
         return ""
     for h in versions(concept, version):
         doi = str(h.get("doi", ""))
-        if (h.get("conceptdoi") == concept and DOI_RE.fullmatch(doi)
+        if (str(h.get("conceptdoi", "")).lower() == concept.lower() and DOI_RE.fullmatch(doi)
                 and str(h.get("metadata", {}).get("version", "")).removeprefix("v") == version.removeprefix("v")):
             return doi
     return ""
@@ -1088,9 +1097,11 @@ def version_doi(cff, versions=fetch_versions) -> str:
 
 def read_cff(p, pins, data, fetch=fetch_cff) -> tuple[str, dict]:
     """The ref a project's CITATION.cff is read at and its fields, {} when it has
-    no usable one. A DOI is kept only when it looks like a DOI."""
+    no usable one. An author is kept only with a name, a DOI only when it looks
+    like a DOI."""
     ref = public_ref(p, pins, data, "the citation")
     cff = parse_cff(fetch(p["repo"], ref))
+    cff["authors"] = [a for a in cff["authors"] if a.get("name") or a.get("family-names") or a.get("given-names")]
     if not cff.get("title") or not cff["authors"]:
         return ref, {}
     if cff.get("doi") and not DOI_RE.fullmatch(cff["doi"]):
@@ -2214,13 +2225,22 @@ references:
             and '<dt>DOI of version 2.6.1</dt><dd><a class="doi" href="https://doi.org/10.5281/zenodo.130">' in out
             and "zenodo.131" not in out and "zenodo.132" not in out), out
     assert "DOI of version" not in cite(pin, cff, zenodo(other, ('10.5281/"><script>', "10.5281/zenodo.123", "2.6.1")))
+    assert "zenodo.130" in cite(pin, cff.replace("10.5281/zenodo.123", "10.5281/ZENODO.123"), zenodo(mine))
     opened = urllib.request.urlopen
 
     def unreachable(*_a, **_k):
         raise urllib.error.URLError("unreachable")
-    urllib.request.urlopen = unreachable
+    record = {"doi": mine[0], "conceptdoi": mine[1], "metadata": {"version": mine[2]}}
     try:
+        urllib.request.urlopen = unreachable
         assert "DOI of version" not in cite(pin, cff, fetch_versions) and 'id="cite-t"' in cite(pin, cff, fetch_versions)
+        for hits, shown in (([record], True), ([], False), (None, False), ([None], False), ([{**record, "metadata": None}], False)):
+            urllib.request.urlopen = lambda *_a, hits=hits, **_k: io.BytesIO(json.dumps({"hits": {"hits": hits}}).encode())
+            out = cite(pin, cff, fetch_versions)
+            assert 'id="cite-t"' in out and ("DOI of version 2.6.1" in out) is shown, (hits, out)
+        answers = [b"slow", json.dumps({"hits": {"hits": [record]}}).encode()]
+        urllib.request.urlopen = lambda *_a, **_k: io.BytesIO(answers.pop(0))
+        assert "DOI of version 2.6.1" in cite(pin, cff, fetch_versions) and not answers  # the second try counts
     finally:
         urllib.request.urlopen = opened
     # the same citation for a reference manager, in the page's <head>
@@ -2239,7 +2259,9 @@ references:
     unreleased = cite({}, 'title: T\nauthors:\n  - name: N\ndoi: "javascript:alert(1)"\n')
     assert not asked, asked  # no version, or no DOI: nothing to ask Zenodo
     assert "None: its CITATION.cff gives no DOI" in unreleased and "https://github.com/swarm-routing/X" in unreleased and "javascript" not in unreleased, unreleased
-    for empty in ("", "title: T\n", "authors:\n  - name: N\n", ": : :\n- x\n"):
+    given = read_cff(p, {}, data, fake("title: T\nauthors:\n  - orcid: https://orcid.org/0\n  - given-names: G\n"))[1]
+    assert given["authors"] == [{"given-names": "G"}] and 'citation_author" content="G"' in citation_meta(given), given
+    for empty in ("", "title: T\n", "authors:\n  - name: N\n", "title: T\nauthors:\n  - orcid: https://orcid.org/0\n", ": : :\n- x\n"):
         assert cite({}, empty) == "", empty
     try:
         cite({}, cff, q={"id": "P", "repo": "swarm-routing/P"})
