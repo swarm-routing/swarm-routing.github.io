@@ -166,7 +166,7 @@ GitHub Codespaces, or in VS Code with "Dev Containers: Reopen in Container"
 (`.devcontainer/devcontainer.json`, Ubuntu 24.04 as in CI). When the container
 is made, `tools/dev-setup.sh` installs emsdk with its own Node, AntHocNet's
 mkdocs-material, doxygen, a C++ compiler with CMake, and the browser tools
-with their Chromium. A new shell then has them on its `PATH`:
+with their Chromium. A new Bash shell then has them on its `PATH`:
 
 ```bash
 make build
@@ -181,7 +181,9 @@ The script writes no tool version down: it reads each from the file CI reads
 `protocols.lock`, and `package-lock.json`). After one of them moved, run
 `tools/dev-setup.sh` again; it installs only what changed. It also sets up an
 Ubuntu 24.04 machine or container of your own: the tools go to
-`~/.cache/site-dev`, and one line in `~/.bashrc` puts them on the `PATH`.
+`~/.cache/site-dev`, and one line in `~/.bashrc` puts them on the `PATH`. In a
+shell other than Bash, run `source ~/.cache/site-dev/env.sh` first. Checkouts
+at different pins need a directory each: `SITE_DEV=<dir> tools/dev-setup.sh`.
 
 `make shell` opens another container, `ghcr.io/swarm-routing/ns3-dev:latest-debug`
 with this checkout at `/src`: Python and a C++ toolchain, but not emsdk.

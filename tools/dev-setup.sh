@@ -21,10 +21,16 @@ cd "$(dirname "$0")/.."
 ROOT=$(pwd -P)
 DEV=${SITE_DEV:-$HOME/.cache/site-dev}
 mkdir -p "$DEV"
+DEV=$(cd "$DEV" && pwd -P)  # env.sh and ~/.bashrc name it from any directory
 
 root() { if [[ $(id -u) == 0 ]]; then "$@"; else sudo "$@"; fi; }
-# done_for NAME KEY: true when NAME was installed for this KEY already
-done_for() { [[ $(cat "$DEV/$1.done" 2>/dev/null) == "$2" ]]; }
+# done_for NAME KEY: true when NAME was installed for this KEY already. If not,
+# the old mark goes first: an install that stops half way is never taken as done.
+done_for() {
+  [[ $(cat "$DEV/$1.done" 2>/dev/null) == "$2" ]] && return 0
+  rm -f "$DEV/$1.done"
+  return 1
+}
 mark() { echo "$2" > "$DEV/$1.done"; }
 
 # Ubuntu's packages, the index refreshed inside a retry (golden rule 8). The
@@ -67,8 +73,6 @@ source "$DEV/emsdk/emsdk_env.sh" 2> /dev/null
 export PATH="$DEV/venv/bin:\$(dirname "\$EMSDK_NODE"):\$PATH"
 export SITE_BROWSER_TOOLS="$DEV/browser-tools"
 EOF
-line="source \"$DEV/env.sh\""
-grep -qxF "$line" "$HOME/.bashrc" 2> /dev/null || echo "$line" >> "$HOME/.bashrc"
 # shellcheck source=/dev/null
 source "$DEV/env.sh"
 
@@ -80,6 +84,10 @@ if ! done_for browser "$key"; then
     && npx --no-install playwright-core install --with-deps chromium)
   mark browser "$key"
 fi
+
+# last: only a whole set of tools reaches new shells
+line="source \"$DEV/env.sh\""
+grep -qxF "$line" "$HOME/.bashrc" 2> /dev/null || echo "$line" >> "$HOME/.bashrc"
 
 echo "ready: emsdk $emsdk, node $(node --version), $(mkdocs --version | cut -d' ' -f1-3), doxygen $(doxygen --version), $(cmake --version | head -1)"
 echo "new shells have the tools; in this one: source $DEV/env.sh. Then see $ROOT/docs/development.md"
