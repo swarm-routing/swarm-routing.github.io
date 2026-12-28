@@ -27,7 +27,9 @@ A failure writes nothing and exits non-zero. Needs git; otherwise stdlib only.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import math
 import os
@@ -180,6 +182,41 @@ def make() -> tuple[str, dict]:
     return render(d), d
 
 
+def self_test_main(d: dict) -> None:
+    """Writing the file, and what --check lets pass; `d` stands for what benchmarks says."""
+    def unreadable() -> tuple[str, dict]:
+        raise lb.Unreadable("503")
+
+    def run(*argv: str) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+            return main(list(argv)), out.getvalue()
+    g = globals()
+    real = {k: g[k] for k in ("make", "OUT")}, lb.on_main
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            g["OUT"] = path = os.path.join(tmp, "results.json")
+            g["make"] = lambda: (render(d), d)
+            assert run("--check")[0] == 1 and not os.path.exists(path), "a missing file passes, or --check writes"
+            assert "written" in run()[1] and "up to date" in run()[1] and run("--check")[0] == 0
+            assert run("--commit")[0] == 2
+            # benchmarks unreadable: only the file main already has passes, with a warning
+            g["make"], lb.on_main = unreadable, lambda _name: render(d)
+            code, said = run("--check")
+            assert code == 0 and "NOT checked" in said and "::warning" in said, said
+            lb.on_main = lambda _name: ""
+            assert run("--check")[0] == 1 and run()[0] == 1
+            # a hand edit fails, also when main has it
+            edited = render(d).replace("90.5", "99.5")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(edited)
+            g["make"], lb.on_main = lambda: (render(d), d), lambda _name: edited
+            code, said = run("--check")
+            assert code == 1 and "never edit it by hand" in said, said
+    finally:
+        g |= real[0]
+        lb.on_main = real[1]
+
+
 def self_test() -> None:
     a, b = "a" * 40, "2026-01-02-x"
     lines = ("##CONFIG## x\n##RUN## 1 ant 90.5 1 10.0 1 2.5 1 inf inf 1\n##RUN## 2 ant 91.5 1 inf 1 2.0 1 inf inf 1\n"
@@ -234,6 +271,7 @@ def self_test() -> None:
             assert why in refused(build, board(), tree(tmp, text)), why
         os.remove(os.path.join(tree(tmp), "verdicts", "history.json"))
         assert "not what its schemas say" in refused(build, board(), tmp)
+    self_test_main(d)
     print("results_data.py self-test: ok")
 
 
