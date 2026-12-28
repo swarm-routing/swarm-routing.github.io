@@ -73,6 +73,7 @@ export async function checkDevices(browser, base, check) {
         }
         out.sizes[n] = area;
         if (area < 50) out.missing.push(`${n}: ${area} pixels drawn`);
+        if (offArea < area / 2) out.off.push(`${n} (only ${offArea} pixels drawn of ${area})`);
         if (lit > offArea / 4) out.off.push(`${n} (${lit} of ${offArea} pixels still lit)`);
         if (changed < area / 4) out.off.push(`${n} (${changed} of ${area})`);
         if (!air.has(n) && Math.abs(up[n].top - up[n].ay) > 4) out.reach.push(`${n}: top ${up[n].top}, links at ${up[n].ay}`);
@@ -90,6 +91,20 @@ export async function checkDevices(browser, base, check) {
       }
       R.setWorld({ areaX: 100, areaY: 100, areaZ: 0, channel: 0, range: 0, zones: [], sprite: 'phone', sprites: ['tower'] });
       out.unknown = R.deviceClass(0);
+      // The cross over a device that is off: the pixels it adds in the critical colour.
+      const red = (on) => {
+        R.ctx.clearRect(0, 0, SIZE, SIZE);
+        R.drawNode(new Float64Array([0, 0, 0, on ? 1 : 0]), 0, {});
+        const { data } = R.ctx.getImageData(GX - 5, GY - 11, 10, 10);
+        R.ctx.fillStyle = R.colors.critical;
+        R.ctx.fillRect(0, 0, 1, 1);
+        const want = R.ctx.getImageData(0, 0, 1, 1).data;
+        let n = 0;
+        for (let q = 0; q < data.length; q += 4) if ([0, 1, 2].every((k) => Math.abs(data[q + k] - want[k]) < 24)) n++;
+        return n;
+      };
+      canvas.width = canvas.height = SIZE;
+      out.cross = [red(false), red(true)];
       // The view turned so that the heading of a vehicle that has not moved yet, (1, 0),
       // points away: parked, the van looks as it does driving that way.
       const depth = R.depth;
@@ -113,6 +128,7 @@ export async function checkDevices(browser, base, check) {
     check(`${scheme}: the aerial heights name the same classes`, !unmatched.length, `only on one side: ${unmatched}`);
     check(`${scheme}: no two share an outline (nearest: ${r.nearest} px)`, !close.length, close.join('; '));
     check(`${scheme}: a device that is off is grey and dark`, !r.off.length, r.off.join('; '));
+    check(`${scheme}: a device that is off has the red cross, one that is on has none`, r.cross[0] >= 12 && !r.cross[1], `${r.cross} red pixels`);
     check(`${scheme}: links attach to the top of a device on the ground`, !r.reach.length, r.reach.join('; '));
     check(`${scheme}: every drawing fits its box`, !r.cut.length, r.cut.join('; '));
     check(`${scheme}: a radio's aerial ends where its links attach, standing or walking`, !r.tips.length, r.tips.join('; '));

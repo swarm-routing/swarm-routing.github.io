@@ -62,7 +62,13 @@ await check('a page that never finishes loading fails, though its button shows, 
   await p.evaluate(() => { setTimeout(() => { globalThis.ready = true; }, 300); });
   await until(p, async () => !!globalThis.ready);
   const waited = await p.evaluate(() => globalThis.ready === true);
-  const gaveUp = await until(p, async () => false, { timeout: 200 }).then(() => false, () => true);
+  const gives = async (ready) => {
+    const t0 = Date.now();
+    const why = await until(p, ready, { timeout: 200 }).then(() => '', (e) => e.message);
+    return /not true after 200 ms/.test(why) && Date.now() - t0 >= 190 && Date.now() - t0 < 2000;
+  };
+  // An answer that is always no, then one that never comes.
+  const gaveUp = await gives(async () => false) && await gives(() => new Promise(() => {}));
   if (!waited || !gaveUp) failed++;
   console.log(`${waited && gaveUp ? 'ok  ' : 'FAIL'} until waits for an async condition, and gives up at its timeout`);
   await p.close();
