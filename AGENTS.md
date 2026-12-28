@@ -29,7 +29,7 @@ tools/project_docs.py  the same projects' docs/ at /<name>/docs/ (#437): mkdocs-
 tools/protocol_parity.sh  native-vs-WASM parity for a protocol under site/<name>/ (ara, beeadhoc, termite, hopnet): byte-identical traces, and each frame's bytes (FRAMES_GATE=1 gates them; KNOWN_ISSUE names where a reported difference is tracked)
 test/protocol-module.mjs  a protocol's module in Node, one test for all four: site/<name>/test/module.test.mjs hands it what is the protocol's own (its control kinds, its routes, its tunables cases, its small-battery worlds)
 tools/llms_txt.py     /llms.txt and /llms-full.txt (llmstxt.org, #234) from the data render_hub.py reads; check_hub.py checks their site links
-tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph)
+tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph; each drawing also as <figure-id>.svg beside its page, #33)
 tools/bib.py          the docs/references.bib reader, vendored from swarm-routing/.github tools/fidelity/bib.py (commit in its header)
 tools/run_manifest.py the check of a benchmark run's manifest, vendored from swarm-routing/benchmarks tools/validate_run.py (commit in its header): results_data.py runs nothing of benchmarks
 docs/references.bib   the works this site relies on (the AntHocNet paper its game implements, AntHocNet's release)
@@ -37,6 +37,7 @@ tools/lock.py         reads/validates protocols.lock, `bump` moves an entry to a
 tools/check_tokens.py fails on a colour literal, a radius or a font stack outside shell/tokens.css, and on night blocks that differ (#97)
 tools/check_image_refs.py  fails on a container image named under site/ that data/images.json does not list (owner, package, tag; #386)
 tools/gtm.py          Google Tag Manager (#494): GTM_ID (GTM-TS42HT9N, the one place), Google's standard head snippet in every built page, after the Consent Mode v2 default (#499: REGIONS, EEA+UK+CH, all denied; elsewhere analytics granted, ads denied; no banner) (build-site.sh, before check_hub.py, which requires it; none on a redirect); `live` checks the deployed pages; smokes stub its requests (site/anthocnet/test/no-tags.mjs)
+tools/browser-smokes.sh  every browser smoke of a built site, in three lanes side by side (#47), as pages.yml runs them
 tools/stamp_build.py  the build marker (#28): stamps every page with the site commit; the live smoke requires it
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
 test/og-image.mjs     draws site/hub/og.png (the link-preview image) and icon-32.png from a built hub (#29); render_hub.py writes each page's head (canonical, Open Graph, icons, JSON-LD), /robots.txt, /sitemap.xml and /favicon.ico, and check_hub.py requires them
@@ -84,8 +85,7 @@ python3 site/anthocnet/shell/inject.py --self-test && python3 tools/check_tokens
 repo=$PWD; pw=$(mktemp -d)
 cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$pw/"
 (cd "$pw" && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright-core install chromium \
-  && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+  && "$repo/tools/browser-smokes.sh" "$repo/build/site")   # every smoke, in three lanes (#47)
 make headers   # licence headers: the Go gate CI runs (swarm-routing/.github tools/checks/check-headers.sh: docker, or go)
 ```
 

@@ -68,6 +68,42 @@ const browser = blockTags(await chromium.launch({ executablePath }));  // no Goo
 let failed = 0;
 const fail = (msg) => { console.log('FAIL: ' + msg); failed++; };
 
+/** Opens every url in one colour scheme: the top bar, one breadcrumb, no page
+    error (but `notOurs`), axe (serious/critical). */
+async function sweep(urls, scheme, what, notOurs) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+  let problems = [];
+  p.on('pageerror', (e) => { if (!notOurs?.test(e.message)) problems.push('page error: ' + e.message); });
+  await p.addInitScript({ content: axeSource });
+  let bad = 0;
+  for (const u of urls) {
+    problems = [];
+    await p.goto(base + u, { waitUntil: 'load' });
+    if (!await p.locator('.ahn-bar').count()) problems.push('no top bar');
+    if (await p.locator('.ahn-crumb [aria-current="page"]').count() !== 1) problems.push('no breadcrumb');
+    problems.push(...await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; '))));
+    if (problems.length) { bad++; fail(`${u} (${scheme}): ${problems.join(' | ')}`); }
+  }
+  await p.close();
+  if (!bad) console.log(`ok: ${what} (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
+}
+
+// Every docs page (#626): from mkdocs' sitemap, each one loads without a
+// page error, carries the top bar, and passes axe (serious/critical), day
+// and night (the night palette is a separate set of colours to get wrong).
+// It runs beside the checks below, which mostly wait for a world, and the end
+// of this file waits for it (#47). One page at a time: a page costs the
+// browser almost two seconds of CPU, and two or four at a time were slower.
+const docsSweep = (async () => {
+  if (!fs.existsSync(path.join(root, 'docs', 'index.html'))) return;  // the game alone (web/build-site.sh)
+  const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
+  // Material loads mermaid from a CDN; whether the CDN answered is not
+  // what this checks (and CI must not fail on a CDN hiccup).
+  for (const scheme of ['light', 'dark']) await sweep(urls, scheme, `all ${urls.length} docs pages`, /^Invalid script: https?:\/\//);
+})().catch((e) => fail('docs pages: ' + e.message));
+
 async function page(hash) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
@@ -240,6 +276,29 @@ for (const world of ['line', 'manet', 'town', 'mesh', 'fanet', 'vanet', 'satelli
   await p.keyboard.press(']');
   const chip = p.locator('#inspBody button.chip-btn').first();
   await chip.waitFor({ timeout: 15000 }).catch(() => fail('x-ray: no recent ants listed for node 0'));
+  // The window is drawn anew several times a second while the world runs: a slow press on an ant still opens it, and
+  // an ant focused from the keyboard keeps its focus; Back returns to the list, also from the keyboard.
+  const opened = () => p.locator('#inspBody .xray-bytes').waitFor({ timeout: 2000 }).then(() => true, () => false);
+  await p.evaluate(() => document.getElementById('inspBody').scrollIntoView({ block: 'center' }));
+  const at = await chip.boundingBox();
+  await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(1000);
+  await p.mouse.up();
+  const slow = await opened();
+  if (slow) await p.locator('#inspBody > div > button').last().press('Enter');
+  const back = await chip.waitFor({ timeout: 2000 }).then(() => true, () => false);
+  await p.locator('.speeds button').last().click();
+  await p.locator('#map').focus();
+  for (let n = 0; n < 40 && !(await p.evaluate(() => document.activeElement.matches('#inspBody .chip-btn'))); n++) await p.keyboard.press('Tab');
+  await p.waitForTimeout(1000);
+  await p.keyboard.press('Enter');
+  const keyed = await opened();
+  if (keyed) await p.locator('#inspBody > div > button').last().click();
+  if (!slow || !back || !keyed) fail(`x-ray: a slow press opens an ant ${slow}, Back returns ${back}, Tab and Enter open one ${keyed}`);
+  else console.log('ok: x-ray — a slow press and the keyboard open an ant while the world runs');
+  await p.locator('.speeds button').last().click();
+  await chip.waitFor({ timeout: 5000 });
   await chip.tap();
   const spans = await p.locator('#inspBody .xray-bytes .xr').count().catch(() => 0);
   const fields = await p.locator('#inspBody .xray-fields tbody tr').count().catch(() => 0);
@@ -739,33 +798,6 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
       await p.close();
     }
   }
-  // Every docs page (#626): from mkdocs' sitemap, each one loads without a
-  // page error, carries the top bar, and passes axe (serious/critical), day
-  // and night (the night palette is a separate set of colours to get wrong).
-  const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
-  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
-  for (const scheme of ['light', 'dark']) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-    let errorsHere = [];
-    p.on('pageerror', (e) => errorsHere.push(e.message));
-    await p.addInitScript({ content: axeSource });
-    let bad = 0;
-    for (const u of urls) {
-      errorsHere = [];
-      await p.goto(base + u, { waitUntil: 'load' });
-      const bar = await p.locator('.ahn-bar').count();
-      const crumb = await p.locator('.ahn-crumb [aria-current="page"]').count();
-      const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
-      // Material loads mermaid from a CDN; whether the CDN answered is not
-      // what this checks (and CI must not fail on a CDN hiccup).
-      const own = errorsHere.filter((e) => !/^Invalid script: https?:\/\//.test(e));
-      const problems = [...(bar ? [] : ['no top bar']), ...(crumb === 1 ? [] : ['no breadcrumb']), ...result, ...own.map((e) => 'page error: ' + e)];
-      if (problems.length) { bad++; fail(`docs ${u} (${scheme}): ${problems.join(' | ')}`); }
-    }
-    await p.close();
-    if (!bad) console.log(`ok: all ${urls.length} docs pages (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
-  }
   // The in-game reader (#630): '?' opens the world's Field guide page over the
   // running world; the clock keeps advancing; a docs link stays in the reader;
   // search from the bar opens a hit in the reader; axe passes with it open.
@@ -859,25 +891,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
     'api/classanthocnet_1_1core_1_1AntRouterLogic.html', 'api/structanthocnet_1_1core_1_1AntMessage.html',
     'api/structanthocnet_1_1core_1_1ClassicMetric.html',
     'api/ant__message__codec_8h.html', 'api/ant__message__codec_8h_source.html'];
-  for (const scheme of ['light', 'dark']) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
-    let errorsHere = [];
-    p.on('pageerror', (e) => errorsHere.push(e.message));
-    await p.addInitScript({ content: axeSource });
-    let bad = 0;
-    for (const u of apiSample) {
-      errorsHere = [];
-      await p.goto(base + u, { waitUntil: 'load' });
-      const bar = await p.locator('.ahn-bar').count();
-      const crumb = await p.locator('.ahn-crumb [aria-current="page"]').count();
-      const result = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
-      const problems = [...(bar ? [] : ['no top bar']), ...(crumb === 1 ? [] : ['no breadcrumb']), ...result, ...errorsHere.map((e) => 'page error: ' + e)];
-      if (problems.length) { bad++; fail(`${u} (${scheme}): ${problems.join(' | ')}`); }
-    }
-    await p.close();
-    if (!bad) console.log(`ok: ${apiSample.length} API templates (${scheme}) — top bar, breadcrumb, no page errors, axe clean`);
-  }
+  for (const scheme of ['light', 'dark']) await sweep(apiSample, scheme, `${apiSample.length} API templates`);
   // Old URLs (#648): the stubs web/site-redirects.sh writes must land on the
   // new page with the query and the hash intact, so deep links in papers,
   // issues and Zenodo records keep pointing at the same place.
@@ -930,6 +944,19 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   if (errors.length) fail(`replay: page errors: ${errors.join(' | ')}`);
   else if (!stats.startsWith('t ') && !about.includes('not been recorded')) fail(`replay: neither playing nor "not recorded" (${about.slice(0, 80)})`);
   else if (!v.length) console.log(`ok: replay — ${stats.startsWith('t ') ? 'playing the recorded manet run' : 'no trace yet, says so'}; axe clean`);
+  // The map follows the day/night button: the sky in its corner is the page's own again.
+  if (stats.startsWith('t ')) {
+    const corner = () => p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const c = document.getElementById('rpView');
+      done([...c.getContext('2d').getImageData(2, 2, 1, 1).data].slice(0, 3));
+    }))));
+    const day = await corner();
+    await p.locator('#theme').click();
+    const night = await corner();
+    const sum = (c) => c.reduce((a, b) => a + b, 0);
+    if (sum(night) < sum(day) / 2) console.log('ok: replay — the map turns to night with the page');
+    else fail(`replay: the map keeps the day's colours at night (${day} then ${night})`);
+  }
   await p.close();
 }
 
@@ -1561,6 +1588,7 @@ gone = ''; prelude = '';
   pages.close();
 }
 
+await docsSweep;
 await browser.close();
 server.close();
 if (failed) { console.log(`learn smoke: FAIL (${failed})`); process.exit(1); }

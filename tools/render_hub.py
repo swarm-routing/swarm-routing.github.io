@@ -2433,6 +2433,7 @@ references:
     assert maps["robots.txt"].endswith("Sitemap: https://swarm-routing.github.io/sitemap.xml\n")
     assert "lastmod" not in sitemaps([""], [], None)["sitemap-hub.xml"] and sitemaps([""], [], None)["sitemap.xml"].count("<sitemap>") == 1
     self_test_status()
+    self_test_diagrams()
     self_test_images()
     test_leaderboard_page()
     test_project_nav()
@@ -2503,6 +2504,26 @@ def test_leaderboard_page() -> None:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
             assert load_leaderboard(path) == want, text
+
+
+def self_test_diagrams() -> None:
+    """A diagram's own file (#33): well-formed, its title and description, the tokens it uses, day and night."""
+    import xml.etree.ElementTree as ET
+    d = dg.Diagram("t-x", 640, 200, "A & b", "What <it> shows")
+    d.box(1, 2, 30, 40, "Box")
+    d.edge([(0, 0), (9, 9)])
+    page = "<main>" + d.render() + "<svg viewBox='0 0 1 1'></svg></main>"
+    assert '<a href="t-x.svg">Open full size' in page
+    tokens = ":root { /* --d-ink: no; */ --d-ink: day; --d-fill: f; --other: o; } @media (x) { :root { --d-ink: night; } } [y] { --d-ink: night; }"
+    files = dg.standalone(page, tokens, ".fig { x: y; }\n.d-t { fill: var(--d-ink); }\n.d-box { fill: var(--d-fill); }\n")
+    assert list(files) == ["t-x.svg"]
+    root = ET.fromstring(files["t-x.svg"])  # our own text, parsed to show that it is XML
+    ns = "{http://www.w3.org/2000/svg}"
+    assert root.tag == ns + "svg" and (root.get("width"), root.get("height")) == ("640", "200")
+    assert root.find(ns + "title").text == "A & b" and root.find(ns + "desc").text == "What <it> shows"
+    css = root.find(ns + "style").text
+    assert css.index("--d-ink: day;") < css.index("prefers-color-scheme: dark") < css.index("--d-ink: night;")
+    assert "--other" not in css and ".fig" not in css and ".d-t" in css and css.count("night") == 1
 
 
 def self_test_images() -> None:
@@ -2774,16 +2795,21 @@ def main(argv) -> int:
         shutil.copyfile(os.path.join(HUB, name), os.path.join(out, "arena", name))
     for name in SHELL_ASSETS + ("docs.css",):  # copied, so the hub also works without /AntHocNet/ beside it
         shutil.copyfile(os.path.join(SHELL, name), os.path.join(out, "arena", name))  # docs.css: /<id>/docs/ (#437)
-    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(hub(data, pins))
-    os.makedirs(os.path.join(out, "pipeline"), exist_ok=True)
-    with open(os.path.join(out, "pipeline", "index.html"), "w", encoding="utf-8") as f:
-        f.write(pipeline_page(pins))
+    with open(os.path.join(SHELL, "tokens.css"), encoding="utf-8") as f:
+        tokens = f.read()
+    with open(os.path.join(HUB, "arena.css"), encoding="utf-8") as f:
+        sheet = f.read()
+
     def write(rel: str, text: str) -> None:
         d = os.path.join(out, rel)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(text)
+        for name, svg in dg.standalone(text, tokens, sheet).items():  # each diagram's full-size file (#33)
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(svg)
+    write("", hub(data, pins))
+    write("pipeline", pipeline_page(pins))
     sink: dict = {}
     cited = {p["id"]: read_cff(p, pins, data) for p in data["projects"]}
     records = fetch_versions(cff for _, cff in cited.values())
