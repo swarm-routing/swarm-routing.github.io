@@ -161,11 +161,11 @@ def write(path: str, commit: str, get=fetch, keep: bool = False) -> str:
     return f"written ({len(d['rows'])} rows from {len(d['runs'])} runs, at {commit[:12]})"
 
 
-def on_main() -> str:
-    """data/leaderboard.json on this repository's main (git, not the host fetch() reads), "" when it cannot be read."""
+def on_main(name: str = "leaderboard.json") -> str:
+    """data/<name> on this repository's main (git, not the host fetch() reads), "" when it cannot be read."""
     with tempfile.TemporaryDirectory() as tmp:
         for cmd in (["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{SITE}.git", tmp],
-                    ["git", "-C", tmp, "show", "HEAD:data/leaderboard.json"]):
+                    ["git", "-C", tmp, "show", f"HEAD:data/{name}"]):
             try:
                 r = subprocess.run(cmd, capture_output=True, encoding="utf-8", timeout=120, check=False)
             except subprocess.TimeoutExpired:
