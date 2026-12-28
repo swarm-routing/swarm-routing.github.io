@@ -172,8 +172,7 @@ with their Chromium. A new shell then has them on its `PATH`:
 make build
 (cd build/src/AntHocNet && FRAMES_GATE=1 web/test/parity.sh 120 "1 2 7 42")
 repo=$PWD
-(cd "$SITE_BROWSER_TOOLS" && node "$repo/site/anthocnet/test/smoke.mjs" "$repo/build/site/AntHocNet" \
-  && node "$repo/test/hub-smoke.mjs" "$repo/build/site")
+(cd "$SITE_BROWSER_TOOLS" && "$repo/tools/browser-smokes.sh" "$repo/build/site")
 ```
 
 The script writes no tool version down: it reads each from the file CI reads
