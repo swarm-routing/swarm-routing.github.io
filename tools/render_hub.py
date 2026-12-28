@@ -1748,8 +1748,8 @@ def load_leaderboard(path: str = LEADERBOARD) -> dict | None:
                     *(r[k] for k in ("family", "protocol", "reference", "ns3_version")), r["label"] or "", r["protocol_commit"] or ""]
             nums = [r["n"], *(r["metrics"][m][k] for m in ("pdr", "delay99", "nrl") for k in ("delta", "ci95_lo", "ci95_hi"))]
             if (r["verdict"] not in VERDICT or not all(isinstance(t, str) for t in text)
-                    or not all(isinstance(n, (int, float)) for n in nums)):
-                raise ValueError(f"row {r['family']}/{r['protocol']}: an unknown verdict, or a field of another type")
+                    or not all(isinstance(n, (int, float)) and abs(n) < 1e300 for n in nums)):
+                raise ValueError(f"row {r['family']}/{r['protocol']}: an unknown verdict, or a field of another type or size")
             family_words(r["family"], run["scenarios"][r["family"]])
         return d
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -2302,6 +2302,7 @@ def test_leaderboard_page() -> None:
                            (json.dumps({k: v for k, v in lb.items() if k != "repo"}), None),
                            *((json.dumps({**{k: v for k, v in lb.items() if k != gone}, "rows": []}), None) for gone in ("repo", "runs")),
                            (json.dumps({**lb, "rows": [], "runs": []}), None),
+                           *((json.dumps({**lb, "rows": [r("ant", n)]}), None) for n in (float("nan"), float("inf"), 10**400)),
                            *((json.dumps({**lb, "rows": [r("ant", 1.0, **kw)]}), None) for kw in
                              ({"metrics": {}}, {"verdict": "BEST"}, {"label": 3}, {"family": "not-in-the-run"})),
                            (json.dumps({**lb, "runs": {"r1": {}}}), None)):
