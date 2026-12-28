@@ -147,6 +147,13 @@ others), with the source cited (that repository's AGENTS.md or roadmap);
 never a benchmark number typed by hand. `/llms.txt` and `/llms-full.txt`
 (https://llmstxt.org) are written from the same data by `tools/llms_txt.py`
 at build time, never by hand; `check_hub.py` checks their links to the site.
+`/search.json` holds the hub's sections for the site's search (the bar's
+Search, the `/` key, `/search/`); `tools/search_index.py` writes it from the
+rendered pages, and the box (`site/anthocnet/shell/find.js`) reads it with the
+search index of every `docs/`, less the sections that are not on their
+published page (`gone`, which the build prints). What a visitor types stays in
+the page: never put it into an address, the analytics tag reads those. A page's section is found when its heading has
+an `id`. `check_hub.py` fails a dead address or a file over 100 KB gzipped.
 Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
 `theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are
 written by `render_hub.py` too, and `check_hub.py` fails a page without them
