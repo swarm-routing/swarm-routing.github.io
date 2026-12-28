@@ -96,6 +96,7 @@ async function sweep(urls, scheme, what, notOurs) {
 // of this file waits for it (#47). One page at a time: a page costs the
 // browser almost two seconds of CPU, and two or four at a time were slower.
 const docsSweep = (async () => {
+  if (!fs.existsSync(path.join(root, 'docs', 'index.html'))) return;  // the game alone (web/build-site.sh)
   const xml = fs.readFileSync(path.join(root, 'docs', 'sitemap.xml'), 'utf8');
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.replace(/^\/AntHocNet\//, ''));
   // Material loads mermaid from a CDN; whether the CDN answered is not
