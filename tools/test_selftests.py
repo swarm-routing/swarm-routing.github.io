@@ -31,6 +31,7 @@ TOOLS = [
     "release_sync.py",
     "render_hub.py",
     "llms_txt.py",
+    "search_index.py",
     "protocol_page.py",
     "project_api.py",
     "project_docs.py",

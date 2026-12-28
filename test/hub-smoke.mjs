@@ -40,6 +40,11 @@
 //      text, open with their title and summary, and link every project page.
 //   7. every built /<name>/docs/ (AntHocNet's and each project's), its index and
 //      its fidelity sheet, never scrolls sideways at 320, 360 or 390 px (#478).
+//   8. the site's search (#35): the bar's Search and the / key open the box,
+//      which finds sections of the hub and, when they were built, of every
+//      docs/, each at an anchor that exists; by keyboard alone; axe day and
+//      night; /search/?q= shows the same, and is where the bar's link goes
+//      when the box cannot load.
 // Usage: node test/hub-smoke.mjs <assembled-site-root>   (tools/build-site.sh's output)
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory
@@ -121,7 +126,7 @@ async function axe(page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
 
-const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/'].concat(projects.map((p) => `projects/${p.id}/`));
+const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
@@ -605,14 +610,101 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     }
     if (locale === 'pt-BR') await p.waitForFunction(() => document.documentElement.lang === 'pt-BR');
     const bad = [];
-    for (const width of [320, 720, 721, 768, 860, 861]) {
+    for (const width of [320, 720, 721, 768, 910, 911]) {
       await p.setViewportSize({ width, height: 720 });
       const [over, row] = await p.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.querySelector('.ahn-bar .ahn-row').getBoundingClientRect().height]);
       if (over > 0 || row > 60) bad.push(`${width} px: ${over} px of sideways scroll, the bar's row ${Math.round(row)} px tall`);
     }
     if (bad.length) fail(`/${u} (${locale}, ${font}): ${bad.join('; ')}`);
-    else console.log(`ok: /${u} (${locale}, ${font}) — no sideways scroll and a one-row bar from 320 to 861 px`);
+    else console.log(`ok: /${u} (${locale}, ${font}) — no sideways scroll and a one-row bar from 320 to 911 px`);
     await ctx.close();
+  }
+}
+
+// 8. The site's search (#35).
+{
+  const books = [...FILES.keys()].filter((f) => /^\/[^/]+\/docs\/search\/search_index\.json$/.test(f)).length;
+  const results = (page) => page.evaluate(() => [...document.querySelectorAll('#find-list [role="group"]')].map((g) => ({
+    name: g.getAttribute('aria-label'), at: [...g.querySelectorAll('[role="option"]')].map((o) => o.href) })));
+  const settled = async (page, q) => {  // every docs index answers when it arrives
+    await page.waitForLoadState('networkidle');
+    await page.waitForFunction((t) => document.querySelector('#find-q').value === t && document.querySelector('#find-list [role="option"]'), q, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    return results(page);
+  };
+  const { page, errors } = await open('', 'light');
+  await page.keyboard.press('/');
+  await page.locator('dialog #find-q').waitFor({ timeout: 5000 }).catch(() => fail('search: the / key opened no box'));
+  for (const q of ['pheromone', 'wire format', 'ns3-dev', 'c++']) {
+    await page.locator('#find-q').fill(q);
+    const groups = await settled(page, q);
+    const hub = groups[0]?.name === 'Colony Arena' ? groups[0].at.length : 0;
+    const dead = [];
+    for (const at of groups.flatMap((g) => g.at)) {
+      const u = new URL(at);
+      const f = FILES.get(decodeURIComponent(u.pathname).replace(/\/$/, '/index.html'));
+      if (!f) dead.push(at);
+      else if (u.hash && !fs.readFileSync(f, 'utf8').includes(`id="${decodeURIComponent(u.hash.slice(1))}"`)) dead.push(at);
+    }
+    const first = (await page.locator('#find-0').textContent()).toLowerCase();
+    if (!first.includes(q)) fail(`search "${q}": the first result does not show the words: ${first.slice(0, 160)}`);
+    if (!hub || (books && groups.length < 2) || dead.length) fail(`search "${q}": ${hub} hub results, ${groups.length} groups with ${books} docs built; dead: ${dead.join(', ') || 'none'}`);
+    else console.log(`ok: search "${q}" — ${groups.map((g) => `${g.name} ${g.at.length}`).join(', ')}, every address there`);
+  }
+  await page.locator('#find-q').fill('zzqqxx');
+  await page.waitForFunction(() => /Nothing/.test(document.querySelector('.find-say').textContent), null, { timeout: 5000 }).catch(() => fail('search: no word when nothing matches'));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');  // the first may only clear the field
+  if (await page.locator('dialog[open]').count()) fail('search: Escape does not close the box');
+  // By keyboard alone, from the bar's Search: type, two down, one up, Enter.
+  await page.locator('.ahn-find').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement.id === 'find-q', null, { timeout: 5000 }).catch(() => fail('search: Enter on the bar\'s Search does not put the focus in the box'));
+  await page.keyboard.type('byte-identical');
+  await settled(page, 'byte-identical');
+  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowUp']) await page.keyboard.press(k);
+  const chosen = await page.evaluate(() => { const o = document.getElementById(document.activeElement.getAttribute('aria-activedescendant')); return o && o.getAttribute('aria-selected') === 'true' && o.id === 'find-0' && o.href; });
+  await page.keyboard.press('Enter');
+  await page.waitForURL((u) => u.href === chosen, { timeout: 5000 }).catch(() => {});
+  if (!chosen || page.url() !== chosen) fail(`search by keyboard: chose ${chosen}, went to ${page.url()}`);
+  else console.log(`ok: search by keyboard — opened ${chosen.replace(base, '/')}`);
+  if (errors.length) fail(`search: ${errors.join('; ')}`);
+  await page.close();
+
+  for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['320 px', { width: 320, height: 640 }]]) for (const scheme of ['light', 'dark']) {
+    for (const [u, act] of [['projects/ARA/', (p) => p.locator('.ahn-find').click()], ['search/?q=wire+format', async () => {}]]) {
+      const { page: p } = await open(u, scheme, viewport);
+      await act(p);
+      await p.locator('#find-q').fill('wire format');
+      const n = (await settled(p, 'wire format')).length;
+      await p.keyboard.press('ArrowDown');
+      const bad = await axe(p);
+      const over = await p.evaluate(() => { const r = document.querySelector('.find').getBoundingClientRect(); return document.documentElement.scrollWidth > document.documentElement.clientWidth || r.left < 0 || r.right > innerWidth; });
+      if (!n || bad.length || over) fail(`search on /${u} (${scheme}, ${name}): ${n} groups, ${over ? 'wider than the screen, ' : ''}axe: ${bad.map((v) => v.id).join(', ') || 'clean'}`);
+      else console.log(`ok: search on /${u} (${scheme}, ${name}) — ${n} groups, axe clean`);
+      await p.close();
+    }
+  }
+  // The box cannot load: the link still leads to /search/. A query in the address is searched for.
+  const p = await browser.newPage();
+  await p.route('**/arena/find.js', (r) => r.abort());
+  await p.goto(base);
+  await p.locator('.ahn-find').click();
+  await p.waitForURL('**/search/', { timeout: 5000 }).catch(() => fail(`search: without its script the link leads to ${p.url()}`));
+  await p.goto(`${base}search/?q=pheromone`);
+  if (!(await settled(p, 'pheromone')).length) fail('search: /search/?q=pheromone shows nothing');
+  else console.log('ok: search — /search/?q= shows results, and is where the link goes without the box');
+  await p.close();
+  // The game and the docs have the same bar: Search opens the box over them too.
+  for (const u of ['AntHocNet/#manet?seed=1', 'AntHocNet/docs/', 'ARA/', 'ARA/docs/'].filter((v) => FILES.has(`/${v.split('#')[0]}index.html`))) {
+    const g = await browser.newPage();
+    await g.goto(base + u);
+    await g.waitForTimeout(800);
+    await g.locator('.ahn-find').click();
+    await g.locator('dialog #find-q').fill('pheromone');
+    if (!(await settled(g, 'pheromone')).length) fail(`search on /${u}: no results`);
+    else console.log(`ok: search on /${u}`);
+    await g.close();
   }
 }
 

@@ -67,10 +67,28 @@ export function initMenu() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMenu); else initMenu();
 
-/** What every page needs from the bar: day/night and the menu. */
+/** The bar's Search (#35), and the / key on a page without a docs search of its
+ *  own: the site's search box over the page. find.js loads on first use, from
+ *  the hub's /arena/; where it cannot, the link goes to /search/. */
+function initFind() {
+  const link = document.querySelector('.ahn-find');
+  if (!link) return;
+  const open = () => import(new URL('../arena/find.js', link.href)).then((m) => m.openFind(), () => location.assign(link.href));
+  link.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    open();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement === document.body && !document.querySelector('.ahn-search')) { e.preventDefault(); open(); }
+  });
+}
+
+/** What every page needs from the bar: day/night, the menu and the search. */
 export function initBar(onChange) {
   initTheme(onChange);
   initMenu();
+  initFind();
 }
 
 // --- search ------------------------------------------------------------------
@@ -108,29 +126,40 @@ const decode = (s) => decodeOnce(decodeOnce(s));
 const strip = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Rank docs sections for a query: every term must appear; title hits
- *  outweigh body hits; whole pages beat their own sections on ties. */
+ *  outweigh body hits, a whole word a part of one ("wire" in "wireless"), the
+ *  words side by side the same words apart; whole pages beat their own
+ *  sections on ties. */
 export async function search(root, q, limit = 8) {
+  return rank(await loadIndex(root), q, limit);
+}
+
+/** The same over any list of sections in the shape of mkdocs' index (find.js). */
+export function rank(docs, q, limit) {
   const terms = q.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
   if (!terms.length) return [];
-  const docs = await loadIndex(root);
+  const words = terms.map((t) => new RegExp(`(?<![\\p{L}\\p{N}])${t.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+  const phrase = terms.join(' ');
   const hits = [];
   for (const d of docs) {
     const title = d.title.toLowerCase();
     const text = (d.text || '').toLowerCase();
     let score = 0;
     let all = true;
-    for (const t of terms) {
+    for (const [i, t] of terms.entries()) {
       const inTitle = title.includes(t);
       const inText = text.includes(t);
       if (!inTitle && !inText) { all = false; break; }
-      score += (inTitle ? 10 : 0) + (inText ? 1 : 0);
+      score += (inTitle ? 10 : 0) + (inText ? 1 : 0) + (words[i].test(title) ? 5 : 0) + (words[i].test(text) ? 3 : 0);
     }
     if (!all) continue;
+    if (terms.length > 1) score += (title.includes(phrase) ? 10 : 0) + (text.includes(phrase) ? 5 : 0);
     if (!d.location.includes('#')) score += 0.5;
     const plain = strip(d.text || '');
-    const at = plain.toLowerCase().indexOf(terms[0]);
-    const snippet = at < 0 ? plain.slice(0, 120) : plain.slice(Math.max(0, at - 40), at + 100);
-    hits.push({ score, title: strip(d.title), location: d.location, snippet });
+    const low = plain.toLowerCase();
+    const at = low.includes(phrase) ? low.indexOf(phrase) : low.search(words[0]) < 0 ? low.indexOf(terms[0]) : low.search(words[0]);
+    const from = at <= 40 ? 0 : plain.indexOf(' ', at - 40) + 1;  // from the start of a word
+    const snippet = plain.slice(from, from + 140);
+    hits.push({ score, title: strip(d.title), location: d.location, page: d.page, snippet });
   }
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, limit);

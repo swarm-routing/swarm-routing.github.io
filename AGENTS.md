@@ -29,6 +29,7 @@ tools/project_docs.py  the same projects' docs/ at /<name>/docs/ (#437): mkdocs-
 tools/protocol_parity.sh  native-vs-WASM parity for a protocol under site/<name>/ (ara, beeadhoc, termite, hopnet): byte-identical traces, and each frame's bytes (FRAMES_GATE=1 gates them; KNOWN_ISSUE names where a reported difference is tracked)
 test/protocol-module.mjs  a protocol's module in Node, one test for all four: site/<name>/test/module.test.mjs hands it what is the protocol's own (its control kinds, its routes, its tunables cases, its small-battery worlds)
 tools/llms_txt.py     /llms.txt and /llms-full.txt (llmstxt.org, #234) from the data render_hub.py reads; check_hub.py checks their site links
+tools/search_index.py  /search.json, what the site's search reads (#35): the hub's sections in the shape of mkdocs' search_index.json, and where each docs/ index is; written by render_hub.py, checked by check_hub.py (addresses, anchors, 100 KB gzipped); the box is site/anthocnet/shell/find.js, opened by the bar's Search or the / key, and /search/
 tools/render_hub.py   hub + /projects/<id>/ + /references/ + /images/ + /pipeline/ pages and the redirects from old addresses (/arena/<id>/, a renamed project's /projects/<was>/), and the site's one /404.html (#32); tools/diagrams.py: the SVG diagram library (UML package, sequence, class; hexagon; pipeline; org graph)
 tools/bib.py          the docs/references.bib reader, vendored from swarm-routing/.github tools/fidelity/bib.py (commit in its header)
 tools/run_manifest.py the check of a benchmark run's manifest, vendored from swarm-routing/benchmarks tools/validate_run.py (commit in its header): results_data.py runs nothing of benchmarks
@@ -74,7 +75,7 @@ AntHocNet's pinned mkdocs-material, doxygen, Node 22):
 ```bash
 tools/build-site.sh build/site                 # fetches AntHocNet at the pin; AHN_SRC=<checkout> to reuse one
 SKIP_ANTHOCNET=1 tools/build-site.sh build/hub # hub + project spaces only, python3 alone
-python3 tools/lock.py --self-test && python3 tools/check_hub.py --self-test && python3 tools/stamp_build.py --self-test && python3 tools/gtm.py --self-test && python3 tools/llms_txt.py --self-test && python3 tools/protocol_page.py --self-test
+python3 tools/lock.py --self-test && python3 tools/check_hub.py --self-test && python3 tools/stamp_build.py --self-test && python3 tools/gtm.py --self-test && python3 tools/llms_txt.py --self-test && python3 tools/search_index.py --self-test && python3 tools/protocol_page.py --self-test
 python3 tools/hub_data.py --self-test && python3 tools/hub_data.py --check   # the generator; is data/hub.json what the issues say today?
 python3 tools/images_data.py --self-test && python3 tools/images_data.py --check   # is data/images.json what the registry says today? (~80 s)
 python3 tools/release_sync.py --self-test && python3 tools/release_sync.py body swarm-routing/ns3-tools v0.2.0   # a release's ticket, read-only

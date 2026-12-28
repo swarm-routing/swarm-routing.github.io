@@ -27,6 +27,9 @@ AntHocNet's check-site.py crawls) and fail on what a visitor would hit:
     exactly one Google Tag Manager loader for the site's container, with
     the Consent Mode v2 default before it, or a redirect with one
     (tools/gtm.py, #494, #499).
+  * /search.json (tools/search_index.py, #35): missing, a section whose page,
+    anchor or title is not there, a docs index that is not there, or a file
+    over its size budget.
 External links are not fetched. Stdlib only.
 
 Usage:  python3 tools/check_hub.py <site-dir>
@@ -48,6 +51,7 @@ from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtm  # noqa: E402
+import search_index  # noqa: E402
 import lock  # noqa: E402
 
 
@@ -279,6 +283,31 @@ def check_assets(site: str, page: str) -> list[str]:
     return errs
 
 
+def check_search(site: str) -> list[str]:
+    """/search.json (#35): every section it names is there, anchor included, every docs index too, within the size budget."""
+    path = os.path.join(site, search_index.NAME)
+    if not os.path.isfile(path):
+        return [f"no {search_index.NAME}"]
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    errs = []
+    cache: dict[str, Page] = {}
+    for d in data["docs"]:
+        f, frag = target(site, os.path.join(site, "index.html"), "/" + d["location"])
+        if not os.path.isfile(f):
+            errs.append(f"{search_index.NAME}: {d['location']} -> missing {os.path.relpath(f, site)}")
+        elif frag and frag not in cache.setdefault(f, parse(f)).ids:
+            errs.append(f"{search_index.NAME}: {d['location']} -> no id {frag!r}")
+        if not d["title"]:
+            errs.append(f"{search_index.NAME}: {d['location']} has no title")
+    errs += [f"{search_index.NAME}: {b['at']} has no search index" for b in data["books"]
+             if not os.path.isfile(os.path.join(site, b["at"], "search", "search_index.json"))]
+    n = search_index.size(path)
+    if n > search_index.BUDGET:
+        errs.append(f"{search_index.NAME}: {n} bytes gzipped, over its budget of {search_index.BUDGET}")
+    return errs
+
+
 NAV = re.compile(r'<nav[^>]* aria-label="(All projects|Connected to|Previous and next project)">(.*?)</nav>', re.DOTALL)
 PLACE = re.compile(r'<a href="\.\./\.\./projects/([^"/]+)/"([^>]*)>')
 
@@ -500,8 +529,27 @@ def test_places() -> None:
                 assert len([e for e in check_places(d) if "does not mark this page" in e]) == 3
 
 
+def test_search() -> None:
+    """/search.json (#35): a good one passes; a dead page, anchor or docs index, a nameless section and an oversized file fail."""
+    ok = {"location": "a/#x", "title": "X", "page": "A", "text": ""}
+    cases = [({}, None), ({"docs": [{**ok, "location": "b/"}]}, "missing b/index.html"), ({"docs": [{**ok, "location": "a/#y"}]}, "no id 'y'"),
+             ({"docs": [{**ok, "title": ""}]}, "has no title"), ({"books": [{"name": "D", "at": "D/docs/"}]}, "D/docs/ has no search index"),
+             ({"docs": [{**ok, "text": os.urandom(search_index.BUDGET).hex()}]}, "over its budget")]
+    for change, why in cases:
+        with tempfile.TemporaryDirectory() as d:
+            assert check_search(d) == ["no search.json"]
+            os.makedirs(os.path.join(d, "a"))
+            with open(os.path.join(d, "a", "index.html"), "w", encoding="utf-8") as f:
+                f.write('<h1 id="x">X</h1>')
+            with open(os.path.join(d, search_index.NAME), "w", encoding="utf-8") as f:
+                json.dump({"docs": [ok], "books": [], **change}, f)
+            got = check_search(d)
+            assert (not got) if why is None else (len(got) == 1 and why in got[0]), (why, got)
+
+
 def self_test() -> None:
     test_assets()
+    test_search()
     test_places()
     # Every page carries the GTM loader (#494): main() fails on a page tools/gtm.py has not tagged.
     with tempfile.TemporaryDirectory() as d:
@@ -679,8 +727,8 @@ def self_test() -> None:
 
 
 def problems(site: str) -> list[str]:
-    """check() and the GTM loader on every page of the site (#494)."""
-    return check(site) + gtm.missing(site)
+    """check(), the search index (#35) and the GTM loader on every page of the site (#494)."""
+    return check(site) + check_search(site) + gtm.missing(site)
 
 
 def main(argv: list[str]) -> int:
