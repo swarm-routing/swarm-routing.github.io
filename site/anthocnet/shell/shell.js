@@ -179,14 +179,15 @@ export function initSearch(open) {
   const input = form.querySelector('input');
   const list = form.querySelector('.ahn-results');
   let seq = 0;
-  const hide = () => { list.hidden = true; };
+  const hide = () => { seq++; list.hidden = true; };  // a search still on its way is dropped
+  // Resolves to true when its results are shown, not when a newer query or hide() came first.
   const draw = async () => {
     const my = ++seq;
     const q = input.value.trim();
-    if (q.length < 2) { hide(); return; }
+    if (q.length < 2) { hide(); return false; }
     let hits;
     try { hits = await search(root, q); } catch { hits = []; }
-    if (my !== seq) return;
+    if (my !== seq) return false;
     list.replaceChildren(...(hits.length ? hits : [null]).map((h) => {
       const li = document.createElement('li');
       if (!h) { li.innerHTML = '<small>No page mentions that.</small>'; return li; }
@@ -201,12 +202,13 @@ export function initSearch(open) {
       return li;
     }));
     list.hidden = false;
+    return true;
   };
   input.addEventListener('input', draw);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (list.hidden) await draw();  // Enter before the index is here
-    if (!list.hidden) list.querySelector('a')?.click();
+    if (list.hidden && !(await draw())) return;  // Enter before the index is here
+    list.querySelector('a')?.click();
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { hide(); input.blur(); }
