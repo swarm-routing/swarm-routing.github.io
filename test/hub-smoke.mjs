@@ -707,6 +707,9 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     if (!hub || (books && groups.length < 2) || dead.length) fail(`search "${q}": ${hub} hub results, ${groups.length} groups with ${books} docs built; dead: ${dead.join(', ') || 'none'}`);
     else console.log(`ok: search "${q}" — ${groups.map((g) => `${g.name} ${g.at.length}`).join(', ')}, every address there`);
   }
+  await page.locator('#find-q').fill('<family>');  // the hub's index is text: this is a word of it, not a tag
+  await settled(page, '<family>');
+  if (!(await page.locator('#find-0').textContent().catch(() => '')).includes('<family>')) fail('search "<family>": the result does not show it');
   await page.locator('#find-q').fill('zzqqxx');
   await page.waitForFunction(() => /Nothing/.test(document.querySelector('.find-say').textContent), null, { timeout: 5000 }).catch(() => fail('search: no word when nothing matches'));
   await page.keyboard.press('Escape');
@@ -747,6 +750,20 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   await p.goto(base);
   await p.locator('.ahn-find').click();
   await p.waitForURL('**/search/', { timeout: 5000 }).catch(() => fail(`search: without its script the link leads to ${p.url()}`));
+  // Not even there: the page's own links stay.
+  await p.route('**/arena/find.js?*', (r) => r.abort());
+  await p.reload();
+  if (!(await p.locator('#find-page a[href="../projects/"]').isVisible())) fail('search: /search/ without its script shows no links');
+  else console.log('ok: search — /search/ without its script lists where to go');
+  await p.unroute('**/arena/find.js?*');
+  // One docs index does not load: the box says which.
+  if (books) {
+    await p.route('**/ARA/docs/search/search_index.json', (r) => r.abort());
+    await p.goto(`${base}search/?q=pheromone`);
+    await p.waitForFunction(() => /result.*Not searched.*ARA/.test(document.querySelector('.find-say').textContent), null, { timeout: 5000 })
+      .then(() => console.log('ok: search — names the docs whose index did not load'), () => fail('search: does not say that an index is missing'));
+    await p.unroute('**/ARA/docs/search/search_index.json');
+  }
   await p.goto(`${base}search/?q=pheromone`);
   if (!(await settled(p, 'pheromone')).length) fail('search: /search/?q=pheromone shows nothing');
   else console.log('ok: search — /search/?q= shows results, and is where the link goes without the box');

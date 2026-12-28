@@ -73,7 +73,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 function initFind() {
   const link = document.querySelector('.ahn-find');
   if (!link) return;
-  const open = () => { import(new URL('../arena/find.js', link.href)).then((m) => m.openFind()).catch(() => location.assign(link.href)); };
+  const open = () => { import(new URL('../arena/find.js', link.href)).then((m) => m.openFind(rank)).catch(() => location.assign(link.href)); };
   link.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
@@ -133,7 +133,8 @@ export async function search(root, q, limit = 8) {
   return rank(await loadIndex(root), q, limit);
 }
 
-/** The same over any list of sections in the shape of mkdocs' index (find.js). */
+/** The same over any list of sections in the shape of mkdocs' index (find.js).
+ *  A `plain` one is text already: a <name> in it is a word, not a tag. */
 export function rank(docs, q, limit) {
   const terms = q.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
   if (!terms.length) return [];
@@ -154,12 +155,13 @@ export function rank(docs, q, limit) {
     if (!all) continue;
     if (terms.length > 1) score += (title.includes(phrase) ? 10 : 0) + (text.includes(phrase) ? 5 : 0);
     if (!d.location.includes('#')) score += 0.5;
-    const plain = strip(d.text || '');
+    const read = d.plain ? (s) => s : strip;
+    const plain = read(d.text || '');
     const low = plain.toLowerCase();
     const at = low.includes(phrase) ? low.indexOf(phrase) : low.search(words[0]) < 0 ? low.indexOf(terms[0]) : low.search(words[0]);
     const from = at <= 40 ? 0 : plain.indexOf(' ', at - 40) + 1;  // from the start of a word
     const snippet = plain.slice(from, from + 140);
-    hits.push({ score, title: strip(d.title), location: d.location, page: d.page, snippet });
+    hits.push({ score, title: read(d.title), location: d.location, page: d.page, snippet });
   }
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, limit);

@@ -8,13 +8,15 @@
 //
 // The box is a combobox with a listbox: the arrow keys choose, Enter opens,
 // the focus stays in the text field.
-import { rank } from './shell.js';
+//
+// The scorer, shell.js' `rank`, is handed in by whoever opens the box: an import
+// of plain ./shell.js here could meet an older copy in the browser's cache.
 
 const SITE = new URL('../', import.meta.url);
 const WORDS = {
-  en: { label: 'Search the site', hint: 'A protocol, a term, an image…', none: 'Nothing matches that.', n: (n) => `${n} result${n === 1 ? '' : 's'}`,
+  en: { label: 'Search the site', hint: 'A protocol, a term, an image…', none: 'Nothing matches that.', more: 'Still loading the docs…', without: (names) => `Not searched, the index did not load: ${names}.`, n: (n) => `${n} result${n === 1 ? '' : 's'}`,
     lost: 'The search index did not load. Reload the page to try again.' },
-  pt: { label: 'Buscar no site', hint: 'Um protocolo, um termo, uma imagem…', none: 'Nada corresponde a isso.', n: (n) => `${n} resultado${n === 1 ? '' : 's'}`,
+  pt: { label: 'Buscar no site', hint: 'Um protocolo, um termo, uma imagem…', none: 'Nada corresponde a isso.', more: 'Ainda carregando a documentação…', without: (names) => `Sem busca, o índice não carregou: ${names}.`, n: (n) => `${n} resultado${n === 1 ? '' : 's'}`,
     lost: 'O índice da busca não carregou. Recarregue a página para tentar de novo.' },
 };
 const json = (at) => fetch(new URL(at, SITE)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
@@ -29,14 +31,15 @@ function load() {
   if (books) return;
   books = [];
   json('search.json').then((hub) => {
-    books = [{ name: 'Colony Arena', at: '', docs: hub.docs }, ...hub.books.map((b) => ({ ...b, docs: [] }))];
+    books = [{ name: 'Colony Arena', at: '', docs: hub.docs.map((d) => ({ ...d, plain: true })) }, ...hub.books.map((b) => ({ ...b, docs: [], state: 'loading' }))];
     arrived();
     for (const b of books.slice(1)) {
       json(`${b.at}search/search_index.json`).then((j) => {
         const pages = new Map(j.docs.filter((d) => !d.location.includes('#')).map((d) => [d.location, d.title]));
         b.docs = j.docs.filter((d) => d.location && d.title).map((d) => ({ ...d, page: pages.get(d.location.split('#')[0]) }));
+        b.state = '';
         arrived();
-      }, () => { /* this book is not there: the others still answer */ });
+      }).catch(() => { b.state = 'lost'; arrived(); });  // the others still answer
     }
   }).catch(() => { lost = true; arrived(); });
 }
@@ -48,9 +51,9 @@ function el(tag, props, ...children) {
   return e;
 }
 
-/** Put the box into `host`; `each` is how many results a group shows. `typed`
+/** Put the box into `host`; `rank` is shell.js' scorer, `each` how many results a group shows. `typed`
  *  runs with every new query, `gone` when a result is opened. */
-function box(host, each, { typed = () => {}, gone = () => {} } = {}) {
+function box(host, rank, each, { typed = () => {}, gone = () => {} } = {}) {
   const w = WORDS[document.documentElement.lang.slice(0, 2)] || WORDS.en;
   const input = el('input', { id: 'find-q', name: 'q', type: 'search', role: 'combobox', placeholder: w.hint, autocomplete: 'off', spellcheck: false,
     'aria-expanded': 'false', 'aria-controls': 'find-list', 'aria-autocomplete': 'list' });
@@ -80,7 +83,9 @@ function box(host, each, { typed = () => {}, gone = () => {} } = {}) {
         el('b', {}, h.page && h.page !== h.title ? `${h.page} › ${h.title}` : h.title), el('small', {}, h.snippet))))));
     list.hidden = !n;
     input.setAttribute('aria-expanded', String(n > 0));
-    say.textContent = lost ? w.lost : q.length < 2 || !books?.length ? '' : n ? w.n(n) : w.none;
+    const missing = (books || []).filter((b) => b.state === 'lost').map((b) => b.name).join(', ');
+    say.textContent = lost ? w.lost : q.length < 2 || !books?.length ? ''
+      : [n ? w.n(n) : books.some((b) => b.state === 'loading') ? w.more : w.none, missing && w.without(missing)].filter(Boolean).join(' ');
     choose(kept ? options().findIndex((o) => o.href === kept) : -1);
   }
   let later = 0;
@@ -100,13 +105,13 @@ function box(host, each, { typed = () => {}, gone = () => {} } = {}) {
 
 let dialog = null;
 /** The box over the page, from the bar's Search or the / key. */
-export function openFind() {
+export function openFind(rank) {
   const here = document.querySelector('#find-page input');
   if (here) { here.focus(); return; }  // /search/ has the box already
   if (!dialog) {
     dialog = el('dialog', { className: 'find-over' });
     document.body.append(dialog);
-    const { input } = box(dialog, 5, { gone: () => dialog.close() });
+    const { input } = box(dialog, rank, 5, { gone: () => dialog.close() });
     dialog.setAttribute('aria-label', input.labels[0].textContent);
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('keydown', (e) => e.stopPropagation());  // the game's keys stay the game's
@@ -117,8 +122,8 @@ export function openFind() {
 }
 
 /** /search/: the box in the page, with the query in its address. */
-export function initFindPage() {
-  const { input, draw } = box(document.getElementById('find-page'), 15, {
+export function initFindPage(rank) {
+  const { input, draw } = box(document.getElementById('find-page'), rank, 15, {
     typed: (q) => history.replaceState(null, '', q ? `?q=${encodeURIComponent(q)}` : location.pathname) });
   input.value = new URLSearchParams(location.search).get('q') || '';
   draw();
