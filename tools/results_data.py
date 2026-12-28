@@ -129,7 +129,7 @@ def one_run(tree: str, run: str, seeds: list) -> dict:
     wrong = run_manifest.manifest_errors(m, run)
     if wrong:
         raise Bad(f"run {run}: its manifest is not valid: {'; '.join(wrong)[:400]}")
-    if seeds != m["seeds"]:
+    if json.dumps(seeds) != json.dumps(m["seeds"]):  # as text: True equals 1, and would be a label
         raise Bad(f"run {run}: the seeds data/leaderboard.json names are not the manifest's, in its order")
     text: dict[str, str] = {}
     for e in m["files"]:
@@ -255,9 +255,9 @@ def self_test() -> None:
                 f.write(body)
         return root
 
-    def board(pdr=10.5):
+    def board(pdr=10.5, seeds=(1, 2)):
         m = {"pdr": {"delta": pdr}, "delay99": {"delta": -20.0}, "nrl": {"delta": -2.25}}  # delay99: seed 2 measured nothing
-        return {"commit": a, "runs": {b: {"seeds": [1, 2]}}, "rows": [{"run": b, "family": "grid", "protocol": "ant", "reference": "aodv", "metrics": m}]}
+        return {"commit": a, "runs": {b: {"seeds": list(seeds)}}, "rows": [{"run": b, "family": "grid", "protocol": "ant", "reference": "aodv", "metrics": m}]}
 
     def refused(f, *args) -> str:
         try:
@@ -277,8 +277,9 @@ def self_test() -> None:
         for change, why in (({"schema_version": 2}, "must be 1"), ({"campaign": "y"}, "is not <date>-<campaign>"),
                             ({"harness": {"program": "run", "module": "bee"}}, "is not in modules"), ({"markers": {"schema_version": 2}}, "has no schemas/markers"),
                             ({"seeds": [2, 1]}, "not the manifest's, in its order"), ({"seeds": [1, 2, 3]}, "not the manifest's, in its order"),
+                            ({"named": [True, 2]}, "not the manifest's, in its order"),
                             ({"new": 1}, "unknown field 'new'"), ({"at": "../../verdicts/history.json"}, "does not match")):
-            assert why in refused(build, board(), tree(tmp, **change)), why
+            assert why in refused(build, board(seeds=change.pop("named", [1, 2])), tree(tmp, **change)), why
         assert "sha256" in refused(build, board(), tree(tmp, sha="0" * 64))
         assert "is not the verdict's 11" in refused(build, board(11.0), tree(tmp))
         os.symlink(os.path.join(tmp, "verdicts"), os.path.join(tmp, "runs", b, "out"))
