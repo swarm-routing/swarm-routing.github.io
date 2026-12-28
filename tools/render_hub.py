@@ -64,6 +64,7 @@ import shutil
 import subprocess
 import sys
 import struct
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -881,8 +882,7 @@ maintainer re-plans it. The record is the <a href="{E(rm["source"])}">ROADMAP</a
 # -- references: each project's docs/references.bib -----------------------------------
 RAW = "https://raw.githubusercontent.com"
 ZENODO = "https://zenodo.org/api"
-ZENODO_SECONDS = 150  # the most one build waits for Zenodo, all its questions together
-zenodo_waited = [0.0]  # what this build has waited so far
+ZENODO_SECONDS = 120  # the most one build waits for Zenodo, every try and pause together
 ROLE_LABEL = {"implemented": "Implemented", "restates": "Restates", "compared": "Compared against",
               "dataset": "Datasets", "tool": "Software it builds on", "background": "Background"}
 
@@ -1061,48 +1061,83 @@ def cite_formats(p, cff) -> tuple[str, str]:
     return text, bibtex
 
 
-def fetch_versions(concept: str, version: str) -> list:
-    """Zenodo's records of one version of a work, by its concept DOI ([] when it
-    cannot be reached or answers in another shape: a warning, never a failed
-    build). The version is asked for by name: an anonymous answer holds 25
-    records, and a project may have more. Asked up to four times, 8 s each:
-    Zenodo at times never answers a question and then answers the same one at
-    once. All questions of a build share ZENODO_SECONDS of waiting: once they
-    are spent, the rest are not asked."""
-    q = f'conceptdoi:"{concept}" AND metadata.version:("v{version}" OR "{version}")'
-    url = f"{ZENODO}/records?{urlencode({'q': q, 'all_versions': 'true', 'size': 25})}"
-    why = None
-    for _ in range(4):
-        left = ZENODO_SECONDS - zenodo_waited[0]
-        if left <= 0:
-            why = why or f"Zenodo already took {ZENODO_SECONDS} s of this build"
-            break
-        start = time.monotonic()
+def json_within(url: str, seconds: float):
+    """The JSON at a URL, or TimeoutError once that many seconds have passed in
+    all. urlopen's own timeout bounds each wait on the socket, not their sum: an
+    answer that trickles in would outlast it. The request runs in a daemon
+    thread, so one that is given up holds neither the build nor its exit."""
+    got, failed = [], []
+
+    def ask():
         try:
-            with urllib.request.urlopen(url, timeout=min(8, left)) as r:
-                hits = json.load(r)["hits"]["hits"]
-            if not isinstance(hits, list) or not all(isinstance(h, dict) and isinstance(h.get("metadata"), dict) for h in hits):
+            with urllib.request.urlopen(url, timeout=seconds) as r:
+                got.append(json.load(r))
+        except Exception as e:  # raised below, in the thread that asked
+            failed.append(e)
+    t = threading.Thread(target=ask, daemon=True)
+    t.start()
+    t.join(seconds)
+    if failed:
+        raise failed[0]
+    if not got:
+        raise TimeoutError(f"no whole answer in {seconds:.0f} s")
+    return got[0]
+
+
+def versioned(cff) -> tuple[str, str] | None:
+    """The work (its concept DOI) and version a CITATION.cff names, None without both."""
+    concept, version = cff.get("doi", ""), str(cff.get("version", ""))
+    return (concept, version) if concept and re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", version) else None
+
+
+def fetch_versions(cffs) -> list:
+    """Zenodo's records of the versions these CITATION.cff files name ([] when it
+    cannot be reached or answers in another shape: a warning, never a failed
+    build). One question for all of them: Zenodo at times takes ten seconds for
+    any answer, or never answers a question and then answers the same one at
+    once, so a question per project would lose most (#103). Asked up to four
+    times, 30 s each, within ZENODO_SECONDS; an HTTP error again only when it
+    may pass (429, 5xx), after a pause."""
+    works = list(dict.fromkeys(w for w in map(versioned, cffs) if w))
+    end, found = time.monotonic() + ZENODO_SECONDS, []
+    for i in range(0, len(works), 25):  # an anonymous answer holds 25 records
+        q = " OR ".join(f'(conceptdoi:"{c}" AND metadata.version:("v{v}" OR "{v}"))' for c, v in works[i:i + 25])
+        found += ask_zenodo(f"{ZENODO}/records?{urlencode({'q': q, 'all_versions': 'true', 'size': 25})}", end)
+    return found
+
+
+def ask_zenodo(url: str, end: float) -> list:
+    """The records Zenodo answers one question with, asked until `end` (time.monotonic) at most."""
+    why = f"the build's {ZENODO_SECONDS} s for Zenodo are spent"
+    for pause in (5, 10, 20, 0):
+        left = end - time.monotonic()
+        if left <= 0:
+            break
+        try:
+            hits = json_within(url, min(30, left))["hits"]["hits"]
+            if not isinstance(hits, list):
                 raise TypeError("not a list of records")
-            return hits
+            return [h for h in hits if isinstance(h, dict) and isinstance(h.get("metadata"), dict)]
+        except urllib.error.HTTPError as e:
+            why = e
+            if e.code != 429 and e.code < 500:
+                break
+            time.sleep(max(0, min(pause, end - time.monotonic())))
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
             why = e
-        finally:
-            zenodo_waited[0] += time.monotonic() - start
     print(f"render_hub.py: warning: {url}: {why}; no version DOI shown", file=sys.stderr)
     return []
 
 
-def version_doi(cff, versions=fetch_versions) -> str:
+def version_doi(cff, records=()) -> str:
     """The DOI Zenodo gave the version the file names, '' when there is none. Read
     from the record, never from the file, whose own line for it may be an older
     release's (#103); only the same work (a DOI has no case) and version count."""
-    concept, version = cff.get("doi", ""), str(cff.get("version", ""))
-    if not concept or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", version):
-        return ""
-    for h in versions(concept, version):
+    concept, version = versioned(cff) or ("", "")
+    for h in records:
         doi = str(h.get("doi", ""))
-        if (str(h.get("conceptdoi", "")).lower() == concept.lower() and DOI_RE.fullmatch(doi)
-                and str(h.get("metadata", {}).get("version", "")).removeprefix("v") == version.removeprefix("v")):
+        if (concept and str(h.get("conceptdoi", "")).lower() == concept.lower() and DOI_RE.fullmatch(doi)
+                and str(h["metadata"].get("version", "")).removeprefix("v") == version.removeprefix("v")):
             return doi
     return ""
 
@@ -1136,9 +1171,10 @@ def citation_meta(cff) -> str:
     return "".join(f'<meta name="citation_{k}" content="{E(v)}">\n' for k, v in tags if v)
 
 
-def project_cite(p, ref, cff, versions=fetch_versions) -> str:
+def project_cite(p, ref, cff, records=()) -> str:
     """The "Cite this project" section from read_cff's answer, '' when it is empty.
-    Every field is the file's; the version's own DOI is Zenodo's (never typed here)."""
+    Every field is the file's; the version's own DOI is from Zenodo's
+    `records` (never typed here)."""
     if not cff:
         return ""
     text, bibtex = cite_formats(p, cff)
@@ -1148,7 +1184,7 @@ def project_cite(p, ref, cff, versions=fetch_versions) -> str:
         name = a.get("name") or " ".join(x for x in (a.get("given-names"), a.get("family-names")) if x)
         orcid = a.get("orcid", "")
         people.append(E(name) + (f' · <a href="{E(orcid)}">ORCID</a>' if safe_https(orcid) else ""))
-    own = version_doi(cff, versions)
+    own = version_doi(cff, records)
 
     def link(d):
         return f'<a class="doi" href="https://doi.org/{E(d)}">{E(d)}</a>'
@@ -1558,9 +1594,10 @@ gates and ships it (<code>.github/workflows/pages.yml</code>). A newer core reac
                     "publisher": {"@type": "Organization", "name": "swarm-routing", "url": GH}})
 
 
-def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
+def project_page(p, pins, data, sink=None, api=False, docs=False, cited=None, records=()) -> str:
     """`api`: this build has the project's class docs at /<id>/api/ (tools/project_api.py, #334); `docs`: its
-    docs/ at /<id>/docs/ (tools/project_docs.py, #437). The page links them, as it lists nothing typed for them."""
+    docs/ at /<id>/docs/ (tools/project_docs.py, #437). The page links them, as it lists nothing typed for them.
+    `cited`: read_cff's answer when the caller has it; `records`: fetch_versions' for the version DOIs."""
     pid = p["id"]
     root = "../../"
     cls = STATUS[p["status"]][1]
@@ -1578,7 +1615,7 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
                     for i, (t, h) in enumerate(shown))
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>" for k, v in p["facts"])
     pin = pins.get(pid)
-    ref, cff = read_cff(p, pins, data)
+    ref, cff = cited or read_cff(p, pins, data)
     if pin:
         facts += (f'<div><dt>Pinned here</dt><dd><a href="https://github.com/{E(pin["repo"])}/commit/{E(pin["commit"])}">'
                   f'<code>{E(pin["commit"][:12])}</code></a> (protocols.lock)</dd></div>')
@@ -1647,7 +1684,7 @@ def project_page(p, pins, data, sink=None, api=False, docs=False) -> str:
 <section aria-labelledby="c-t"><h2 id="c-t">Where it sits in the colony</h2>
 {dg.org_graph(f"{pid}-org", pid if pid in dg.ORG_NODES else None, f"{E(p['name'])} and its neighbours in the organisation.")}{linked}</section>
 <section id="quests" aria-labelledby="q-t"><h2 id="q-t">Quests</h2>{quests}</section>
-{project_cite(p, ref, cff)}{project_refs(p, pins, data, sink=sink)}<section aria-labelledby="r-t"><h2 id="r-t">Sources</h2><ul class="sources">{sources}</ul>
+{project_cite(p, ref, cff, records)}{project_refs(p, pins, data, sink=sink)}<section aria-labelledby="r-t"><h2 id="r-t">Sources</h2><ul class="sources">{sources}</ul>
 <p class="note">The status and the quests come from the repository's issues and releases{" (" + E(data["hub"]["asOf"]) + ")" if when else ""}; the other
 facts on this page are kept by hand from its <code>AGENTS.md</code> (as of {E(data['asOf'])}).</p></section>
 {ends}
@@ -2212,14 +2249,12 @@ references:
                                "orcid": "https://orcid.org/0000-0000-0000-0001"}, {"name": "The Team"}], got
     assert got["license"] == ["GPL-2.0-only", "MIT"], got
     seen.clear()
-    asked = []
 
     def zenodo(*hits):
-        return lambda *a: asked.append(a) or [{"doi": d, "conceptdoi": c, "metadata": {"version": v}} for d, c, v in hits]
-    none = zenodo()
+        return [{"doi": d, "conceptdoi": c, "metadata": {"version": v}} for d, c, v in hits]
 
-    def cite(pins, text, versions=none, q=p):
-        return project_cite(q, *read_cff(q, pins, data, fake(text)), versions)
+    def cite(pins, text, records=(), q=p):
+        return project_cite(q, *read_cff(q, pins, data, fake(text)), records)
     out = cite(pin, cff)
     assert seen == [("swarm-routing/X", "a" * 40)], seen
     for want in ('id="cite-t"', "Joppi, Daniel Henrique; The Team (2026). Tool &lt;X&gt; for NS-3 (version 2.6.1) "
@@ -2230,7 +2265,7 @@ references:
     for absent in ("zenodo.999", "10.1007/other", "not-this", "A cited book", "Other"):
         assert absent not in out, (absent, out)
     # the version's own DOI: Zenodo's record of that work and that version, or none
-    assert asked == [("10.5281/zenodo.123", "2.6.1")] and "<dt>DOI</dt>" in out and "DOI of version" not in out, (asked, out)
+    assert versioned(got) == ("10.5281/zenodo.123", "2.6.1") and "<dt>DOI</dt>" in out and "DOI of version" not in out, out
     mine, other = ("10.5281/zenodo.130", "10.5281/zenodo.123", "v2.6.1"), ("10.5281/zenodo.131", "10.5281/zenodo.123", "v2.6.10")
     out = cite(pin, cff, zenodo(other, ("10.5281/zenodo.132", "10.5281/zenodo.9", "v2.6.1"), mine))
     assert ('<dt>DOI, all versions</dt><dd><a class="doi" href="https://doi.org/10.5281/zenodo.123">' in out
@@ -2238,36 +2273,64 @@ references:
             and "zenodo.131" not in out and "zenodo.132" not in out), out
     assert "DOI of version" not in cite(pin, cff, zenodo(other, ('10.5281/"><script>', "10.5281/zenodo.123", "2.6.1")))
     assert "zenodo.130" in cite(pin, cff.replace("10.5281/zenodo.123", "10.5281/ZENODO.123"), zenodo(mine))
-    opened = urllib.request.urlopen
+    opened, clock = urllib.request.urlopen, (time.monotonic, time.sleep)
+    record = zenodo(mine)[0]
+    now, asked, pauses = [0.0], [], []
 
-    def unreachable(*_a, **_k):
-        raise urllib.error.URLError("unreachable")
-    record = {"doi": mine[0], "conceptdoi": mine[1], "metadata": {"version": mine[2]}}
+    def answers(*steps):
+        """Zenodo's next answers, on a clock of its own: (seconds it takes, the
+        body or the HTTP error's code); the last one repeats."""
+        now[0], steps = 0.0, list(steps)
+        asked.clear()
+        pauses.clear()
+
+        def ask(url, timeout):
+            takes, what = steps.pop(0) if len(steps) > 1 else steps[0]
+            asked.append((url, timeout))
+            now[0] += min(takes, timeout)
+            if takes >= timeout:
+                raise TimeoutError("slow")
+            if isinstance(what, int):
+                raise urllib.error.HTTPError(url, what, "refused", None, None)
+            return io.BytesIO(what if isinstance(what, bytes) else json.dumps({"hits": {"hits": what}}).encode())
+        urllib.request.urlopen = ask
+        return fetch_versions([got, {}, got])
     try:
-        urllib.request.urlopen = unreachable
-        assert "DOI of version" not in cite(pin, cff, fetch_versions) and 'id="cite-t"' in cite(pin, cff, fetch_versions)
-        for hits, shown in (([record], True), ([], False), (None, False), ([None], False), ([{**record, "metadata": None}], False)):
-            urllib.request.urlopen = lambda *_a, hits=hits, **_k: io.BytesIO(json.dumps({"hits": {"hits": hits}}).encode())
-            out = cite(pin, cff, fetch_versions)
-            assert 'id="cite-t"' in out and ("DOI of version 2.6.1" in out) is shown, (hits, out)
-        answers = [b"slow", json.dumps({"hits": {"hits": [record]}}).encode()]
-        urllib.request.urlopen = lambda *_a, **_k: io.BytesIO(answers.pop(0))
-        assert "DOI of version 2.6.1" in cite(pin, cff, fetch_versions) and not answers  # the second try counts
-        waits = []
-        urllib.request.urlopen = lambda *_a, timeout, **_k: waits.append(timeout) or unreachable()
-        zenodo_waited[0] = ZENODO_SECONDS - 5
-        assert "DOI of version" not in cite(pin, cff, fetch_versions) and len(waits) == 4 and max(waits) <= 5, waits
-        zenodo_waited[0] = ZENODO_SECONDS  # the build's waiting is spent: not asked, the page stays whole
-        assert 'id="cite-t"' in cite(pin, cff, fetch_versions) and len(waits) == 4, waits
+        # a body that does not end is given up at the deadline, not read to its end
+        ended = threading.Event()
+
+        class Trickle(io.BytesIO):
+            def read(self, *a):
+                ended.wait(5)
+                return super().read(*a)
+        urllib.request.urlopen = lambda *_a, **_k: Trickle(b"{}")
+        try:
+            json_within("u", 0.1)
+            raise AssertionError("read past its deadline")
+        except TimeoutError:
+            assert not ended.is_set()
+        ended.set()
+        time.monotonic, time.sleep = lambda: now[0], lambda s: pauses.append(s) or now.__setitem__(0, now[0] + s)
+        assert answers((1, [record])) == [record] and len(asked) == 1 and asked[0][0].count("conceptdoi") == 1, asked
+        assert "DOI of version 2.6.1" in cite(pin, cff, answers((1, [None, {**record, "metadata": None}, record])))
+        assert answers((40, b""), (1, b"slow"), (1, [record])) == [record] and len(asked) == 3  # a later try counts
+        # no answer: no DOI, and never more than the limit, pauses included
+        for steps, tries, paused in ((((1, None),), [30] * 4, []), (((1, 404),), [30], []), (((40, b""),), [30] * 4, []),
+                                     (((1, 503),), [30] * 4, [5, 10, 20, 0]), (((29, 429),), [30] * 3, [5, 10, 18])):
+            assert answers(*steps) == [], steps
+            assert [t for _, t in asked] == tries and pauses == paused and now[0] <= ZENODO_SECONDS, (steps, asked, pauses, now)
+        works = [{"doi": f"10.5281/zenodo.{i}", "version": "1.0"} for i in range(30)]
+        assert answers((1, [])) == [] and fetch_versions(works) == [] and [u.count("conceptdoi") for u, _ in asked] == [1, 25, 5]
+        asked.clear()
+        assert fetch_versions([{}, {"doi": "10.5281/zenodo.1"}, {"doi": "10.5281/zenodo.1", "version": '1" OR *'}]) == [] and not asked
     finally:
-        urllib.request.urlopen, zenodo_waited[0] = opened, 0.0
+        urllib.request.urlopen, (time.monotonic, time.sleep) = opened, clock
     # the same citation for a reference manager, in the page's <head>
     tags = citation_meta(read_cff(p, pin, data, fake(cff))[1])
     assert tags == ('<meta name="citation_title" content="Tool &lt;X&gt; for NS-3">\n<meta name="citation_author" content="Joppi, Daniel Henrique">\n'
                     '<meta name="citation_author" content="The Team">\n<meta name="citation_publication_date" content="2026/10/29">\n'
                     '<meta name="citation_doi" content="10.5281/zenodo.123">\n'), tags
     assert citation_meta({}) == "" and tags in page("T", "d", "../", "", path="x/", meta=tags)
-    asked.clear()
     folded = parse_cff('title: >-\n  A folded\n  title\nabstract: |\n  line one\n  line two\ndoi: "10.5281/zenodo.7"  # the concept DOI\n'
                        "version: '1.0' # quoted\nauthors:\n  - name: N\n")
     assert folded["title"] == "A folded title" and folded["abstract"] == "line one\nline two", folded
@@ -2275,7 +2338,6 @@ references:
     assert 'href="https://doi.org/10.5281/zenodo.7"' in cite(
         {}, 'title: >-\n  A folded\n  title\nauthors:\n  - name: N\ndoi: "10.5281/zenodo.7"  # the concept DOI\n')
     unreleased = cite({}, 'title: T\nauthors:\n  - name: N\ndoi: "javascript:alert(1)"\n')
-    assert not asked, asked  # no version, or no DOI: nothing to ask Zenodo
     assert "None: its CITATION.cff gives no DOI" in unreleased and "https://github.com/swarm-routing/X" in unreleased and "javascript" not in unreleased, unreleased
     given = read_cff(p, {}, data, fake("title: T\nauthors:\n  - orcid: https://orcid.org/0\n  - given-names: G\n"))[1]
     assert given["authors"] == [{"given-names": "G"}] and 'citation_author" content="G"' in citation_meta(given), given
@@ -2723,11 +2785,13 @@ def main(argv) -> int:
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(text)
     sink: dict = {}
+    cited = {p["id"]: read_cff(p, pins, data) for p in data["projects"]}
+    records = fetch_versions(cff for _, cff in cited.values())
     for p in data["projects"]:
         own = p["id"] != "AntHocNet"  # AntHocNet's API and docs are its build-pages.sh's, linked by hand
         api = own and os.path.isfile(os.path.join(out, p["id"], "api", "index.html"))
         docs = own and os.path.isfile(os.path.join(out, p["id"], "docs", "index.html"))
-        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink, api, docs))
+        write(os.path.join(PROJECTS, p["id"]), project_page(p, pins, data, sink, api, docs, cited[p["id"]], records))
     old = moved(data)
     for rel, to, title in old:
         write(rel, redirect(to, title))
