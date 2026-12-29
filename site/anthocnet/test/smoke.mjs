@@ -1016,8 +1016,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
 
 // What the card that ends a level reads (#101). The site's build always writes it
 // (tools/evidence.py); AntHocNet's own build of the game has none, and its card shows neither.
-const evidenceFile = path.join(root, 'evidence.json');
-const evidence = fs.existsSync(evidenceFile) ? JSON.parse(fs.readFileSync(evidenceFile, 'utf8')) : null;
+const evidence = await fetch(base + 'evidence.json').then((r) => (r.ok ? r.json() : null));
 // 3c. The campaign (#566/#567/#569): the chapter map, a briefing, the Plan
 //     phase with the device dock, a run, and the debrief -- level 1.2 played to
 //     the end through the UI, with axe (serious/critical) on every screen, day

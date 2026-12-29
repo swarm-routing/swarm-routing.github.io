@@ -4,17 +4,18 @@
 """Write evidence.json: what the card at the end of a campaign level shows of
 the measured result and the paper (#101).
 
-  python3 tools/evidence.py <AntHocNet checkout with site/anthocnet/ as its web/>
+  python3 tools/evidence.py < <AntHocNet>/docs/references.bib > evidence.json
   python3 tools/evidence.py --self-test
 
 Read, never typed:
-  web/site/js/campaign/levels.js  which benchmarks scenario a chapter stands for
-                                  (`cell`, null where none is measured) and which
-                                  work a level's mechanism comes from (`ref`)
-  data/leaderboard.json           AntHocNet's paired verdict for the scenario
-                                  (golden rule 12; tools/leaderboard.py --check
-                                  holds the file to its benchmarks commit)
-  docs/references.bib             the works, at the AntHocNet commit of the pin
+  the levels               site/anthocnet/site/js/campaign/levels.js: which
+                           benchmarks scenario a chapter stands for (`cell`, null
+                           where none is measured) and which work a level's
+                           mechanism comes from (`ref`)
+  data/leaderboard.json    AntHocNet's paired verdict for the scenario (golden
+                           rule 12; tools/leaderboard.py --check holds the file
+                           to its benchmarks commit)
+  the bib (standard input) the works, at the AntHocNet commit of the pin
 
 tools/build-site.sh runs it before AntHocNet's own build, so the file is part
 of the offline game. A chapter that names a scenario no recorded run holds, or
@@ -34,6 +35,7 @@ import bib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..", "data", "leaderboard.json")
+LEVELS = os.path.abspath(os.path.join(HERE, "..", "site", "anthocnet", "site", "js", "campaign", "levels.js"))
 PROTOCOL = "anthocnet"
 METRICS = ("pdr", "delay99", "nrl")
 READ_LEVELS = ("const { CHAPTERS, LEVELS } = await import(process.argv[1]);"
@@ -45,8 +47,8 @@ class Bad(Exception):
     """What stops the build."""
 
 
-def read_levels(path: str) -> dict:
-    out = subprocess.run(["node", "--input-type=module", "-e", READ_LEVELS, "file://" + os.path.abspath(path)],
+def read_levels() -> dict:
+    out = subprocess.run(["node", "--input-type=module", "-e", READ_LEVELS, "file://" + LEVELS],
                          check=True, capture_output=True, text=True, timeout=60).stdout
     return json.loads(out)
 
@@ -90,16 +92,14 @@ def build(levels: dict, board: dict, entries: list) -> dict:
     }
 
 
-def main(src: str) -> None:
+def main() -> None:
     with open(BOARD, encoding="utf-8") as f:
         board = json.load(f)
-    data = build(read_levels(os.path.join(src, "web", "site", "js", "campaign", "levels.js")), board,
-                 bib.load(os.path.join(src, "docs", "references.bib")))
-    with open(os.path.join(src, "web", "site", "evidence.json"), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    data = build(read_levels(), board, bib.parse(sys.stdin.buffer.read().decode("utf-8")))
+    sys.stdout.buffer.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     shown = [f for f, c in data["cells"].items() if c]
     print(f"evidence.py: {len(shown)} scenario(s) with a result ({', '.join(shown) or 'none'}), "
-          f"{len(data['refs'])} work(s)")
+          f"{len(data['refs'])} work(s)", file=sys.stderr)
 
 
 def self_test() -> None:
@@ -141,12 +141,12 @@ def self_test() -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    if sys.argv[1] == "--self-test":
+    if sys.argv[1:] == ["--self-test"]:
         self_test()
+    elif sys.argv[1:]:
+        sys.exit(__doc__)
     else:
         try:
-            main(sys.argv[1])
-        except Bad as e:
+            main()
+        except (Bad, bib.BibError) as e:
             sys.exit(f"evidence.py: {e}")

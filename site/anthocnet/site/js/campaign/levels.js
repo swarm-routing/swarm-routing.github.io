@@ -88,46 +88,23 @@ export const TERMS = {
   nrl: RES + 'metrics/',
   regimes: DOC + 'network-regimes/',
 };
-// Each level: the work its mechanism comes from, a key of AntHocNet's
-// docs/references.bib, then its terms (#101). The 2004 paper has the ants, the
-// hellos and the repair; the thesis has the exponent of 20 and the routing
-// overhead, which the paper does not measure (AntHocNet docs/fidelity.md).
-// The site's tools/evidence.py fails the build on a key the bib does not have.
-const PAPER = 'DDG04', THESIS = 'ducatelle2007';
-const EVIDENCE = {
-  '1.1': [PAPER, 'hello', 'pheromone'],
-  '1.2': [PAPER, 'reactive', 'pheromone'],
-  '1.3': [THESIS, 'stochastic', 'multipath'],
-  '1.4': [PAPER, 'proactive', 'pheromone'],
-  '1.5': [PAPER, 'multipath', 'repair'],
-  '1.6': [THESIS, 'nrl', 'hello'],
-  '2.1': [PAPER, 'reactive', 'pheromone'],
-  '2.2': [PAPER, 'proactive', 'nrl'],
-  '2.3': [PAPER, 'repair', 'multipath'],
-  '2.4': [THESIS, 'nrl', 'multipath'],
-  '3.1': [PAPER, 'repair', 'regimes'],
-  '3.2': [PAPER, 'hello', 'regimes'],
-  '3.3': [PAPER, 'hello', 'regimes'],
-  '3.4': [PAPER, 'repair', 'reactive'],
-  '4.1': [PAPER, 'hello', 'regimes'],
-  '4.2': [PAPER, 'repair', 'regimes'],
-  '4.3': [PAPER, 'repair', 'reactive'],
-  '4.4': [PAPER, 'hello', 'repair'],
-  '5.1': [PAPER, 'repair', 'regimes'],
-  '5.2': [PAPER, 'pheromone', 'regimes'],
-  '5.3': [PAPER, 'repair', 'multipath'],
-  '5.4': [PAPER, 'repair', 'regimes'],
-  '5.5': [PAPER, 'multipath', 'regimes'],
-  '6.1': [PAPER, 'reactive', 'hello'],
-  '6.2': [PAPER, 'repair', 'multipath'],
-  '6.3': [PAPER, 'proactive', 'multipath'],
-  '7.1': [THESIS, 'nrl', 'hello'],
-  '7.2': [PAPER, 'repair', 'reactive'],
-  '7.3': [PAPER, 'hello', 'regimes'],
-  '8.1': [PAPER, 'pheromone', 'reactive'],
-  '8.2': [PAPER, 'proactive', 'pheromone'],
-  '8.3': [PAPER, 'repair', 'proactive'],
+// The terms of each level, a line per chapter, in the order of its levels (#101).
+const LEVEL_TERMS = {
+  1: ['hello pheromone', 'reactive pheromone', 'stochastic multipath', 'proactive pheromone', 'multipath repair', 'nrl hello'],
+  2: ['reactive pheromone', 'proactive nrl', 'repair multipath', 'nrl multipath'],
+  3: ['repair regimes', 'hello regimes', 'hello regimes', 'repair reactive'],
+  4: ['hello regimes', 'repair regimes', 'repair reactive', 'hello repair'],
+  5: ['repair regimes', 'pheromone regimes', 'repair multipath', 'repair regimes', 'multipath regimes'],
+  6: ['reactive hello', 'repair multipath', 'proactive multipath'],
+  7: ['nrl hello', 'repair reactive', 'hello regimes'],
+  8: ['pheromone reactive', 'proactive pheromone', 'repair proactive'],
 };
+// The work a level's mechanism comes from, a key of AntHocNet's
+// docs/references.bib: the 2004 paper has the ants, the hellos and the repair;
+// the thesis has the exponent of 20 and the routing overhead, which the paper
+// does not measure (AntHocNet docs/fidelity.md). The site's tools/evidence.py
+// fails the build on a key the bib does not have.
+const refOf = (id) => (['1.3', '1.6', '2.4', '7.1'].includes(id) ? 'ducatelle2007' : 'DDG04');
 
 export const LEVELS = [
   // --- Chapter 1: Ad hoc town (MANET) ------------------------------------------
@@ -636,7 +613,8 @@ export const LEVELS = [
     par: [{ class: 'haps', x: 54, y: 10 }],
   },
 ].map((l) => {
-  [l.ref, ...l.terms] = EVIDENCE[l.id];
+  l.ref = refOf(l.id);
+  l.terms = LEVEL_TERMS[l.chapter][l.id.split('.')[1] - 1].split(' ');
   const key = `level.${l.id.replace('.', '_')}`;
   localized(l, key, ['title', 'mechanism', 'story', 'hints']);
   Object.defineProperty(l.debrief, 'text', { get: () => t(`${key}.debrief`), enumerable: true });

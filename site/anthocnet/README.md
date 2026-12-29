@@ -185,9 +185,9 @@ computes about routes.
 
 The card that ends a level (swarm-routing/swarm-routing.github.io#101) also
 shows the terms a paper uses, what ns-3 measured for the chapter's network
-type, and the paper the mechanism comes from. `EVIDENCE` in `levels.js` gives
-each level its key in AntHocNet's `docs/references.bib` and its terms (`TERMS`:
-their docs entries; words: `term.*` in i18n); a chapter's `cell` names the
+type, and the paper the mechanism comes from. In `levels.js`, `refOf`
+gives a level its key in AntHocNet's `docs/references.bib` and `LEVEL_TERMS`
+its terms (`TERMS`: their docs entries; words: `term.*` in i18n); a chapter's `cell` names the
 scenario of `swarm-routing/benchmarks` that stands for its network, or `null`.
 The site's `tools/evidence.py` turns them into `evidence.json` before the
 build, from `data/leaderboard.json` and the bib at the pin, and fails on a
