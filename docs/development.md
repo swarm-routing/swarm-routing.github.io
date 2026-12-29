@@ -183,9 +183,9 @@ key and its translation too; `python3 tools/translate_hub.py --missing
 you leave one out: the text stays English on the Portuguese page, marked
 `lang="en"`, the page says so, and once more than a tenth of its words are
 English it is `noindex` and without its `hreflang` pair. A reader's choice of
-language is the game's (`ahn-lang` in `localStorage`): whoever chose
-Portuguese gets the Portuguese page of an English address, unless that page
-is still mostly English (no `hreflang` pair): then the link on it leads there.
+language is the game's (`ahn-lang` in `localStorage`): the home page opens in
+Portuguese for whoever chose it. Any other address opens as it was asked for,
+and the link at its top leads to the other language.
 
 Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
 `theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are

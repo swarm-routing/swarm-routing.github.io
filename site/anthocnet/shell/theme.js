@@ -48,16 +48,15 @@
     var btn = bar && bar.querySelector('#ahn-menu');
     if (btn && bar.contains(e.target)) { setMenu(bar, btn, false); btn.focus(); }
   });
-  // The language (#37), under the game's key (i18n.js): a page's language link stores the choice, and a visitor who
-  // chose Portuguese, here or in the game, gets the Portuguese page of an English one that has it.
-  // A page still mostly English has no such pair (tools/translate_hub.py): only its link leads there.
-  ['click', 'auxclick'].forEach(function (kind) {  // auxclick: the middle button, a new tab
+  // The language (#37), under the game's key (i18n.js): a page's language link stores the choice, and the home page
+  // opens in Portuguese for a visitor who chose it, here or in the game. Any other address opens as it was asked for.
+  ['click', 'auxclick'].forEach(function (kind) {  // auxclick: the middle button, a new tab; the right one only opens a menu
     document.addEventListener(kind, function (e) {
-      var to = e.target && e.target.closest && e.target.closest('a[data-lang]');
+      var to = e.button !== 2 && e.target && e.target.closest && e.target.closest('a[data-lang]');
       if (to) try { localStorage.setItem('ahn-lang', to.dataset.lang); } catch (err) { /* this page only */ }
     });
   });
-  var pt = root.lang === 'en' && document.querySelector('link[rel="alternate"][hreflang="pt-BR"]');
+  var pt = location.pathname === '/' && document.querySelector('link[rel="alternate"][hreflang="pt-BR"]');
   try {
     // only the path: it keeps the site, the query and the anchor, and the English page, not loaded yet, leaves the history
     if (pt && localStorage.getItem('ahn-lang') === 'pt-BR') location.pathname = new URL(pt.href).pathname;
