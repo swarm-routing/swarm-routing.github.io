@@ -42,6 +42,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 .xp-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--wax)); }
 .xp-s { margin: 8px 0 0; font-size: .82rem; color: var(--ink-3); }
 .intro { color: var(--ink-2); max-width: 75ch; }
+.ahn-lang { margin: 0; padding-top: 10px; text-align: right; font-size: .9rem; color: var(--ink-2); }  /* the other language (#37) */
 
 /* the colony map */
 .map-wrap { position: relative; }

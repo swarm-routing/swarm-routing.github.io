@@ -48,5 +48,15 @@
     var btn = bar && bar.querySelector('#ahn-menu');
     if (btn && bar.contains(e.target)) { setMenu(bar, btn, false); btn.focus(); }
   });
+  // The language (#37), under the game's key (i18n.js): a page's language link stores the choice, and a visitor who
+  // chose Portuguese, here or in the game, gets the Portuguese page of an English one that has it.
+  document.addEventListener('click', function (e) {
+    var to = e.target && e.target.closest && e.target.closest('a[data-lang]');
+    if (to) try { localStorage.setItem('ahn-lang', to.dataset.lang); } catch (err) { /* this page only */ }
+  });
+  var pt = root.lang === 'en' && document.querySelector('link[rel="alternate"][hreflang="pt-BR"]');
+  try {
+    if (pt && localStorage.getItem('ahn-lang') === 'pt-BR') location.replace(new URL(pt.href).pathname + location.search + location.hash);
+  } catch (e) { /* storage blocked: the page asked for */ }
   window.arenaTheme = { key: KEY, saved: saved, save: save };
 })();

@@ -140,6 +140,9 @@ python3 tools/check_image_refs.py
 python3 tools/render_hub.py "$OUT"
 # llms.txt and llms-full.txt (#234), from the same data; check_hub.py checks their links.
 python3 tools/llms_txt.py "$OUT"
+# The hub in Portuguese under /pt-BR/ (#37), from the finished English pages and site/hub/i18n/pt-BR.json; it lists
+# each text without a translation, which stays English and never fails the build.
+python3 tools/translate_hub.py "$OUT"
 # Google Tag Manager (#494): the one loader, after <head> of every page the steps above wrote, with the
 # Consent Mode v2 default before it (#499; tools/gtm.py holds the container ID and the regions);
 # check_hub.py fails on a page without them.

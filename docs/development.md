@@ -171,6 +171,21 @@ search index of every `docs/`, less the sections that are not on their
 published page (`gone`, which the build prints). What a visitor types stays in
 the page: never put it into an address, the analytics tag reads those. A page's section is found when its heading has
 an `id`. `check_hub.py` fails a dead address or a file over 100 KB gzipped.
+
+The hub in Portuguese (`/pt-BR/`, #37) is made by `tools/translate_hub.py`
+from the finished English pages (those in its `PAGES`) and
+`site/hub/i18n/pt-BR.json`, which maps each English text to its translation.
+In both, `<1>…</1>` is a tag (a link, code) and `{1}` a number or a date, so a
+new count needs no new entry. When you change an English sentence, change its
+key and its translation too; `python3 tools/translate_hub.py --missing
+<site>` prints the texts without one (on a build without the step, such as
+`python3 tools/render_hub.py <site>`), ready to fill in. Nothing fails when
+you leave one out: the text stays English on the Portuguese page, marked
+`lang="en"`, the page says so, and once more than a tenth of its words are
+English it is `noindex` and without its `hreflang` pair. A reader's choice of
+language is the game's (`ahn-lang` in `localStorage`): whoever chose
+Portuguese gets the Portuguese page of an English address.
+
 Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
 `theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are
 written by `render_hub.py` too, and `check_hub.py` fails a page without them
