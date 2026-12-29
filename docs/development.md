@@ -176,7 +176,8 @@ The hub in Portuguese (`/pt-BR/`, #37) is made by `tools/translate_hub.py`
 from the finished English pages (those in its `PAGES`) and
 `site/hub/i18n/pt-BR.json`, which maps each English text to its translation.
 In both, `<1>…</1>` is a tag (a link, code) and `{1}` a number or a date, so a
-new count needs no new entry. When you change an English sentence, change its
+new count needs no new entry; nor does a protocol, a scenario or an image
+(`{1} minus {2}`). When you change an English sentence, change its
 key and its translation too; `python3 tools/translate_hub.py --missing
 <site>` prints the texts without one (on a build without the step, such as
 `python3 tools/render_hub.py <site>`), ready to fill in. Nothing fails when

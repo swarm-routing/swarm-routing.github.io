@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 # SPDX-License-Identifier: MIT OR GPL-2.0-only
-"""The hub in Portuguese (#37): each page of PAGES a second time under /pt-BR/, translated from the finished
+"""The hub in Portuguese (#37): each page of PAGES (and DUEL) a second time under /pt-BR/, translated from the finished
 English page, so no page is written twice.
 
 site/hub/i18n/pt-BR.json maps an English text to its translation. A text is what a reader takes as one: a
 paragraph, a heading, a list item, a button, or an attribute read aloud or shown (TEXT_ATTRS). In both, a tag
 inside the text is <1>...</1> (<1/> without content), numbered from the left, and a number is {1}, {2}, ...:
 one entry serves every page and every count, and a translation may move them, but keeps each. A line put together
-from parts (PIECE: "Under construction: no release, {1} epics in progress") needs only its parts. A text without
+from parts (PIECE: "Under construction: no release, {1} epics in progress") needs only its parts. The name of a
+protocol, a scenario or an image is a {1} too: "{1} minus {2}". A text without
 an entry stays English and is marked lang="en"; `--missing` lists them. Not translated: the UML diagrams, code, the names
 in site/hub/projects.json, and what a page marks translate="no".
 
@@ -24,12 +25,14 @@ import os
 import posixpath
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(ROOT, "site", "hub", "i18n", "pt-BR.json")
 SITE = "https://swarm-routing.github.io"
 LANG = "pt-BR"
-PAGES = ("", "pipeline/", "search/")  # addresses under the site root; every other link leads to the English page
+PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/")  # addresses under the site root; every other link leads to the English page
+DUEL = ("duel/", "duel/compare/")  # only in a build with two protocols' play pages (tools/duel_page.py)
 
 TOKEN = re.compile(r"<!--.*?-->|<(script|style|pre|svg)\b.*?</\1>|<[^>]+>|[^<]+", re.DOTALL)
 TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)")
@@ -42,8 +45,9 @@ TEXT_ATTRS = {"alt", "aria-label", "placeholder", "title"}
 TEXT_META = {"description", "og:title", "og:description", "og:image:alt"}
 URL_ATTRS = {"href", "src", "action", "data-root"}
 NUMBER = re.compile(r"(?:(?<![A-Za-z\d])|(?<=\bv))(?:\d{4}-\d\d-\d\d|\d+(?:[.,]\d+)*)")  # not the 3 of ns3-dev: a name
-PIECE = re.compile(r"(, |: |\. | · | — |(?:\.$))")
+PIECE = re.compile(r"(, |: |; |\. | · | — |(?:\.$))")
 MARK = re.compile(r"</?\d+/?>|\{\d+\}")
+IDENT = re.compile(r"[^\s<{:]*(?:\{\d+\}|:)[{}]*[^\s<:{}][^\s<:]*")  # one word with a number or a colon in it: a digest, a run
 WORD = re.compile(r"[A-Za-z]{2,}")
 MAIN = '<main id="main">'
 CANONICAL = '<link rel="canonical"'
@@ -53,16 +57,20 @@ ENGLISH_MAX = 0.1  # the part of a translated page's words that may be English f
 class Book:
     """The catalogue, and the texts that were asked for and are not in it."""
 
-    def __init__(self, entries: dict[str, str], names=()):
+    def __init__(self, entries: dict[str, str], names=(), inside=()):
+        """`names`: a project's or repository's, the same in every language. `inside`: the names a line may hold (a
+        protocol, a scenario, an image), each a {n} of its entry, as a number is: "{1} minus {2}"."""
         self.entries = entries
-        self.names = {number(n, [])[0] for n in names}  # a project's or repository's name: the same in every language
+        self.names = {number(n, [])[0] for n in {*names, *inside}}
+        held = sorted({r"\{\d+\}".join(map(re.escape, re.split(r"\{\d+\}", number(n, [])[0]))) for n in inside}, key=len, reverse=True)
+        self.held = re.compile(r"(?<![\w-])(?:" + "|".join(held) + r")(?![\w-])|\{\d+\}" if held else r"\{\d+\}")
         self.missing: dict[str, None] = {}
         self.used: set[str] = set()
         self.words = self.english = 0  # of the page being translated, and those of them without a translation
 
     def find(self, key: str) -> str | None:
         got = self.look(key)
-        if got is None and not re.search(r"<\d", key):
+        if got is None:
             got = self.pieces(key)
         words = len(WORD.findall(MARK.sub("", key)))
         self.words += words
@@ -72,23 +80,47 @@ class Book:
         return got
 
     def look(self, key: str) -> str | None:
-        if key in self.names or not WORD.search(MARK.sub("", key)):
+        if key in self.names or not WORD.search(MARK.sub("", key)) or IDENT.fullmatch(key):
             return key
         if key in self.entries:
             self.used.add(key)
             return self.entries[key]
-        return None
+        held: list[str] = []
+
+        def hold(m: re.Match) -> str:
+            held.append(m.group(0))
+            return "{%d}" % len(held)
+        general = self.held.sub(hold, key)
+        if general == key:
+            return None
+        if not WORD.search(MARK.sub("", general)):
+            return key
+        if general not in self.entries:
+            return None
+        self.used.add(general)
+        return fill(self.entries[general], held)
 
     def pieces(self, key: str) -> str | None:
         """A line put together from parts (a status, a place of the map, a page's title), when every part has a
-        translation: the parts vary with each release, their combinations need no entry of their own."""
+        translation: the parts vary with each release, their combinations need no entry of their own. A part has its
+        own tags and numbers, from 1; a tag that opens in one part and closes in another has no entry."""
         out = []
         for part in PIECE.split(key):
-            own = [int(n) for n in re.findall(r"\{(\d+)\}", part)]
-            got = self.look(re.sub(r"\{(\d+)\}", lambda m: "{%d}" % (own.index(int(m.group(1))) + 1), part))
+            seen: dict[str, list[str]] = {"{": [], "<": []}
+
+            def own(m: re.Match) -> str:
+                n, kind = re.search(r"\d+", m.group(0)).group(0), seen[m.group(0)[0]]
+                if n not in kind:
+                    kind.append(n)
+                return m.group(0).replace(n, str(kind.index(n) + 1))
+            got = self.look(MARK.sub(own, part))
             if got is None:
                 return None
-            out.append(re.sub(r"\{(\d+)\}", lambda m: "{%d}" % own[int(m.group(1)) - 1], got))
+
+            def back(m: re.Match) -> str:
+                n = re.search(r"\d+", m.group(0)).group(0)
+                return m.group(0).replace(n, seen[m.group(0)[0]][int(n) - 1])
+            out.append(MARK.sub(back, got))
         return "".join(out)
 
     def plain(self, text: str) -> str | None:
@@ -227,8 +259,12 @@ def run(tokens: list[str], book: Book) -> str:
 
 
 def attributes(tag: str, book: Book, link) -> str:
-    """A tag with its shown attributes translated and its addresses turned by `link`."""
+    """A tag with its shown attributes translated and its addresses turned by `link`. A button or a link whose spoken
+    name stays English says so; on any other element `lang` would also mark the translated text inside it."""
     meta = tag.startswith("<meta") and any(f'="{n}"' in tag for n in TEXT_META)
+    name = re.match(r'(<(?:a|button)\b)(?![^>]*\slang=)[^>]*\saria-label="([^"]*)"', tag)
+    if name and book.plain(html.unescape(name.group(2))) is None:
+        tag = f'{name.group(1)} lang="en"{tag[name.end(1):]}'
 
     def one(m: re.Match) -> str:
         name, value = m.group(2), html.unescape(m.group(3))
@@ -243,8 +279,8 @@ def attributes(tag: str, book: Book, link) -> str:
 
 
 def labels(part: str, book: Book) -> str:
-    """The colony map's labels, single lines. A place's label is the start of its spoken name (WCAG 2.5.3), so it
-    stays English when that name does."""
+    """A drawing's labels, single lines. On the colony map a place's label is the start of its spoken name (WCAG
+    2.5.3), so it stays English when that name does."""
     name = re.match(r'<a class="place[^>]* aria-label="([^"]*)"', part)
     if name and book.plain(html.unescape(name.group(1))) is None:
         return part.replace("<a ", '<a lang="en" ', 1)
@@ -277,8 +313,10 @@ def texts(page: str, book: Book, link) -> str:
             part.append(attributes(t, book, link))
         else:
             flush()
-            if m.group(1) == "svg":  # its name and its links; the drawing itself stays, but for the colony map's labels
-                if t.startswith('<svg class="colony '):
+            if m.group(1) == "svg":  # its name and its links; the drawing itself stays, but for a chart's and the colony map's labels
+                if t.startswith('<svg class="rs-svg"'):  # a chart of /results/: its name, its sides, each seed's tooltip
+                    t = labels(t, book)
+                elif t.startswith('<svg class="colony '):
                     t = "".join(labels(p, book) for p in re.split(r'(<a class="place.*?</a>)', t, flags=re.DOTALL))
                 t = re.sub(r"<[^>]+>", lambda k: attributes(k.group(0), book, link), t)
             elif m.group(1) == "script":
@@ -401,6 +439,24 @@ def load() -> dict[str, str]:
     return entries
 
 
+def names(root: str = ROOT) -> tuple[set[str], set[str]]:
+    """The names of the pages' data: the projects and repositories; and what a line may hold, the protocols, the
+    scenarios and the image packages. Without a data file, or with one that is none, its page says so, and holds no name."""
+    def data(*path: str) -> dict:
+        try:
+            with open(os.path.join(root, *path), encoding="utf-8") as f:
+                got = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return got if isinstance(got, dict) else {}
+    hub, runs = data("site", "hub", "projects.json"), data("data", "results.json")
+    inside = {p.get("name", p["id"]) for p in hub["projects"] if p["kind"] == "protocol"} | {"ns-3 AODV"}  # render_hub.py REFERENCE
+    inside |= {p["name"] for p in data("data", "images.json").get("packages", []) if p.get("name")}
+    for families in runs.get("runs", {}).values():
+        inside |= {*families, *(arm.upper() for arms in families.values() for arm in arms)}
+    return {p.get("name", p["id"]) for p in hub["projects"]} | {r["repo"] for r in hub["repos"]}, inside
+
+
 # -- self-test ------------------------------------------------------------------------
 def self_test() -> None:
     book = Book({"Read <1>the paper</1> of {1}.": "Leia <1>o artigo</1> de {1}.", "Home": "Início", "Play now": "Jogue já",
@@ -429,6 +485,9 @@ def self_test() -> None:
     assert t('<svg class="colony x"><text y="1">Far</text></svg>') == '<svg class="colony x"><text lang="en" y="1">Far</text></svg>'
     # A page's title holds text only.
     assert t("<title>Home</title><title>Ants &amp; 2 bees</title>") == '<title>Início</title><title lang="en">Ants &amp; 2 bees</title>'
+    # So does a button's or a link's spoken name; a list keeps the page's language for what is in it.
+    assert t('<button type="button" aria-label="Far off">') == '<button lang="en" type="button" aria-label="Far off">'
+    assert t('<button aria-label="Home">') == '<button aria-label="Início">' and t('<nav aria-label="Far off">') == '<nav aria-label="Far off">'
     book.missing.clear()
     # No translation: the English, marked as such, and listed once.
     assert t("<li>Not yet</li><li>Not yet</li>") == '<li><span lang="en">Not yet</span></li>' * 2 and list(book.missing) == ["Not yet"]
@@ -440,6 +499,19 @@ def self_test() -> None:
     assert parts.plain("ns3-x: v0.2 released, 4 epics of 5.") == "ns3-x: v0.2 lançada, 5: 4 épicos.", parts.missing
     assert parts.plain("ns3-x: v0.2 released, one more") is None and list(parts.missing) == ["ns3-x: v{1} released, one more"]
     assert t('<li><a href="#x" translate="no">Home</a><br><b>Home</b></li>') == '<li><a href="#x" translate="no">Home</a><br><b>Início</b></li>'
+    # The name of a protocol or a scenario in a line is a {n} of its entry; a name in a longer word is none.
+    held = Book({"{1} minus {2}": "{1} menos {2}", "{1}<1>{2}, against {3}</1>": "{1}<1>{2}, contra {3}</1>", "seed {1}": "semente {1}",
+                 "pin <1></1>": "fixe <1></1>", "{1} builds": "{1} builds", "run <1></1>": "execução <1></1>"}, (), {"ARA", "ns-3 AODV", "mesh", "mesh-hole-2"})
+    assert held.plain("ARA minus ns-3 AODV: seed 7") == "ARA menos ns-3 AODV: semente 7", held.missing
+    assert held.plain("ARA2 minus ARA") is None and held.plain("ARA: mesh-hole-2") == "ARA: mesh-hole-2", held.missing
+    assert texts("<th>ARA<span>mesh-hole-2, against ns-3 AODV</span></th>", held, here) == "<th>ARA<span>mesh-hole-2, contra ns-3 AODV</span></th>", held.missing
+    # A part of a line may hold tags of its own; one word with a number or a colon in it is a digest or a run.
+    line = '<p>pin <code>a1</code> · 2 builds · run <a href="https://e.org/r" translate="no">r</a>.</p>'
+    assert texts(line, held, here) == line.replace("pin", "fixe").replace("run", "execução"), texts(line, held, here)
+    assert held.plain("2026-01-02-ara-v0.3-x") and held.plain("sha256:1a2b") and held.plain("Warning:") is None, held.missing
+    # A chart's name, sides and tooltips.
+    assert texts('<svg class="rs-svg"><title>ARA minus mesh</title><circle><title>seed 3</title></circle></svg>', held, here) == (
+        '<svg class="rs-svg"><title>ARA menos mesh</title><circle><title>semente 3</title></circle></svg>')
     # Attributes, scripts, comments.
     assert t('<button title="Home" class="Home">12</button>') == '<button title="Início" class="Home">12</button>'
     assert t('<meta name="description" content="Home"><meta name="robots" content="Home">') == (
@@ -477,6 +549,19 @@ def self_test() -> None:
     assert not check(book.entries)
     for key, text in (("a {1}", "a"), ("<1>a</1>", "a"), ("a", ""), ("<1>a</1> <2>b</2>", "<1>a <2>b</1></2>")):
         assert len(check({key: text})) == 1, (key, text)
+    # The names of the pages' data; a data file of another shape, or a package without a name, holds none and stops nothing.
+    with tempfile.TemporaryDirectory() as root:
+        def put(rel: str, what) -> None:
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+                json.dump(what, f)
+        put("site/hub/projects.json", {"projects": [{"id": "ARA", "kind": "protocol"}, {"id": "x", "name": "Bench", "kind": "infra"}], "repos": [{"repo": "ns3-x"}]})
+        assert names(root) == ({"ARA", "Bench", "ns3-x"}, {"ARA", "ns-3 AODV"}), names(root)
+        put("data/results.json", [])
+        put("data/images.json", {"packages": [{}, {"name": "ns3-dev"}]})
+        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev"}, names(root)
+        put("data/results.json", {"runs": {"ARA": {"mesh": {"dsdv": {}}}}})
+        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev", "mesh", "DSDV"}, names(root)
     print("translate_hub.py: self-test ok")
 
 
@@ -488,17 +573,16 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1 + report:
         print(__doc__, file=sys.stderr)
         return 2
-    with open(os.path.join(ROOT, "site", "hub", "projects.json"), encoding="utf-8") as f:
-        data = json.load(f)
-    book = Book(load(), {p.get("name", p["id"]) for p in data["projects"]} | {r["repo"] for r in data["repos"]})
+    book = Book(load(), *names())
+    pages = PAGES + tuple(p for p in DUEL if os.path.isfile(os.path.join(argv[-1], p, "index.html")))
     if report:
-        for here in PAGES:
+        for here in pages:
             with open(os.path.join(argv[1], here, "index.html"), encoding="utf-8") as f:
                 texts(f.read(), book, lambda url: url)
         print(json.dumps(dict.fromkeys(book.missing, ""), ensure_ascii=False, indent=1))
         return 0
-    done = write(argv[0], book, PAGES)
-    print(f"translate_hub.py: {len(PAGES)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
+    done = write(argv[0], book, pages)
+    print(f"translate_hub.py: {len(pages)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
     for key in book.missing:
         print(f"  not translated: {key}")
     unused = sorted(set(book.entries) - book.used)

@@ -13,7 +13,9 @@
 //   5. the duel's "Compare over 20 seeds" link (#486) opens /duel/compare/ for
 //      the same pair and world, seeds 1-20; it runs both on each seed and shows
 //      the paired summary (three metrics) and one row per seed, and its CSV has
-//      one row per seed; axe clean, day and night.
+//      one row per seed; axe clean, day and night;
+//   6. /pt-BR/duel/ (#37) says all of it in Portuguese, and its links lead to
+//      the same protocols and to the comparison in Portuguese.
 //
 // Usage: node test/duel-smoke.mjs <assembled-site-root>
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
@@ -48,14 +50,14 @@ const axe = async (p) => {
   return p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
 };
-async function open(options, hash = '') {
+async function open(options, hash = '', at = '', ready = /same world/) {
   const ctx = await browser.newContext(options);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await p.goto(base + hash);
-  await p.waitForFunction(() => /same world/.test(document.getElementById('duelStatus').textContent), null, { timeout: 30000 });
+  await p.goto(base + at + hash);
+  await p.waitForFunction((r) => new RegExp(r).test(document.getElementById('duelStatus').textContent), ready.source, { timeout: 30000 });
   return { ctx, p, errors };
 }
 const strips = (p) => p.evaluate(() => [0, 1].map((k) => ['Delivered', 'Control', 'Dropped']
@@ -139,6 +141,36 @@ for (const scheme of ['light', 'dark']) {
   bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
   if (bad.length) fail(`duel comparison (${scheme}): ${bad.join(' | ')}`);
   else console.log(`ok: duel comparison (${scheme}) — ${A.name} and ${B.name} on line, seeds 1-20 paired, 3 metrics, 20 CSV rows, axe clean`);
+  await ctx.close();
+}
+
+// 6. In Portuguese (#37): the scripts' words too, the protocols' links from the site's root, the comparison under
+// /pt-BR/, and no English word of theirs left over.
+{
+  const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, '#w=line&s=1', '../pt-BR/duel/', /mesmo mundo/);
+  const bad = [];
+  await p.click('#duelToggle');
+  if (!/^Dispositivo 0 desligado nos dois mundos em t = /.test(await p.locator('#duelStatus').textContent())) bad.push(`status: ${await p.locator('#duelStatus').textContent()}`);
+  const got = await p.evaluate(() => ({
+    links: ['duelFidelity0', 'duelPlay0', 'duelSeeds0', 'duelCompare'].map((id) => document.getElementById(id).getAttribute('href')),
+    text: document.querySelector('main').innerText, world: document.getElementById('duelWorld').selectedOptions[0].text,
+  }));
+  const root = new URL('../', base).href;
+  const want = [new URL(A.fidelity, base).href, `${root}${A.name}/`, `${root}${A.name}/experiment.html`, `${root}pt-BR/duel/compare/#a=${A.name}&b=${B.name}&w=line&seeds=1-20&t=120`];
+  if (got.links.join() !== want.join()) bad.push(`links ${got.links.join(' ')}`);
+  if (got.world !== DATA.worlds.find((w) => w.id === 'line').pt) bad.push(`the world is called ${got.world}`);
+  const english = /\b(seeds?|device|switch|same world|both|left|right|loading|run|the)\b/i;
+  if (english.test(got.text)) bad.push(`English on the duel: "${got.text.match(english)[0]}"`);
+  bad.push(...(await axe(p)).map((r) => 'axe ' + r));
+  await p.goto(got.links[3].replace('t=120', 't=10'));
+  await p.waitForFunction(() => window.duelCompare && window.duelCompare.done, null, { timeout: 60000 }).catch(() => bad.push('the comparison did not finish'));
+  const text = await p.locator('main').innerText();
+  if (!/Pronto: 20 sementes/.test(text)) bad.push('the comparison does not say it is done');
+  if (english.test(text)) bad.push(`English on the comparison: "${text.match(english)[0]}"`);
+  if (!/^\d+,/m.test(await p.evaluate(() => window.duelCompare.csv()))) bad.push('no CSV');
+  bad.push(...(await axe(p)).map((r) => 'axe ' + r), ...errors.map((e) => 'page error: ' + e));
+  if (bad.length) fail(`duel in Portuguese: ${bad.join(' | ')}`);
+  else console.log('ok: duel in Portuguese — the status, the links, the worlds and the comparison, axe clean');
   await ctx.close();
 }
 
