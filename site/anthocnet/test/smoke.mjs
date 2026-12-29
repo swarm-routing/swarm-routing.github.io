@@ -742,16 +742,19 @@ for (const [name, options] of [['phone', { viewport: { width: 412, height: 823 }
   else console.log(`ok: loading (${name}) — start card from the first paint, layout shift ${shift.toFixed(3)}`);
   await ctx.close();
 }
-{
+for (const [what, file, message] of [
+  ['a core', /\.wasm(\?|$)/, 'Could not start the WebAssembly core'],
+  ['a script app.js imports', /\/js\/iso\.js(\?|$)/, 'The game did not load'],
+]) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
   const p = await ctx.newPage();
-  await p.route(/\.wasm(\?|$)/, (route) => route.abort());
+  await p.route(file, (route) => route.abort());
   await p.goto(base);
-  const news = await p.locator('#news').innerText();
-  await p.waitForFunction((was) => document.getElementById('news').innerText !== was, news, { timeout: 15000 }).catch(() => fail('loading: no message when the core does not load'));
+  const told = await p.waitForFunction((m) => document.getElementById('news').innerText.includes(m), message, { timeout: 15000 }).then(() => true, () => false);
   const left = await p.evaluate(() => [document.getElementById('hub').hidden || 'the start card', !document.body.classList.contains('booting') || 'hidden panels'].filter((x) => x !== true));
-  if (left.length) fail(`loading: a core that does not load leaves ${left.join(' and ')} over the message`);
-  else console.log('ok: loading — a core that does not load takes the start card away from the message');
+  if (!told) fail(`loading: no message when ${what} does not load`);
+  if (left.length) fail(`loading: ${what} that does not load leaves ${left.join(' and ')}`);
+  if (told && !left.length) console.log(`ok: loading — ${what} that does not load takes the start card away from the message`);
   await ctx.close();
 }
 

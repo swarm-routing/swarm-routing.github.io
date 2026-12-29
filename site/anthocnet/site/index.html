@@ -76,6 +76,12 @@
   <script>
     document.body.classList.add('booting');
     if (!location.hash) { document.body.classList.add('hub-open'); const hub = document.getElementById('hub'); hub.inert = true; hub.hidden = false; }
+    // app.js, or a file it imports, did not load: nothing of it runs, so the page says so itself.
+    document.querySelector('script[src="js/app.js"]').addEventListener('error', () => {
+      document.body.classList.remove('booting', 'hub-open');
+      document.getElementById('hub').hidden = true;
+      document.getElementById('news').textContent = 'The game did not load. Check the connection, then reload the page.';
+    });
   </script>
 
   <div class="desk">
