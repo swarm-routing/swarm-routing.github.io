@@ -487,17 +487,7 @@ export class IsoRenderer {
       this.ant(p.f.kind, p.x, p.y, p.ang, this.still ? 0.9 : p.f.progress * p.len / 9 + (p.f.antId || 0), p.f.failed);
     }
 
-    // Floating marks: delivered (✓) and lost (✕), always with a symbol.
-    for (const m of s.marks) {
-      const [px, py] = this.antenna(pos, m.node);
-      ctx.save();
-      ctx.globalAlpha = 1 - m.progress;
-      ctx.font = `700 ${Math.round(12 * Math.min(1.4, this.zoom))}px system-ui, sans-serif`;
-      ctx.fillStyle = m.good ? c.good : c.critical;
-      ctx.textAlign = 'center';
-      ctx.fillText(m.good ? '✓' : '✕', px, py - 8 - 18 * m.progress);
-      ctx.restore();
-    }
+    for (const m of s.marks) this.drawMark(this.antenna(pos, m.node), m);
 
     if (s.hover >= 0 && s.tool !== 'inspect') {
       const [px, py] = this.project(pos[4 * s.hover], pos[4 * s.hover + 1], 0);
@@ -511,6 +501,33 @@ export class IsoRenderer {
       this.groundDiamond(px, py, 12, c.accent, 0.5);
       if (s.ghostRange) this.groundCircle(s.ghost[0], s.ghost[1], s.ghostRange, c.accent, 0.6);
     }
+  }
+
+  /** What just happened at a node (#95): a packet arrived (+1 and crumbs) or was lost (✕ and crumbs), a link snapped
+   *  (! and dust), a device went off or on (↓ ↑ and a cloud), a route came or went (+ − and a small one). Each has its
+   *  own sign, so the colour is never all that tells two apart. Reduced motion: the sign stands and fades; nothing flies. */
+  drawMark([x, y], m) {
+    const { ctx, colors: c, still } = this, p = m.progress, fx = m.fx || (m.good ? 'pop' : 'spill');
+    const sign = { pop: '+1', spill: '✕', snap: '!', up: '↑', down: '↓', found: '+', lost: '−' }[fx], crumbs = fx === 'pop' || fx === 'spill';
+    const k = Math.min(1.4, this.zoom) * (fx === 'found' || fx === 'lost' ? 0.6 : 1);
+    ctx.save();
+    ctx.globalAlpha = 1 - p * p;
+    ctx.fillStyle = { pop: c.good, up: c.good, found: c.good, down: c['dev-down'] }[fx] || c.critical;
+    ctx.font = `800 ${Math.max(11, Math.round(14 * k))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(sign, x, y - 10 - (still ? 6 : 20 * p));
+    if (!still) {
+      ctx.beginPath();
+      if (crumbs) ctx.fillStyle = c.data;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + 0.4, d = (4 + 16 * p) * k, r = (crumbs ? 2 : 2 + 3 * p) * k;
+        const px = x + d * Math.cos(a), py = y + d * Math.sin(a) / 2 + (crumbs ? 26 * p * p * k : -8 * p * k);
+        ctx.moveTo(px + r, py);
+        ctx.arc(px, py, r, 0, 2 * Math.PI);
+      }
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /** A circle of radius r metres on the ground, as the projection draws it. */

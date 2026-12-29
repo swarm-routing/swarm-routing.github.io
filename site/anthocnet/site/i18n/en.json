@@ -167,17 +167,51 @@
       "flow": "Flow: click a source node, then a destination."
     },
     "news": {
-      "newFlow": "New service: flow {id} will carry two packets a second from node {src} to node {dst}. Ants are being sent to find the way.",
-      "linkfail": "Node {n} warns its neighbours: a route through it just broke.",
-      "firstDelivery": "Flow {id} is open: the first packet reached node {n} in {ms} ms, along a path the ants found.",
-      "delivered": "{n} packets delivered so far. The colony keeps the trails fresh.",
-      "drop": "Packet lost at node {n}: {why}.",
-      "txfail": "Link {n}–{p} snapped: node {n}'s radio got no answer. Repair is under way.",
-      "down": "Node {n} goes dark. Its neighbours will notice when its hellos stop.",
-      "up": "Node {n} is back on the air and saying hello.",
-      "routeSwitch": "Flow {id}'s strongest trail switched: now {path} ({hops} hops).",
-      "islCut": "Inter-satellite link {a}–{b} cut. The ants will find the long way round.",
-      "built": "Node {n} built and on the air. It will learn its neighbours from their hellos."
+      "newFlow": [
+        "New service: flow {id} will carry two packets a second from node {src} to node {dst}. Ants are being sent to find the way.",
+        "BREAKING: flow {id} opens, two packets a second from node {src} to node {dst}. Scouts lace up all six boots."
+      ],
+      "linkfail": [
+        "Node {n} warns its neighbours: a route through it just broke.",
+        "Node {n} tells all its neighbours that a route through it broke. Bad news walks fast on six legs."
+      ],
+      "firstDelivery": [
+        "Flow {id} is open: the first packet reached node {n} in {ms} ms, along a path the ants found.",
+        "First crumb of flow {id} at node {n}, after {ms} ms. The receiver says thanks. The ant says nothing. It is an ant."
+      ],
+      "delivered": [
+        "{n} packets delivered so far. The colony keeps the trails fresh.",
+        "{n} packets delivered. The colony declares a holiday. It lasts four seconds."
+      ],
+      "drop": [
+        "Packet lost at node {n}: {why}.",
+        "A crumb fell at node {n}: {why}. A minute's silence, shortened to a second.",
+        "Packet lost at node {n}: {why}. No insects were harmed."
+      ],
+      "txfail": [
+        "Link {n}–{p} snapped: node {n}'s radio got no answer. Repair is under way.",
+        "Link {n}–{p} snapped: node {n} called, nobody picked up. Engineers call the next part \"route repair\". Ants call it Tuesday."
+      ],
+      "down": [
+        "Node {n} goes dark. Its neighbours will notice when its hellos stop.",
+        "Node {n} left without saying goodbye. Its neighbours will work it out when the hellos stop."
+      ],
+      "up": [
+        "Node {n} is back on the air and saying hello.",
+        "Node {n} is back, saying hello and acting as if nothing happened."
+      ],
+      "routeSwitch": [
+        "Flow {id}'s strongest trail switched: now {path} ({hops} hops).",
+        "Flow {id} changed its mind, as crowds do: the strongest trail is now {path} ({hops} hops)."
+      ],
+      "islCut": [
+        "Inter-satellite link {a}–{b} cut. The ants will find the long way round.",
+        "Somebody cut inter-satellite link {a}–{b}. The ants pack a lunch and take the long way round."
+      ],
+      "built": [
+        "Node {n} built and on the air. It will learn its neighbours from their hellos.",
+        "Node {n} moves in. It will meet the neighbours one hello at a time."
+      ]
     },
     "log": {
       "txAntAll": "n{n} → all neighbours: {kind}",
