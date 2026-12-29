@@ -167,17 +167,51 @@
       "flow": "Fluxo: clique num nó de origem e depois num destino."
     },
     "news": {
-      "newFlow": "Novo serviço: o fluxo {id} vai levar dois pacotes por segundo do nó {src} ao nó {dst}. Formigas estão sendo enviadas para achar o caminho.",
-      "linkfail": "O nó {n} avisa seus vizinhos: uma rota que passava por ele acabou de quebrar.",
-      "firstDelivery": "O fluxo {id} está aberto: o primeiro pacote chegou ao nó {n} em {ms} ms, por um caminho que as formigas encontraram.",
-      "delivered": "{n} pacotes entregues até agora. A colônia mantém as trilhas frescas.",
-      "drop": "Pacote perdido no nó {n}: {why}.",
-      "txfail": "O enlace {n}–{p} caiu: o rádio do nó {n} não teve resposta. O reparo está em andamento.",
-      "down": "O nó {n} sai do ar. Os vizinhos vão perceber quando os hellos dele pararem.",
-      "up": "O nó {n} voltou ao ar e está dizendo hello.",
-      "routeSwitch": "A trilha mais forte do fluxo {id} mudou: agora {path} ({hops} saltos).",
-      "islCut": "Enlace entre satélites {a}–{b} cortado. As formigas vão achar o caminho mais longo.",
-      "built": "Nó {n} construído e no ar. Ele vai conhecer os vizinhos pelos hellos deles."
+      "newFlow": [
+        "Novo serviço: o fluxo {id} vai levar dois pacotes por segundo do nó {src} ao nó {dst}. Formigas estão sendo enviadas para achar o caminho.",
+        "URGENTE: abre o fluxo {id}, dois pacotes por segundo do nó {src} ao nó {dst}. As batedoras amarram as seis botas."
+      ],
+      "linkfail": [
+        "O nó {n} avisa seus vizinhos: uma rota que passava por ele acabou de quebrar.",
+        "O nó {n} conta a todos os vizinhos que uma rota por ele quebrou. Notícia ruim corre com seis patas."
+      ],
+      "firstDelivery": [
+        "O fluxo {id} está aberto: o primeiro pacote chegou ao nó {n} em {ms} ms, por um caminho que as formigas encontraram.",
+        "Primeira migalha do fluxo {id} no nó {n}, após {ms} ms. O destino agradece. A formiga não diz nada. É uma formiga."
+      ],
+      "delivered": [
+        "{n} pacotes entregues até agora. A colônia mantém as trilhas frescas.",
+        "{n} pacotes entregues. A colônia decreta feriado. Dura quatro segundos."
+      ],
+      "drop": [
+        "Pacote perdido no nó {n}: {why}.",
+        "Uma migalha caiu no nó {n}: {why}. Um minuto de silêncio, resumido a um segundo.",
+        "Pacote perdido no nó {n}: {why}. Nenhum inseto se feriu."
+      ],
+      "txfail": [
+        "O enlace {n}–{p} caiu: o rádio do nó {n} não teve resposta. O reparo está em andamento.",
+        "O enlace {n}–{p} caiu: o nó {n} chamou e ninguém atendeu. Engenheiros chamam o que vem agora de \"reparo de rota\". As formigas, de terça-feira."
+      ],
+      "down": [
+        "O nó {n} sai do ar. Os vizinhos vão perceber quando os hellos dele pararem.",
+        "O nó {n} saiu sem se despedir. Os vizinhos vão entender quando os hellos pararem."
+      ],
+      "up": [
+        "O nó {n} voltou ao ar e está dizendo hello.",
+        "O nó {n} voltou, dizendo hello e fingindo que nada aconteceu."
+      ],
+      "routeSwitch": [
+        "A trilha mais forte do fluxo {id} mudou: agora {path} ({hops} saltos).",
+        "O fluxo {id} mudou de ideia, como toda multidão: a trilha mais forte agora é {path} ({hops} saltos)."
+      ],
+      "islCut": [
+        "Enlace entre satélites {a}–{b} cortado. As formigas vão achar o caminho mais longo.",
+        "Alguém cortou o enlace entre satélites {a}–{b}. As formigas preparam a marmita e vão pelo caminho mais longo."
+      ],
+      "built": [
+        "Nó {n} construído e no ar. Ele vai conhecer os vizinhos pelos hellos deles.",
+        "O nó {n} se mudou para cá. Vai conhecer os vizinhos, um hello de cada vez."
+      ]
     },
     "log": {
       "txAntAll": "n{n} → todos os vizinhos: {kind}",

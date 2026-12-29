@@ -6,7 +6,9 @@
 1. Every key in web/site/i18n/en.json exists in every other language file,
    and no other language has a key en.json lacks (a removed string).
 2. Placeholders match: a {var} in the English string appears in each
-   translation, and no translation invents one.
+   translation, and no translation invents one. The wordings of one news event
+   (app.news.*, a list: the narrator, swarm-routing.github.io#95) name the same
+   placeholders, so that every line states the facts.
 3. No user-visible English literal is left in web/site/js: a string literal
    with two or more words is text, and text lives in en.json. A literal that
    is not text (a CSS selector, a log format the core defines) carries a
@@ -75,7 +77,16 @@ def check_keys():
         for k in sorted(en.keys() & other.keys()):
             if set(VAR.findall(str(en[k]))) != set(VAR.findall(str(other[k]))):
                 problems.append(f"{f.name}: {k} placeholders differ from en.json")
+        check_news(f.name, other)
+    check_news("en.json", en)
     return en
+
+
+def check_news(name, strings):
+    for k, v in strings.items():
+        if k.startswith("app.news.") and isinstance(v, list):
+            if len({frozenset(VAR.findall(line)) for line in v}) != 1:
+                problems.append(f"{name}: {k}: a wording leaves out a fact another one states")
 
 
 def strip_comments(src):

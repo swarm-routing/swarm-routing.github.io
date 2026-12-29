@@ -142,7 +142,11 @@
 <!--/AHN-ONLY-->
         <span class="health" data-i18n-attr="title:ui.st.health" title="Network health: delivery ratio over the last 10 s"><span class="meter"><span id="healthBar"></span></span><span id="health">—</span></span>
       </div>
-      <div class="ticker" data-i18n-attr="aria-label:ui.ticker" aria-label="Network news"><span class="mast" data-i18n="ui.mast">The Daily Pheromone</span><span id="news" data-i18n="ui.newsStart">Reporters are in place. Build, break and watch.</span></div>
+      <div class="ticker" data-i18n-attr="aria-label:ui.ticker" aria-label="Network news">
+<!--AHN-ONLY-->
+        <svg viewBox="0 0 34 30" aria-hidden="true"><path d="M12 21l-4 6M17 22v6M21 21l4 6M26 9l3-5M29 11l4-3"/><g fill="var(--c-reactive)"><ellipse cx="8" cy="17" rx="7" ry="5"/><circle cx="17" cy="18" r="3.6"/><circle cx="25" cy="14" r="5"/></g><path class="hat" d="M18 9l3-6 7 2 1 5z"/></svg>
+<!--/AHN-ONLY-->
+        <span class="mast" data-i18n="ui.mast">The Daily Pheromone</span><span id="news" aria-live="polite" data-i18n="ui.newsStart">Reporters are in place. Build, break and watch.</span></div>
     </section>
 
     <aside class="panels">
