@@ -129,8 +129,8 @@ check('a bool field is tried at its other value', lib.suggest(lib.fieldOf(meta, 
   check('changes as text, and back', x === '1_b0,120.5,300_m3,7,40,80.3_d8,3_f9.5,30,4_u12,3' && JSON.stringify(parsed(x).edits) === JSON.stringify(made), x);
   check('moves of one device within a second are one', ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 1.5, 2, 9, 9)).length === 1
     && ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 2.5, 2, 9, 9)).length === 2 && ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 1.5, 3, 9, 9)).length === 2);
-  const wrong = { version: ['2_d1,3'], size: ['1' + '_d1,3'.repeat(ed.EDIT_LIMITS.count + 1), 'd'.repeat(ed.EDIT_LIMITS.chars + 1)],
-    form: ['x', '1', '1_', '1_z1,3', '1_d1', '1_d1,3,4', '1_d1,3.5', '1_m1,3,4', '1_d5,3_d4,3', '1_d599,3', '1_d-1,3', '1_d1,-3', '1_dNaN,3', '1_m1,3,-4,5', '1_m1,3,4,5,6,7', '1_b1,5,5,5', '1_d1e2,3', '1_constructor1,3', '1_d1,3 '] };
+  const wrong = { version: ['2_d1,3'], size: ['1' + '_d1,3'.repeat(ed.EDIT_LIMITS.count + 1), 'd'.repeat(ed.EDIT_LIMITS.chars + 1), '1_d591,3'],
+    form: ['x', '1', '1_', '1_z1,3', '1_d1', '1_d1,3,4', '1_d1,3.5', '1_m1,3,4', '1_d5,3_d4,3', '0_d1,3', '1_d-1,3', '1_d1,-3', '1_dNaN,3', '1_m1,3,-4,5', '1_m1,3,4,5,6,7', '1_b1,5,5,5', '1_d1e2,3', '1_constructor1,3', '1_d1,3 '] };
   for (const [why, texts] of Object.entries(wrong)) for (const s of texts) check(`refused (${why}): ${s.slice(0, 24)}`, parsed(s).error === why, JSON.stringify(parsed(s)));
   const fits = (world, s) => { const w = new M.World(1, world); try { return ed.editsApply(parsed(s).edits, w, world); } finally { w.delete(); } };
   check('only changes the world can take', fits('manet', x) && fits('satellite', '1_c1,0,1_d2,3') && fits('manet', '1_b1,5,5_d2,30')

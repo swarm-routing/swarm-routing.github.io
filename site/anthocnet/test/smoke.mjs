@@ -648,7 +648,7 @@ const axeAll = async (p) => {
   await p.goto('about:blank'); await p.goto(link);
   await p.waitForFunction(() => window.experiment?.done, null, { timeout: 60000 }).catch(() => problems.push('the link of a changed world did not run'));
   if (await p.evaluate(() => window.experiment.csv()) !== csv) problems.push('the same link gave a different CSV');
-  for (const [x, says] of [['1_d1,99', 'do not fit'], ['7_d1,3', 'newer version'], ['1' + '_d1,3'.repeat(90), 'more changes']]) {
+  for (const [x, says] of [['1_d1,99', 'do not fit'], ['7_d1,3', 'newer version'], ['1' + '_d1,3'.repeat(90), 'at most 80 changes, in the first 590 s and 1600 characters']]) {
     await p.goto('about:blank'); await p.goto(`${base}experiment.html#w=mesh&p=helloInterval&v=0.5&seeds=1-20&t=10&x=${x}`);
     await p.waitForFunction((s) => window.experiment && document.getElementById('expStatus').textContent.includes(s), says, { timeout: 30000 }).catch(() => problems.push(`Experiment mode does not refuse x=${x.slice(0, 12)}`));
     if (await p.evaluate(() => window.experiment.done || document.getElementById('expWorld').value !== 'mesh')) problems.push(`x=${x.slice(0, 12)} ran, or lost its world`);

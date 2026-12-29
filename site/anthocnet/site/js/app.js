@@ -194,7 +194,7 @@ function experimentLink(field, first) {
 /** Whether the link holds the world on screen; says so when it does not. */
 function linkWhole() {
   const whole = !!playground.custom || linkEdits() !== null;
-  if (!whole) toast(t('app.toast.tooChanged', { n: EDIT_LIMITS.count, t: EDIT_LIMITS.time }), 6000);
+  if (!whole) toast(t('app.toast.tooChanged', EDIT_LIMITS), 6000);
   return whole;
 }
 
@@ -1067,7 +1067,7 @@ async function boot() {
     const { edits, error } = parseEdits(h.x);
     // A world this page does not have was replaced by another: the changes are not for that one.
     if (edits && playground.worldId === h.world && editsApply(edits, playground.world, playground.worldId)) await load(h.world, h.seed, { edits });
-    else toast(t(`edits.${error || 'form'}`), 9000);
+    else toast(t(`edits.${error || 'form'}`, EDIT_LIMITS), 9000);
   }
   buildLegend();  // again, now that the module can say whether it reports routes
   // No route to trace: its overlay switch and its counter leave the page.

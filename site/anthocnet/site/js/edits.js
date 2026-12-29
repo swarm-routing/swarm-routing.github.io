@@ -42,12 +42,12 @@ export function withEdit(edits, e) {
 export const editsFit = (edits) => edits.length <= EDIT_LIMITS.count && (edits.at(-1)?.t ?? 0) <= EDIT_LIMITS.time
   && editsText(edits).length <= EDIT_LIMITS.chars;
 
-/** Text back to { edits } or { error }: 'version', 'size' or 'form'. '' is no change. */
+/** Text back to { edits } or { error }: 'version' (a later one), 'size' (over a limit above) or 'form'. '' is no change. */
 export function parseEdits(text) {
   if (!text) return { edits: [] };
   if (text.length > EDIT_LIMITS.chars) return { error: 'size' };
   const [version, ...items] = text.split('_');
-  if (version !== VERSION) return { error: /^\d+$/.test(version) ? 'version' : 'form' };
+  if (version !== VERSION) return { error: /^\d+$/.test(version) && Number(version) > Number(VERSION) ? 'version' : 'form' };
   if (items.length > EDIT_LIMITS.count) return { error: 'size' };
   const edits = [];
   for (const item of items) {
@@ -56,7 +56,8 @@ export function parseEdits(text) {
     const t = Number(m[2]), v = m[3].slice(1).split(',').map(Number);
     if (v.length !== shape.length && !(m[1] === 'm' && v.length === 4)) return { error: 'form' };
     if (v.some((x, i) => (i < shape.length && x < 0) || (shape[i] === 'n' && !Number.isInteger(x)))) return { error: 'form' };
-    if (t > EDIT_LIMITS.time || t < (edits.at(-1)?.t ?? 0)) return { error: 'form' };
+    if (t > EDIT_LIMITS.time) return { error: 'size' };
+    if (t < (edits.at(-1)?.t ?? 0)) return { error: 'form' };
     edits.push({ op: m[1], t, v });
   }
   return edits.length ? { edits } : { error: 'form' };

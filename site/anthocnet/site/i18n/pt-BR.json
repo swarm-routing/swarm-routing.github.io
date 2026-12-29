@@ -231,7 +231,7 @@
       "switchedOn": "Nó {n} ligado.",
       "pressRun": "Aperte Rodar para começar a fase.",
       "changed": "Este mundo foi mudado por um jogador: {n} mudanças, a última aos {t} s.",
-      "tooChanged": "Este mundo tem mais mudanças do que um link guarda (no máximo {n}, nos primeiros {t} s), então o link não foi feito. Reinicie para começar de novo.",
+      "tooChanged": "As mudanças deste mundo não cabem em um link (no máximo {count}, nos primeiros {time} s e em {chars} caracteres), então o link não foi feito. Reinicie para começar de novo.",
       "copied": "Link copiado: mesmo mundo, mesma semente, mesma partida."
     },
     "legend": {
@@ -1532,7 +1532,7 @@
   },
   "edits": {
     "version": "Estas mudanças foram feitas em uma versão mais nova deste site. Recarregue a página; aqui está o mundo sem elas.",
-    "size": "Este link traz mais mudanças do que um mundo aceita; aqui está o mundo sem elas.",
+    "size": "Este link traz mais do que um link pode ter (no máximo {count} mudanças, nos primeiros {time} s e em {chars} caracteres); aqui está o mundo sem as mudanças.",
     "form": "As mudanças deste link não cabem no mundo dele; aqui está o mundo sem elas."
   },
   "experiment": {

@@ -337,7 +337,9 @@ A world changed in free play (#588) is part of the link: `&x=1_<change>_<change>
 (`js/edits.js`), here and in the game's own address (`#<world>?seed=<n>&x=...`).
 A change is a letter (`b` build, `m` move, `d` off, `u` on, `f` flow, `c` cut a
 satellite link), the simulated time to 0.01 s, then its places to 0.1 m or its
-node numbers. A drag counts as where it ended. The changes are made at the same
+node numbers; a move in a world with heights ends with the height. A drag
+counts as where it ended, and nothing happens between two changes of the same
+time (made while the game was paused). The changes are made at the same
 times and places on every seed; the seed draws the rest (the world's own random
 places and movement, the ants' choices), and the page and the CSV say so. A
 link takes at most 80 changes, in the first 590 s and 1600 characters; one that
