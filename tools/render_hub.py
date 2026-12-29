@@ -970,7 +970,7 @@ def project_refs(p, pins, data, fetch=fetch_bib, sink=None) -> str:
                   "left out", file=sys.stderr)
             continue
         cite = re.sub(r"\*([^*]+)\*", r"<cite>\1</cite>", E(bib.citation(e), quote=False))
-        item = (f'<span class="ref-c">{cite}.</span> <span class="ref-a"><a class="doi" href="{E(link)}">'
+        item = (f'<span class="ref-c" translate="no">{cite}.</span> <span class="ref-a"><a class="doi" href="{E(link)}" translate="no">'
                 f'{E(link_label(link))}</a> {copy_button(bib.format_entry(e), "Copy BibTeX")}</span>')
         groups.setdefault(role, []).append(f"<li>{item}</li>")
         if sink is not None:
@@ -1844,7 +1844,7 @@ def references_page(sink) -> str:
     root = "../"
     works = sorted(sink.values(), key=lambda w: w["sort"])
     items = "".join(
-        f'<li>{w["item"]} <span class="ref-by">Cited by '
+        f'<li>{w["item"]} <span class="ref-by"><span>Cited by</span> '
         + ", ".join(f'<a href="{root}{PROJECTS}/{E(i)}/#references">{E(n)}</a>' for i, n in w["by"]) + "</span></li>"
         for w in works)
     body = f"""
@@ -1973,7 +1973,7 @@ def leaderboard_page(lb, data) -> str:
         cap = f"{fam}: each protocol minus {ref_name}"
         words = family_words(fam, params[fam])
         what = f' <span class="region-k">{E(words)}</span>' if words else ""
-        out.append(f"""<section class="img-pkg" aria-labelledby="{E(fam)}-{E(ref)}"><h2 id="{E(fam)}-{E(ref)}">{E(fam)}{what}</h2>
+        out.append(f"""<section class="img-pkg" aria-labelledby="{E(fam)}-{E(ref)}"><h2 id="{E(fam)}-{E(ref)}"><span translate="no">{E(fam)}</span>{what}</h2>
 <div class="table-scroll" tabindex="0" role="group" aria-label="{E(cap)}"><table class="tree lb-t"><caption class="sr">{E(cap)}</caption>
 <thead><tr><th scope="col">Protocol</th><th scope="col">Delivery, points<span class="img-sub">higher is better</span></th>
 <th scope="col">99th-percentile delay, ms<span class="img-sub">lower is better</span></th>
@@ -2100,11 +2100,11 @@ def images_page(img, data) -> str:
             extra.append(f'on <a href="#{E(src[0])}">{E(src[0])}</a> <code>{E(src[1])}</code>' if src
                          else f'on ns3-dev <code>{E(r["from"][:19])}</code>')
         if r.get("title"):
-            extra.insert(0, E(r["title"]))
+            extra.insert(0, f'<span translate="no" lang="en">{E(r["title"])}</span>')
         sub = f'<span class="img-sub">{" · ".join(extra)}</span>' if extra else ""
         d = r["digest"]
         return (f'<tr><th scope="row"><span class="img-tags">{tags}{" " if tags and roll else ""}{roll}</span>{sub}</th>'
-                f'<td>{E(r["profile"] or "—")}</td><td>{E(r["base"] or "—")}</td>'
+                f'<td><span translate="no">{E(r["profile"] or "—")}</span></td><td><span translate="no">{E(r["base"] or "—")}</span></td>'
                 f'<td><code title="{E(d)}">{E(d[:19])}…</code> {copy_button(f"{ref}@{d}", "Copy digest")}</td>'
                 f'<td>{E(r["created"] or "—")}</td><td class="img-n">{E(size_mb(r["size"]))}</td></tr>')
 
@@ -2136,17 +2136,17 @@ def images_page(img, data) -> str:
             cur = v == p["current"]
             words = now_w if cur else old_w
             cap = f"{p['name']}: {name}, {words}"
-            head = (f'{E(name)} <span class="chip {"st-live" if cur else "st-lock"}">{E(words)}</span>'
+            head = (f'<span>{E(name)}</span> <span class="chip {"st-live" if cur else "st-lock"}">{E(words)}</span>'
                     f' <span class="note">{plural(len(rows), "image")}</span>')
             if cur or len(groups) == 1:
                 secs.append(f'<h3>{head}</h3>{table(p, rows, cap)}')
             else:
                 secs.append(f'<details class="img-old"><summary>{head}</summary>{table(p, rows, cap)}</details>')
-        about = (f'<p class="intro">{E(p["about"])}'
+        about = (f'<p class="intro"><span translate="no" lang="en">{E(p["about"])}</span>'
                  f'{" <span class=note>(from its README)</span>" if p.get("aboutFrom") == "readme" else ""}</p>'
                  if p.get("about") else "")
         out.append(f"""<section class="img-pkg" id="{E(p['name'])}" aria-labelledby="{E(p['name'])}-t">
-<h2 id="{E(p['name'])}-t">{E(p['name'])} <span class="region-k">{E(ref)}</span></h2>
+<h2 id="{E(p['name'])}-t">{E(p['name'])} <span class="region-k" translate="no">{E(ref)}</span></h2>
 {about}<div class="cite-acts img-pull"><code>{E(pull)}</code> {copy_button(pull, "Copy pull command")}</div>
 <nav class="onpage" aria-label="{E(p['name'])} links">{"".join(f'<a href="{E(h)}">{E(t)}</a>' for h, t in links)}</nav>
 {"".join(secs)}</section>""")
@@ -2576,8 +2576,8 @@ def self_test_images() -> None:
     assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest"' in out, out
     img["packages"][0]["images"] = [r("3.49", ["3.49-debug-old"], [], d1), r("3.49", ["3.49-debug"], ["latest-debug"], d2)]
     assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest-debug"' in images_page(img, projects), "no latest: a latest-*"
-    assert 'ns-3 3.49 <span class="chip st-live">supported release</span>' in out, out
-    assert '<details class="img-old"><summary>ns-3 3.48 <span class="chip st-lock">on demand' in out, out
+    assert '<span>ns-3 3.49</span> <span class="chip st-live">supported release</span>' in out, out
+    assert '<details class="img-old"><summary><span>ns-3 3.48</span> <span class="chip st-lock">on demand' in out, out
     assert "pin <code>3.49-debug-abc1234</code> · 3 earlier builds pinned" in out, out
     assert 'on <a href="#dev">dev</a> <code>3.49-debug</code>' in out and "1.50 GB" in out and "736 MB" in out, out
     assert "ns-3 &lt;warm&gt;" in out and "a &lt;cache&gt;" in out and 'href="../projects/x/">Project page: X &amp; co' in out, out
