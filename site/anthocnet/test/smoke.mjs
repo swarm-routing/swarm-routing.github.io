@@ -768,6 +768,9 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await tell('linkfail', Ev.TxAnt, 9, -1, AntType.LinkFail, Dir.Forward);
     // Hellos of the same node, one per wording, are no news: a line here would be a wrong one below.
     for (let i = 0; i < 3; i++) await tell(null, Ev.TxAnt, 9, -1, AntType.Hello, Dir.Forward);
+    // A route toward a flow's destination, learnt and forgotten: a mark each, no line.
+    const dst = g.flows[0].dst, [at, via] = [...g.world.positions().keys()].filter((n) => n !== dst && n !== 3);
+    for (const code of [Ev.RouteAdd, Ev.RouteDel]) await tell(null, code, at, via, dst);
     // A route switch: logged in the same breath, with the same flow and the same whole path.
     for (const [at, entry] of logged) {
       const m = /Flow (\d+)'s strongest trail switched: now (n\d+(?: → n\d+)*) \((\d+) hops\)/.exec(entry);
@@ -792,7 +795,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     return { marks, misplaced, still, signs, wrong, fast, silent, kinds: [...new Set(told.map((x) => x[2]))], live: news.getAttribute('aria-live') };
   });
   const problems = errors.slice();
-  for (const fx of ['pop', 'spill', 'down', 'up']) if (!r.marks[fx]) problems.push(`no "${fx}" mark was drawn`);
+  for (const fx of ['pop', 'spill', 'snap', 'down', 'up', 'found', 'lost']) if (!r.marks[fx]) problems.push(`no "${fx}" mark was drawn`);
   if (r.misplaced.length) problems.push(`marks away from their node: ${[...new Set(r.misplaced)]}`);
   const signs = Object.values(r.signs);  // told apart without the colour, at rest too
   if (signs.includes('') || new Set(signs).size !== signs.length) problems.push(`marks without a sign of their own: ${JSON.stringify(r.signs)}`);
