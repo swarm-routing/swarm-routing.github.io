@@ -328,8 +328,8 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     }
     if (!failed) console.log(`ok: AntHocNet's project page links the game beside its breadcrumb${hasGame ? ', and the game links back from the same place' : ''}`);
   }
-  // The language (#37): the switch keeps the page and is remembered under the game's key; a visitor who chose
-  // Portuguese gets the Portuguese page of an English address, one who did not gets what was asked for.
+  // The language (#37): the switch keeps the page and is remembered under the game's key; the home page opens
+  // in Portuguese for a visitor who chose it, and any other address as it was asked for.
   {
     const talk = await browser.newContext({ locale: 'pt-BR' });
     const p = await talk.newPage();
@@ -358,6 +358,12 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
     await expect('a Portuguese address after choosing English', '/pt-BR/ pt-BR en');
     await p.evaluate(() => localStorage.setItem('ahn-lang', 'pt-BR'));
+    await p.goto(`${base}pipeline/`, { waitUntil: 'load' });
+    await expect('an English address after choosing Portuguese', '/pipeline/ en pt-BR');
+    await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
+    await p.click('a[data-lang="en"]', { button: 'right' });
+    await expect('a right click on the English link', '/pt-BR/ pt-BR pt-BR');
+    await p.keyboard.press('Escape');
     const [tab] = await Promise.all([talk.waitForEvent('page'), p.click('a[data-lang="en"]', { button: 'middle' })]);
     await tab.waitForLoadState();
     if (new URL(tab.url()).pathname !== '/') fail(`language: the English link opened in a new tab leads to ${tab.url()}`);
