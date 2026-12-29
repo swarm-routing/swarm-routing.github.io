@@ -277,21 +277,27 @@ def labels(part: str, book: Book) -> str:
     stays English when that name does."""
     name = re.match(r'<a class="place[^>]* aria-label="([^"]*)"', part)
     if name and book.plain(html.unescape(name.group(1))) is None:
-        return part
+        return part.replace("<a ", '<a lang="en" ', 1)
 
     def one(m: re.Match) -> str:
-        text = html.unescape(m.group(2))
-        return m.group(1) + html.escape(book.plain(text) or text)
-    return re.sub(r"(<(?:text|title)\b[^>]*>)([^<]+)", one, part)
+        got = book.plain(html.unescape(m.group(3)))
+        return f'{m.group(1)} lang="en"{m.group(2)}{m.group(3)}' if got is None else m.group(1) + m.group(2) + html.escape(got)
+    return re.sub(r"(<(?:text|title)\b)([^>]*>)([^<]+)", one, part)
 
 
 def texts(page: str, book: Book, link) -> str:
     out, part = [], []
 
     def flush() -> None:
-        if part:
+        if part and out and out[-1] == "<title>":  # its content is text: no tag inside it
+            title = html.unescape("".join(part))
+            got = book.plain(title)
+            if got is None:
+                out[-1] = '<title lang="en">'
+            out.append(html.escape(got or title, quote=False))
+        elif part:
             out.append(run(part, book))
-            part.clear()
+        part.clear()
     for m in TOKEN.finditer(page):
         t = m.group(0)
         name = TAG.match(t)
@@ -395,6 +401,8 @@ def sitemap(text: str, pages) -> str:
 def write(site: str, book: Book, pages) -> list[str]:
     """Writes the translations and returns the pages a search engine may list."""
     done = []
+    if os.path.exists(os.path.join(site, LANG)):
+        raise SystemExit(f"translate_hub.py: {site} has its translations already: build it again (tools/build-site.sh)")
     for here in pages:
         path = os.path.join(site, here, "index.html")
         with open(path, encoding="utf-8") as f:
@@ -466,7 +474,10 @@ def self_test() -> None:
     colony = '<svg class="colony x"><text y="1">Home</text><a class="place" href="./" aria-label="{}"><text>Home</text></a></svg>'
     assert t(colony.format("Home: Play now")) == (
         '<svg class="colony x"><text y="1">Início</text><a class="place" href="./" aria-label="Início: Jogue já"><text>Início</text></a></svg>')
-    assert t(colony.format("Home: new")) == colony.format("Home: new").replace("Home", "Início", 1), t(colony.format("Home: new"))
+    assert t(colony.format("Home: new")) == colony.format("Home: new").replace("Home", "Início", 1).replace("<a ", '<a lang="en" '), t(colony.format("Home: new"))
+    assert t('<svg class="colony x"><text y="1">Far</text></svg>') == '<svg class="colony x"><text lang="en" y="1">Far</text></svg>'
+    # A page's title holds text only.
+    assert t("<title>Home</title><title>Ants &amp; 2 bees</title>") == '<title>Início</title><title lang="en">Ants &amp; 2 bees</title>'
     book.missing.clear()
     # No translation: the English, marked as such, and listed once.
     assert t("<li>Not yet</li><li>Not yet</li>") == '<li><span lang="en">Not yet</span></li>' * 2 and list(book.missing) == ["Not yet"]

@@ -350,6 +350,10 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     await expect('the switch back to English', '/ en en');
     await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
     await expect('a Portuguese address after choosing English', '/pt-BR/ pt-BR en');
+    await p.evaluate(() => localStorage.setItem('ahn-lang', 'pt-BR'));
+    const [tab] = await Promise.all([talk.waitForEvent('page'), p.click('a[data-lang="en"]', { button: 'middle' })]);
+    await tab.waitForLoadState();
+    if (new URL(tab.url()).pathname !== '/') fail(`language: the English link opened in a new tab leads to ${tab.url()}`);
     await talk.close();
     if (!failed) console.log('ok: the language switch keeps the page, and the choice is the game\'s (ahn-lang)');
   }

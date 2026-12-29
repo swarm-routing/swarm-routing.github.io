@@ -184,7 +184,8 @@ you leave one out: the text stays English on the Portuguese page, marked
 `lang="en"`, the page says so, and once more than a tenth of its words are
 English it is `noindex` and without its `hreflang` pair. A reader's choice of
 language is the game's (`ahn-lang` in `localStorage`): whoever chose
-Portuguese gets the Portuguese page of an English address.
+Portuguese gets the Portuguese page of an English address, unless that page
+is still mostly English (no `hreflang` pair): then the link on it leads there.
 
 Every hub page's head (canonical link, Open Graph and Twitter tags, favicon,
 `theme-color`, JSON-LD), `/robots.txt`, `/sitemap.xml` and `/favicon.ico` are
