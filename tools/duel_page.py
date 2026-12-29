@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -37,6 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "site", "duel")
 GAME = os.path.join(ROOT, "site", "anthocnet", "site")
 BUDGET = os.path.join(ROOT, "site", "anthocnet", "size-budget.json")  # the page's line: "duel" (#431)
+STRIP = os.path.join(ROOT, "site", "anthocnet", "tools", "strip-comments.mjs")  # run by Node, on the built pages
 SHELL = ("tokens.css", "shell.css", "arena.css", "theme.js", "shell.js", "arena.js", "icon.svg")  # /arena/, as a hub page
 IMPORT = re.compile(r"import create\w+ from '\.\./([\w-]+\.js\?v=[0-9a-f]+)'")
 WORLD = re.compile(r"id: '([\w-]+)', sprite: '(\w+)'")
@@ -215,7 +217,13 @@ number.</p>
 <script type="module" src="../compare.js"></script>"""
 
 
-def write(out: str, pins: dict, budget: dict | None = None) -> bool:
+def strip_comments(*paths: str) -> None:
+    """Take the comments out of the pages' scripts, as the game's build does (#647); needs the emsdk."""
+    if subprocess.run(["node", STRIP, *paths]).returncode:
+        sys.exit("duel_page.py: the comments of the pages' scripts were not removed (above)")
+
+
+def write(out: str, pins: dict, budget: dict | None = None, strip=strip_comments) -> bool:
     """/duel/ in `out` when this build has two protocols' play pages or more; False (and no page) otherwise."""
     found = protocols(out, pins)
     dest = os.path.join(out, "duel")
@@ -229,6 +237,7 @@ def write(out: str, pins: dict, budget: dict | None = None) -> bool:
     os.makedirs(os.path.join(dest, "lib"), exist_ok=True)
     for name in LIB:
         shutil.copyfile(os.path.join(GAME, "js", name), os.path.join(dest, "lib", name))
+    strip(dest)
     # The page's facts as a file of its own: duel.js fetches it (no page text becomes a URL) and checks every field.
     with open(os.path.join(dest, "data.json"), "w", encoding="utf-8") as f:
         json.dump({"protocols": found, "worlds": worlds()}, f, separators=(",", ":"))
@@ -250,6 +259,8 @@ def write(out: str, pins: dict, budget: dict | None = None) -> bool:
 def self_test() -> None:
     ws = worlds()
     assert ws[0]["id"] == "line" and {w["id"] for w in ws} >= {"manet", "mesh"} and all(w["title"] for w in ws), ws
+    stripped = []
+    strip = stripped.append  # the real one needs the emsdk
     pin = lambda r: {"repo": f"o/{r}", "commit": "c" * 40, "tag": "v1"}  # noqa: E731
     with tempfile.TemporaryDirectory() as d:
         line = {"raw_kb": 10**6, "gzip_kb": 10**6}
@@ -269,16 +280,17 @@ def self_test() -> None:
                 open(os.path.join(d, name, "docs", "fidelity", "index.html"), "w").close()
         pins = {"AntHocNet": pin("AntHocNet"), "ARA": pin("ARA"), "Gone": pin("Gone")}
         page("AntHocNet", "import createAntHocNet from '../anthocnet.js?v=8a60ed34eda6';")
-        assert write(d, pins, line) is False and not os.path.exists(os.path.join(d, "duel")), "one protocol: no duel"
+        assert write(d, pins, line, strip) is False and not os.path.exists(os.path.join(d, "duel")), "one protocol: no duel"
         page("ARA", "import createAntHocNet from '../ara.js?v=0626afbc72e6';", docs=True)
-        assert write(d, pins, line) is True
+        assert write(d, pins, line, strip) is True
+        assert stripped == [os.path.join(d, "duel")], stripped
         with open(os.path.join(d, "duel", "size-report.json"), encoding="utf-8") as f:
             rep = json.load(f)
         counted = {r["file"] for r in rep["files_raw"]} | {r["file"] for r in rep["files_gzip"]}
         assert {"duel/index.html", "duel/duel.js", "duel/iso.js", "ARA/ara.wasm", "AntHocNet/anthocnet.wasm"} <= counted, counted
         assert rep["gzip_bytes"] > 7000 and "duel/size-report.json" not in counted
         try:
-            write(d, pins, {"raw_kb": 1, "gzip_kb": 10**6})
+            write(d, pins, {"raw_kb": 1, "gzip_kb": 10**6}, strip)
             raise AssertionError("a duel over its raw line was accepted")
         except SystemExit as e:
             assert "over its download budget" in str(e), e
@@ -317,7 +329,7 @@ def self_test() -> None:
                 fh.write("x")
             with open(os.path.join(d, name, f"{low}.wasm"), "wb") as fh:
                 fh.write(wasm)
-        assert write(d, {n: pin(n) for n in ("A", "B", "Z")}, {"raw_kb": 10**6, "gzip_kb": 10**6}) is True
+        assert write(d, {n: pin(n) for n in ("A", "B", "Z")}, {"raw_kb": 10**6, "gzip_kb": 10**6}, strip) is True
         with open(os.path.join(d, "duel", "size-report.json"), encoding="utf-8") as f:
             rep = json.load(f)
         assert rep["heaviest_pair_raw"] == ["Z", "A"] and rep["heaviest_pair_gzip"] == ["A", "B"], rep

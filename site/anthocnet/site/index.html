@@ -80,7 +80,13 @@
     document.querySelector('script[src="js/app.js"]').addEventListener('error', () => {
       document.body.classList.remove('booting', 'hub-open');
       document.getElementById('hub').hidden = true;
-      document.getElementById('news').textContent = 'The game did not load. Check the connection, then reload the page.';
+      // The language by the rule of js/i18n.js (pick), which did not run either.
+      let saved = null;
+      try { saved = localStorage.getItem('ahn-lang'); } catch { /* storage blocked: the browser's language decides */ }
+      const pt = /^pt/i.test([saved, ...navigator.languages].find((l) => /^(pt|en)\b/i.test(l)));
+      const news = document.getElementById('news');
+      news.lang = pt ? 'pt-BR' : 'en';
+      news.textContent = pt ? 'O jogo não carregou. Verifique a conexão e recarregue a página.' : 'The game did not load. Check the connection, then reload the page.';
     });
   </script>
 

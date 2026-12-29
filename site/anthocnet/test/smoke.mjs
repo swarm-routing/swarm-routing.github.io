@@ -742,12 +742,15 @@ for (const [name, options] of [['phone', { viewport: { width: 412, height: 823 }
   else console.log(`ok: loading (${name}) — start card from the first paint, layout shift ${shift.toFixed(3)}`);
   await ctx.close();
 }
-for (const [what, file, message] of [
-  ['a core', /\.wasm(\?|$)/, 'Could not start the WebAssembly core'],
-  ['a script app.js imports', /\/js\/iso\.js(\?|$)/, 'The game did not load'],
+for (const [what, file, message, locale, saved] of [
+  ['a core', /\.wasm(\?|$)/, 'Could not start the WebAssembly core', 'en-US'],
+  ['a script app.js imports', /\/js\/iso\.js(\?|$)/, 'The game did not load', 'en-US'],
+  ['a script (a Portuguese browser)', /\/js\/iso\.js(\?|$)/, 'O jogo não carregou', 'pt-BR'],
+  ['a script (Portuguese browser, English chosen)', /\/js\/iso\.js(\?|$)/, 'The game did not load', 'pt-BR', 'en'],
 ]) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block', locale });
   const p = await ctx.newPage();
+  if (saved) await p.addInitScript((l) => localStorage.setItem('ahn-lang', l), saved);
   await p.route(file, (route) => route.abort());
   await p.goto(base);
   const told = await p.waitForFunction((m) => document.getElementById('news').innerText.includes(m), message, { timeout: 15000 }).then(() => true, () => false);
