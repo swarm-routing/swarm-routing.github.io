@@ -844,7 +844,7 @@ def repos_section(data) -> str:
             rows.append(
                 f'<tr><th scope="row"><a href="{GH}/{E(r["repo"])}">{E(r["repo"])}</a></th><td>{E(where)}</td>'
                 f'<td>{E(r["role"])}</td><td><ul class="pk">{"".join(f"<li><code>{E(x)}</code></li>" for x in r["packages"])}</ul></td>'
-                f'<td><span class="lic">{E(r["licence"])}</span></td>'
+                f'<td><span class="lic" translate="no" lang="en">{E(r["licence"])}</span></td>'
                 f'<td><span class="chip {st}" data-status="{r["gen"]["status"]}">{E(label)}</span>{later}<br>{src}{space}{agents}</td></tr>')
     return f"""<section id="repos" aria-labelledby="repos-t"><h2 id="repos-t">Package structure: the public repositories in four layers</h2>
 <p class="intro">Every public repository of <a href="{GH}">swarm-routing</a>, by the four layers of the
@@ -1419,7 +1419,7 @@ def hub(data, pins) -> str:
     rest = {k: sum(e["status"] == k for _, e in epics) for k in ("Planned", "Done", "Dropped")}
     quests = "".join(
         f'<li class="q-open"><span class="q-box" aria-hidden="true"></span>'
-        f'<span><a href="{E(e["url"])}">{E(r["repo"])}#{e["number"]} {E(epic_title(e["title"]))}</a><br>'
+        f'<span><a href="{E(e["url"])}" translate="no" lang="en">{E(r["repo"])}#{e["number"]} {E(epic_title(e["title"]))}</a><br>'
         f'<span class="note">In progress · {e["completed"]} / {e["total"]} sub-issues closed</span></span></li>'
         for r, e in going)
     if when:
@@ -1635,7 +1635,7 @@ def project_page(p, pins, data, sink=None, api=False, docs=False, cited=None, re
         done = e["status"] == "Done"
         tail = f', closed {E(e["closed"])}' if e.get("closed") else ""
         return (f'<li class="{"q-done" if done else "q-open"}"><span class="q-box" aria-hidden="true">{"✓" if done else ""}</span>'
-                f'<span><a href="{E(e["url"])}">#{e["number"]} {E(epic_title(e["title"]))}</a><br>'
+                f'<span><a href="{E(e["url"])}" translate="no" lang="en">#{e["number"]} {E(epic_title(e["title"]))}</a><br>'
                 f'<span class="note">{E(e["status"])}{tail} · '
                 f'{str(e["completed"]) + " / " + str(e["total"]) + " sub-issues closed" if e["total"] else "no sub-issues"}</span></span></li>')
     order = {"In progress": 0, "Planned": 1}
@@ -2712,7 +2712,7 @@ def self_test_status() -> None:
     assert stamp in with_data["projects/"] and "data-asof" not in without["projects/"]
     # HOPNET: its card, its place on both drawings of the map (wide and narrow), its table row; a padlock on each map
     assert front.count('data-status="planned"') == 4 and front.count('class="padlock"') == 2, "HOPNET: card, 2 places, table row"
-    assert f'<a href="{GH}/R/issues/1">ARA#1 quest 1</a>' in front and "#2 quest 2" not in front  # the log: epics in progress only
+    assert f'<a href="{GH}/R/issues/1" translate="no" lang="en">ARA#1 quest 1</a>' in front and "#2 quest 2" not in front  # the log: epics in progress only
     # The six regions (#282). Each project's region is the section the org profile files its repository under:
     # a pinned copy of swarm-routing/.github profile/README.md "Ecosystem Architecture" at aae92af (2026-11-22).
     # The profile puts Infra and Others both in layer 4; which of the two is the site's split (REGIONS).
@@ -2781,7 +2781,7 @@ def self_test_status() -> None:
     assert solid.count("d-planned") + 2 == dashed.count("d-planned"), (solid.count("d-planned"), dashed.count("d-planned"))
     ant = with_data["AntHocNet"]
     assert 'data-status="live"' in ant and "Unlocked: v2.6.1 released, 1 epic in progress" in ant, ant[:3000]
-    assert f'<a href="{GH}/R/issues/7">#7 &lt;b&gt;ants&lt;/b&gt;</a>' in ant and "<b>ants</b>" not in ant
+    assert f'<a href="{GH}/R/issues/7" translate="no" lang="en">#7 &lt;b&gt;ants&lt;/b&gt;</a>' in ant and "<b>ants</b>" not in ant
     assert f'Computed from <a href="{GH}/R/issues?q=label%3Aepic">its 1 epic</a> · <a href="{GH}/R/releases/v2.6.1">release v2.6.1</a>' in ant
     assert stamp in ant and "3 / 3 sub-issues closed" in ant
     ara = with_data["ARA"]

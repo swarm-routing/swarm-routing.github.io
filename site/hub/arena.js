@@ -7,6 +7,7 @@
 // the map looks the same on every visit.
 (function () {
   'use strict';
+  var pt = document.documentElement.lang === 'pt-BR';  // the page's own words are translated at build time (tools/translate_hub.py)
   var card = document.getElementById('map-card');
   var places = document.querySelectorAll('.place');
   function show(a) {
@@ -14,9 +15,12 @@
     places.forEach(function (p) { p.classList.toggle('on', p === a); });
     var parts = (a.getAttribute('aria-label') || '').split(': ');
     card.innerHTML = '';
-    var k = document.createElement('p'); k.className = 'mc-k'; k.textContent = 'Place';
+    var k = document.createElement('p'); k.className = 'mc-k'; k.textContent = pt ? 'Lugar' : 'Place';
     var t = document.createElement('p'); t.className = 'mc-t'; t.textContent = parts[0];
-    var s = document.createElement('p'); s.className = 'mc-s'; s.textContent = parts.slice(1).join(': ') + ' Press Enter to visit.';
+    var s = document.createElement('p'); s.className = 'mc-s';
+    var what = document.createElement('span'); what.textContent = parts.slice(1).join(': ');
+    if (a.hasAttribute('lang')) t.lang = what.lang = a.getAttribute('lang');  // a place without a translation
+    s.append(what, pt ? ' Pressione Enter para visitar.' : ' Press Enter to visit.');
     card.append(k, t, s);
   }
   places.forEach(function (a) {

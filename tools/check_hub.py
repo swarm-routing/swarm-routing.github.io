@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtm  # noqa: E402
 import search_index  # noqa: E402
 import lock  # noqa: E402
+import translate_hub  # noqa: E402
 
 
 class Page(HTMLParser):
@@ -60,7 +61,9 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links: list[str] = []
         self.ids: list[str] = []
-        self.lang = self.title = self.main = False
+        self.lang = ""                   # <html lang>
+        self.title = self.main = False
+        self.pair: dict[str, str] = {}   # <link rel="alternate" hreflang> -> its href (#37)
         self.statuses: list[str] = []  # every data-status on the page
         self.own: str | None = None    # a project page's own status: <p class="status" data-status>
         self.own_links: list[str] = []  # the links inside that paragraph
@@ -74,7 +77,7 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "html" and a.get("lang"):
-            self.lang = True
+            self.lang = a["lang"]
         if tag == "title":
             self.title = True
         if tag == "main":
@@ -91,6 +94,8 @@ class Page(HTMLParser):
             self.links.append(m.group(1).strip() if m else "#no-refresh-url")  # an old address: its target must exist
         if tag == "meta" and (a.get("name") or a.get("property")):
             self.meta.setdefault(a.get("name") or a.get("property"), a.get("content") or "")
+        if tag == "link" and a.get("rel") == "alternate" and a.get("hreflang"):
+            self.pair[a["hreflang"]] = a.get("href") or ""
         if tag == "link" and a.get("rel") and a.get("href"):
             self.rel.setdefault(a["rel"], a["href"])
         if tag == "script" and a.get("type") == "application/ld+json":
@@ -230,9 +235,10 @@ def check(site: str) -> list[str]:
     errs += check_llms(site, skip)
     errs += check_places(site)
     errs += check_sitemap(site, skip, listed)
-    # One top bar (#97): every page's, and AntHocNet's when that half is built.
-    home = os.path.join(site, "index.html")
-    want = bar_of(site, home) if os.path.isfile(home) else None
+    errs += check_languages(site, {p: cache[p] for p in pages})
+    # One top bar (#97): every page's, and AntHocNet's when that half is built; a translated page's (#37) as its own hub's.
+    want, want_pt = (bar_of(site, h) if os.path.isfile(h) else None
+                     for h in (os.path.join(site, "index.html"), os.path.join(site, translate_hub.LANG, "index.html")))
     redirects = {p for p in pages if 'http-equiv="refresh"' in open(p, encoding="utf-8").read()}
     sample = [os.path.join(skip, n) for n in AHN_SAMPLE] + [os.path.join(a, n) for a in apis for n in API_SAMPLE]
     sample += [os.path.join(a, n) for a in docs for n in DOCS_SAMPLE]
@@ -243,7 +249,7 @@ def check(site: str) -> list[str]:
         rel = os.path.relpath(page, site)
         if got is None:
             errs.append(f"{rel}: no top bar")
-        elif want is not None and got != want:
+        elif want is not None and got != (want_pt if rel.startswith(translate_hub.LANG + os.sep) else want):
             errs.append(f"{rel}: its top bar differs from the hub's")
         if page.startswith(skip + os.sep):
             # #29: the game, docs and API pages say where they live and what they are.
@@ -421,6 +427,26 @@ def head(p: Page, site: str, rel: str) -> list[str]:
             errs.append("JSON-LD without @context https://schema.org or without @type")
         elif doc.get("url") != url:
             errs.append(f"JSON-LD url is {doc.get('url')!r}, expected {url}")
+    return errs
+
+
+def check_languages(site: str, pages: dict[str, Page]) -> list[str]:
+    """What is wrong with the translated pages (#37; none: []): a page under /pt-BR/ says it is Portuguese, and no
+    other page does; a page with hreflang links names itself in its own language, and each page it names is there
+    and names the same ones."""
+    errs = []
+    at = {address(os.path.relpath(f, site)): p for f, p in pages.items()}
+    for url, p in sorted(at.items()):
+        rel = url[len(SITE) + 1:] or "/"
+        if (p.lang == translate_hub.LANG) != rel.startswith(translate_hub.LANG + "/"):
+            errs.append(f"{rel}: <html lang> is {p.lang!r}")
+        if p.pair and p.pair.get(p.lang) != url:
+            errs.append(f"{rel}: hreflang {p.lang} is {p.pair.get(p.lang)!r}, expected its own address")
+        for lang, to in p.pair.items():
+            if to not in at:
+                errs.append(f"{rel}: hreflang {lang} -> missing {to}")
+            elif at[to].pair != p.pair:
+                errs.append(f"{rel}: hreflang {lang} -> {to}, which does not name the same pages")
     return errs
 
 
@@ -641,6 +667,19 @@ def self_test() -> None:
             put(name, text)
             assert any(want in e for e in check(d)), (want, check(d))
             put(name, keep)
+        # A page and its translation (#37): each names itself and the other.
+        def lang_page(path, lang, *pair):
+            p = Page()
+            p.feed(f'<html lang="{lang}">' + "".join(f'<link rel="alternate" hreflang="{k}" href="{SITE}/{v}">' for k, v in pair))
+            return os.path.join(d, path, "index.html"), p
+        both = (("en", "a/"), ("pt-BR", "pt-BR/a/"))
+        assert not check_languages(d, dict([lang_page("a", "en", *both), lang_page("pt-BR/a", "pt-BR", *both), lang_page("b", "en")]))
+        for other, wrong in ((lang_page("pt-BR/a", "en", *both), "<html lang> is 'en'"),
+                             (lang_page("pt-BR/a", "pt-BR"), "a/: hreflang pt-BR -> https://swarm-routing.github.io/pt-BR/a/, which does not"),
+                             (lang_page("pt-BR/a", "pt-BR", both[0], ("pt-BR", "a/")), "pt-BR/a/: hreflang pt-BR is"),
+                             (lang_page("b", "en"), "a/: hreflang pt-BR -> missing")):
+            got = check_languages(d, dict([lang_page("a", "en", *both), other]))
+            assert any(wrong in e for e in got), (wrong, got)
         os.rename(os.path.join(d, "sitemap.xml"), os.path.join(d, "s.xml"))
         assert "no sitemap.xml" in check(d), check(d)
         os.rename(os.path.join(d, "s.xml"), os.path.join(d, "sitemap.xml"))

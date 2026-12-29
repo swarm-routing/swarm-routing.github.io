@@ -128,7 +128,7 @@ async function axe(page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
 
-const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/'].concat(projects.map((p) => `projects/${p.id}/`));
+const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/', 'pt-BR/', 'pt-BR/pipeline/', 'pt-BR/search/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
@@ -326,6 +326,42 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
       await g.close();
     }
     if (!failed) console.log(`ok: AntHocNet's project page links the game beside its breadcrumb${hasGame ? ', and the game links back from the same place' : ''}`);
+  }
+  // The language (#37): the switch keeps the page and is remembered under the game's key; the home page opens
+  // in Portuguese for a visitor who chose it, and any other address as it was asked for.
+  {
+    const talk = await browser.newContext({ locale: 'pt-BR' });
+    const p = await talk.newPage();
+    const at = () => p.evaluate(() => `${location.pathname}${location.hash} ${document.documentElement.lang} ${localStorage.getItem('ahn-lang')}`);
+    const expect = async (what, want) => {
+      await p.waitForFunction((w) => `${location.pathname}${location.hash} ${document.documentElement.lang} ${localStorage.getItem('ahn-lang')}` === w, want, { timeout: 10000 })
+        .catch(async () => fail(`language: ${what}: at "${await at()}", expected "${want}"`));
+    };
+    await p.goto(`${base}pipeline/`, { waitUntil: 'load' });
+    await expect('no choice yet', '/pipeline/ en null');
+    await p.click('a[data-lang="pt-BR"]');
+    await expect('the switch to Portuguese', '/pt-BR/pipeline/ pt-BR pt-BR');
+    await p.goto(`${base}#map`, { waitUntil: 'load' });
+    await expect('the hub after choosing Portuguese', '/pt-BR/#map pt-BR pt-BR');
+    await p.locator('.place').first().focus();
+    const card = await p.locator('#map-card').innerText();
+    if (!/Lugar/i.test(card) || !card.includes('Pressione Enter')) fail(`language: the map's card on /pt-BR/ says "${card}"`);
+    await p.click('a[data-lang="en"]');
+    await expect('the switch back to English', '/ en en');
+    await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
+    await expect('a Portuguese address after choosing English', '/pt-BR/ pt-BR en');
+    await p.evaluate(() => localStorage.setItem('ahn-lang', 'pt-BR'));
+    await p.goto(`${base}pipeline/`, { waitUntil: 'load' });
+    await expect('an English address after choosing Portuguese', '/pipeline/ en pt-BR');
+    await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
+    await p.click('a[data-lang="en"]', { button: 'right' });
+    await expect('a right click on the English link', '/pt-BR/ pt-BR pt-BR');
+    await p.keyboard.press('Escape');
+    const [tab] = await Promise.all([talk.waitForEvent('page'), p.click('a[data-lang="en"]', { button: 'middle' })]);
+    await tab.waitForLoadState();
+    if (new URL(tab.url()).pathname !== '/') fail(`language: the English link opened in a new tab leads to ${tab.url()}`);
+    await talk.close();
+    if (!failed) console.log('ok: the language switch keeps the page, and the choice is the game\'s (ahn-lang)');
   }
   // On a phone the bar is one row (the old header was 144 px at 375 px, #30); Menu opens the places.
   for (const u of ['', 'projects/AntHocNet/'].concat(hasGame ? ['AntHocNet/#play'] : [])) {
