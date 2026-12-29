@@ -5,7 +5,7 @@
 // performance, accessibility, best practices and SEO, with the largest and
 // the shifted paint (LCP, CLS) and the bytes sent. A value past its limit
 // (lighthouse-limits.mjs, #658) or a page Lighthouse could not measure fails
-// it; its CI job is not a required check.
+// it, a low performance score only warns; its CI job is not a required check.
 //
 // The site is served here, compressed as GitHub Pages does. Google Tag
 // Manager is blocked, as in every smoke (#494), so its cost is not in the
@@ -24,7 +24,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { pastLimits } from './lighthouse-limits.mjs';
+import { check } from './lighthouse-limits.mjs';
 import { serveSite } from './site-server.mjs';
 
 const PAGES = ['/', '/projects/AntHocNet/', '/pipeline/', '/AntHocNet/', '/AntHocNet/docs/'];
@@ -119,7 +119,8 @@ for (const r of rows) {
   const lost = [...new Set(r.lost)].map((id) => `\`${id}\``).join(', ') || '-';
   console.log(`| \`${r.page}\` | ${r.device} | ${Object.keys(CATEGORIES).map((c) => r[c]).join(' | ')} | ${(r.lcp / 1000).toFixed(1)} s | ${r.cls.toFixed(3)} | ${Math.round(r.bytes / 1024)} KB | ${lost} |`);
 }
-const past = pastLimits(rows);
+const { past, low } = check(rows);
 for (const p of past) console.log(`\nPast its limit: ${p}`);
+for (const l of low) console.log(`\nWarning, a slow runner or a slow page: ${l}`);
 for (const f of failed) console.log(`\nNot measured: ${f}`);
 process.exitCode = failed.length || past.length ? 1 : 0;

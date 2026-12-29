@@ -137,13 +137,12 @@ from the same directory, such as `node "$repo/test/hub-smoke.mjs"
 Lighthouse (#36) scores five pages of the built site, on a phone and a
 desktop. CI puts the table in the summary of the `Lighthouse (report)` job and
 the HTML reports in its `lighthouse` artifact, kept for seven days. Each page
-needs 100 for accessibility, best practices and SEO, at least 90 for
-performance, and a layout shift (CLS) of at most 0.05
-(`test/lighthouse-limits.mjs`, #658). A value past its limit fails the job,
-which is not a required check, and the summary names it: open that page's HTML
-report, which lists the elements at fault, and fix the page. If only
-performance is low, run the job again first: that score depends on the runner.
-Locally, in a scratch directory of its own:
+needs 100 for accessibility, best practices and SEO, and a layout shift (CLS)
+of at most 0.05 (`test/lighthouse-limits.mjs`, #658). A value past its limit
+fails the job, which is not a required check, and the summary names it: open
+that page's HTML report, which lists the elements at fault, and fix the page.
+A performance score below 90 is only a warning, since it depends on the
+runner: look at the page if it is low in more than one run. Locally, in a scratch directory of its own:
 
 ```bash
 repo=$PWD; lh=$(mktemp -d)
