@@ -183,8 +183,13 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
         const box = t.parentNode.querySelector('rect').getBBox(), b = t.getBBox();
         return b.x < box.x + 2 || b.x + b.width > box.x + box.width - 2 || b.y + b.height > box.y + box.height;
       });
-      return { lines: lines.length, over: over.map((t) => `"${t.textContent}" ${Math.round(t.getBBox().width)}`) };
+      // What a tag shows is the start of the place's spoken name (WCAG 2.5.3); axe's own rule for it is off by default.
+      const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      const unsaid = [...document.querySelectorAll('.colony .place')].filter((a) => !plain(a.getAttribute('aria-label'))
+        .startsWith(plain([...a.querySelectorAll('.tag text')].map((t) => t.textContent).join(' '))));
+      return { lines: lines.length, over: over.map((t) => `"${t.textContent}" ${Math.round(t.getBBox().width)}`), unsaid: unsaid.map((a) => a.dataset.id) };
     });
+    if (got.unsaid.length) fail(`map tags on /${at}: not the start of the spoken name: ${got.unsaid.join(', ')}`);
     if (got.lines !== 3 * (projects.length + 1) || got.over.length) fail(`map tags on /${at} at ${width} px: ${got.lines} lines, outside their tag: ${got.over.join(', ') || 'none'}`);
     else console.log(`ok: map tags on /${at} at ${width} px — ${got.lines} lines, each inside its tag`);
     await q.close();
