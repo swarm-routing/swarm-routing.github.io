@@ -442,8 +442,12 @@ def load() -> dict[str, str]:
 def pages(site: str, root: str = ROOT) -> tuple[str, ...]:
     """The addresses to translate in this build: PAGES, each project's page, and the duel where the build has it."""
     with open(os.path.join(root, "site", "hub", "projects.json"), encoding="utf-8") as f:
-        ids = [p["id"] for p in json.load(f)["projects"]]
-    return (*PAGES, *(f"projects/{i}/" for i in ids), *(p for p in DUEL if os.path.isfile(os.path.join(site, p, "index.html"))))
+        ids = {p["id"] for p in json.load(f)["projects"]}
+    # The addresses are the build's own directories, never an id joined to a path; the others there are redirects.
+    built = [d for d in sorted(os.listdir(os.path.join(site, "projects"))) if d in ids]
+    if len(built) != len(ids):
+        raise SystemExit(f"translate_hub.py: {site} has no page of {', '.join(sorted(ids.difference(built)))}")
+    return (*PAGES, *(f"projects/{d}/" for d in built), *(p for p in DUEL if os.path.isfile(os.path.join(site, p, "index.html"))))
 
 
 def names(root: str = ROOT) -> tuple[set[str], set[str]]:
@@ -565,6 +569,13 @@ def self_test() -> None:
                 json.dump(what, f)
         put("site/hub/projects.json", {"projects": [{"id": "ARA", "kind": "protocol"}, {"id": "x", "name": "Bench", "kind": "infra"}], "repos": [{"repo": "ns3-x"}]})
         assert names(root) == ({"ARA", "Bench", "ns3-x"}, {"ARA", "Bench", "ns-3 AODV"}), names(root)
+        put("projects/ARA/index.html", "")
+        put("projects/was/index.html", "")  # a redirect from an old address
+        try:
+            raise AssertionError(pages(root, root))
+        except SystemExit as e:
+            assert str(e).endswith("no page of x"), e
+        put("projects/x/index.html", "")
         assert pages(root, root) == (*PAGES, "projects/ARA/", "projects/x/"), pages(root, root)
         put("duel/index.html", "")
         assert pages(root, root)[-1] == "duel/", pages(root, root)
