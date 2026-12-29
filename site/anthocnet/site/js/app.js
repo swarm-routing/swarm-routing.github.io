@@ -526,7 +526,7 @@ async function openMember(cls, member) {
   if (apiIndex === undefined) {
     apiIndex = await fetch('api/api-index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   }
-  openReader(apiHref(cls, member), `${cls}::${member}`);
+  void openReader(apiHref(cls, member), `${cls}::${member}`);
 }
 
 /** X-ray of ant transmission `id` (#637) in the Query window. */
@@ -587,7 +587,7 @@ function renderInspector(w) {
     tbl.className = 'ph';
     tbl.innerHTML = `<caption>${t('app.insp.caption', { d })}</caption>
       <thead><tr><th>${t('app.insp.via')}</th>${PROTOCOL.labels.map((l) => apiTh(t(l.word), ...(l.api || []))).join('')}${C ? apiTh(t('app.insp.next'), ...(PROTOCOL.chance || [])) : ''}</tr></thead>`;
-    tbl.querySelectorAll('a[data-member]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openMember(a.dataset.cls, a.dataset.member); }));
+    tbl.querySelectorAll('a[data-member]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); void openMember(a.dataset.cls, a.dataset.member); }));
     const tb = document.createElement('tbody');
     for (const r of rows) {
       const pr = r.chance;

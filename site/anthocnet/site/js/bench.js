@@ -72,7 +72,7 @@ export async function initBench(pg) {
   const copy = el('button', { type: 'button', class: 'bevel', onclick: async () => {
     try { await navigator.clipboard.writeText(line.textContent); pg.toast(t('bench.copied')); } catch { pg.toast(line.textContent, 6000); }
   } }, t('bench.copy'));
-  const reset = el('button', { type: 'button', class: 'bevel', onclick: () => { values = {}; render(); apply(); } }, t('bench.reset'));
+  const reset = el('button', { type: 'button', class: 'bevel', onclick: () => { values = {}; render(); void apply(); } }, t('bench.reset'));
   const rows = el('div', { class: 'bench-rows' });
   // One seed against its ghost is one run; Experiment mode (#99) runs the first moved field on 20.
   const more = el('a', { href: 'experiment.html', onclick: (e) => { if (!pg.linkWhole()) e.preventDefault(); } }, t('experiment.fromBench'));
@@ -88,13 +88,13 @@ export async function initBench(pg) {
       if (f.kind === 'bool') {
         input = el('input', { type: 'checkbox', id });
         input.checked = !!v;
-        input.addEventListener('change', () => { values[f.key] = input.checked; out.textContent = shown(f, input.checked); apply(); });
+        input.addEventListener('change', () => { values[f.key] = input.checked; out.textContent = shown(f, input.checked); void apply(); });
       } else {
         const [lo, hi, step] = RANGE[f.key] || [f.default / 4, f.default * 4, f.default / 20];
         input = el('input', { type: 'range', id, min: lo, max: hi, step });
         input.value = v;
         input.addEventListener('input', () => { out.textContent = shown(f, Number(input.value)); });
-        input.addEventListener('change', () => { values[f.key] = Number(input.value); apply(); });
+        input.addEventListener('change', () => { values[f.key] = Number(input.value); void apply(); });
       }
       const badges = el('span', { class: 'bench-badges' },
         ...f.provenance.map((p) => el('span', { class: `chip prov-${p}`, title: t(`bench.provTitle.${p}`) }, t(`bench.prov.${p}`))));

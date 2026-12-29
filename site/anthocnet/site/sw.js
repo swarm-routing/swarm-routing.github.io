@@ -80,7 +80,7 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(fetch(req, { cache: 'no-cache' })
     .then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(new URL(path, scope).href, copy)); }
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(new URL(path, scope).href, copy)).catch(() => {})); }
       return res;
     })
     // This build's copy first; a language it could not take over is still in the old one's cache.

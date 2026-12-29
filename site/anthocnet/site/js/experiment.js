@@ -75,6 +75,7 @@ const KIT = !!PROTOCOL.features.kit && !!$('expKit');
 const form = { world: 'manet', param: meta?.fields.some((f) => f.key === 'helloInterval') ? 'helloInterval' : meta?.fields[0]?.key, values: [], first: 1, changes: '' };
 let spec = null;        // the experiment on screen (running or finished)
 let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
+let left = false;       // a link opened since put another world on the form than the run's
 let done = 0, running = false, runId = 0, tookMs = 0;
 let M = 0;              // the metric shown
 let worker = null;
@@ -222,7 +223,7 @@ function start(s) {
   stop();
   if (worker && owed) { worker.terminate(); worker = null; }  // the last experiment's scenes would run first
   if (!worker) newWorker();
-  spec = s; snaps = new Map(); kitAsked = false; done = 0; running = true; runId++;
+  spec = s; left = false; snaps = new Map(); kitAsked = false; done = 0; running = true; runId++;
   const seeds = seedList(s), f = fieldOf(meta, s.param);
   cells = [null, ...s.values].map(() => new Array(seeds.length).fill(null));
   $('expProgress').replaceChildren(...[null, ...s.values].map((v) => {
@@ -536,6 +537,7 @@ if (!meta) {
       time: q.get('t') || 120, changes: q.get('x') || '',
     }, meta, worldIds);
     if (!s) return false;
+    left = true;
     fillForm(s);
     draw();
     return true;
@@ -543,6 +545,7 @@ if (!meta) {
   // A link that cannot be opened: its world, when there is one, with no changes and nothing running, and why.
   const without = (why) => {
     stop();
+    left = true;
     const world = new URLSearchParams(location.hash.slice(1)).get('w');
     if (worldIds.includes(world)) form.world = world;
     form.changes = '';
@@ -571,7 +574,7 @@ if (!meta) {
     return true;
   };
   window.addEventListener('hashchange', async () => {
-    if (spec && location.hash === toHash(spec, pin?.id, runBuild)) return;
+    if (spec && !left && location.hash === toHash(spec, pin?.id, runBuild)) return;
     if (!await open() && new URLSearchParams(location.hash.slice(1)).has('w')) without(t('experiment.badLink'));
   });
   if (!await open()) without(location.hash.length > 1 ? t('experiment.badLink') : '');

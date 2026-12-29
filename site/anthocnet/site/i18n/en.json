@@ -1529,6 +1529,7 @@
     "aboutTitle": "What you are watching",
     "loading": "Loading the trace…",
     "missing": "This network's run has not been recorded yet. The harness writes it with --vizTrace; see #641.",
+    "damaged": "This network's recorded run could not be read.",
     "stats": "t {t} / {T} s · delivered {pdr} % ({rx} / {tx}) · ants this {step} s: {ants} · lost for want of a route {route}, in queues {queue}",
     "facts": "Recorded by {harness}, seed {seed}: {nodes} nodes, sampled every {step} s. Between samples the nodes move in straight lines.",
     "books": "The run's own books: {pdr} % delivered ({rx} of {tx} packets). The counter above ends on the same numbers.",

@@ -1529,6 +1529,7 @@
     "aboutTitle": "O que você está vendo",
     "loading": "Carregando o registro…",
     "missing": "A execução desta rede ainda não foi registrada. O harness a escreve com --vizTrace; veja o #641.",
+    "damaged": "Não foi possível ler a execução registrada desta rede.",
     "stats": "t {t} / {T} s · entregue {pdr} % ({rx} / {tx}) · formigas nestes {step} s: {ants} · perdidos sem rota {route}, em filas {queue}",
     "facts": "Registrado por {harness}, semente {seed}: {nodes} nós, amostrados a cada {step} s. Entre as amostras os nós se movem em linha reta.",
     "books": "Os números da própria execução: {pdr} % entregue ({rx} de {tx} pacotes). O contador acima termina nos mesmos números.",

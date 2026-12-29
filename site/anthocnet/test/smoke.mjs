@@ -687,6 +687,14 @@ const axeAll = async (p) => {
   await p.evaluate(() => document.getElementById('expForm').dispatchEvent(new Event('submit', { cancelable: true })));
   const noTime = await p.locator('#expStatus').textContent();
   if (!noTime.includes('600')) problems.push(`an unchanged world with no time: ${noTime}`);
+  // A run, a refused link, the run's own link again: the run's world is back on the form and runs.
+  await p.goto('about:blank'); await p.goto(`${base}experiment.html#w=manet&p=helloInterval&v=0.5&seeds=1-20&t=10`);
+  await p.waitForFunction(() => window.experiment?.done, null, { timeout: 60000 }).catch(() => problems.push('a plain link did not run'));
+  const ran = await p.evaluate(() => location.hash);
+  await p.evaluate(() => { location.hash = '#w=mesh&seeds=1-20&t=20&x=7_d1,3'; });
+  await p.waitForFunction(() => document.getElementById('expWorld').value === 'mesh', null, { timeout: 30000 }).catch(() => problems.push('a refused link did not show its world'));
+  await p.evaluate((h) => { location.hash = h; }, ran);
+  await p.waitForFunction(() => document.getElementById('expWorld').value === 'manet' && window.experiment.done, null, { timeout: 60000 }).catch(() => problems.push('a run\'s link after a refused one does not bring the run back'));
   problems.push(...[...errors, ...e2].map((e) => 'page error: ' + e));
   if (problems.length) fail(`changed world: ${problems.join(' | ')}`);
   else console.log('ok: changed world — its link opens it elsewhere, runs on 20 seeds with the same CSV twice; three broken links refused with a reason');
@@ -1032,7 +1040,7 @@ const INVENTED = { run: '2000-01-01-invented', date: '2000-01-01', n: 7, referen
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript({ content: axeSource });
   await p.goto(base + 'replay.html#manet');
-  await p.waitForFunction(() => /^t |not been recorded/.test(document.getElementById('rpStats').textContent
+  await p.waitForFunction(() => /(?:^t )|not been recorded/.test(document.getElementById('rpStats').textContent
     + document.getElementById('rpAbout').textContent), null, { timeout: 15000 }).catch(() => {});
   const stats = (await p.locator('#rpStats').textContent()).trim();
   const about = (await p.locator('#rpAbout').textContent()).trim();
@@ -1054,6 +1062,26 @@ const INVENTED = { run: '2000-01-01-invented', date: '2000-01-01', n: 7, referen
     const sum = (c) => c.reduce((a, b) => a + b, 0);
     if (sum(night) < sum(day) / 2) console.log('ok: replay — the map turns to night with the page');
     else fail(`replay: the map keeps the day's colours at night (${day} then ${night})`);
+    // The network chosen last is the one shown, also when the one chosen before it comes later.
+    let release;
+    const held = new Promise((ok) => { release = ok; });
+    await p.route('**/replay/fanet.jsonl', async (r) => { await held; await r.continue(); });
+    await p.route('**/replay/mesh.jsonl', (r) => r.fulfill({ body: '{"kind":"header","v":1' }));
+    const page = () => p.evaluate(() => document.querySelector('#rpAbout a')?.getAttribute('href') || document.getElementById('rpAbout').textContent);
+    await p.locator('#rpCell').selectOption('fanet');
+    await p.locator('#rpCell').selectOption('vanet');
+    await p.locator('#rpAbout a[href*="vanet"]').waitFor({ timeout: 15000 }).catch(() => {});
+    const late = p.waitForResponse('**/replay/fanet.jsonl').then((r) => r.finished());
+    release();
+    await late;
+    await p.waitForTimeout(500);
+    const last = await page();
+    // A recording cut short is said to be unreadable; the page does not go on loading.
+    await p.locator('#rpCell').selectOption('mesh');
+    await p.waitForFunction(() => /could not be read/.test(document.getElementById('rpAbout').textContent), null, { timeout: 5000 }).catch(() => {});
+    const cut = await page();
+    if (!last.includes('vanet') || !cut.includes('could not be read') || errors.length) fail(`replay: chose fanet, then vanet: shows ${last}; a damaged recording: ${cut}; page errors: ${errors.join(' | ') || 'none'}`);
+    else console.log('ok: replay — the network chosen last is shown, a damaged recording says so');
   }
   await p.close();
 }
