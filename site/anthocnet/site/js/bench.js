@@ -75,8 +75,9 @@ export async function initBench(pg) {
   const reset = el('button', { type: 'button', class: 'bevel', onclick: () => { values = {}; render(); void apply(); } }, t('bench.reset'));
   const rows = el('div', { class: 'bench-rows' });
   // One seed against its ghost is one run; Experiment mode (#99) runs the first moved field on 20.
-  const more = el('a', { href: 'experiment.html' }, t('experiment.fromBench'));
-  const linkMore = (f) => { more.href = f ? `experiment.html#w=${pg.worldId}&p=${f.key}&v=${Number(values[f.key])}&seeds=1-20&t=120` : 'experiment.html'; };
+  const more = el('a', { href: 'experiment.html', onclick: (e) => { if (!pg.linkWhole()) e.preventDefault(); } }, t('experiment.fromBench'));
+  let linked = null;
+  const linkMore = (f) => { linked = f; more.href = f ? pg.experimentLink(`&p=${f.key}&v=${Number(values[f.key])}`, 1) : 'experiment.html'; };
 
   function render() {
     rows.replaceChildren(...meta.fields.map((f) => {
@@ -153,6 +154,7 @@ export async function initBench(pg) {
   // Any other world load (the world menu, a mission, a level) ends the
   // experiment: the bench goes back to the defaults.
   pg.on((e) => {
+    if (e.type === 'edit') linkMore(linked);
     if (e.type !== 'reset') return;
     if (ours) { ours = false; return; }
     stopGhost();

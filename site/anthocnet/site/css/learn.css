@@ -370,6 +370,8 @@ body.in-level .toast { top: auto; bottom: 86px; }
 .xray-fields th { white-space: nowrap; }
 
 /* Take it to ns-3 (#640). */
+a.bevel { display: inline-flex; align-items: center; text-decoration: none; }
+a.bevel[hidden] { display: none; }
 .kit-row { gap: 6px; flex-wrap: wrap; }
 
 /* --- the game on a phone (#98): the field first ------------------------------------------

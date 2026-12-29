@@ -602,6 +602,66 @@ const axeAll = async (p) => {
     .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`));
 };
 
+// 2h. A world changed in free play (#588): its address opens the same world elsewhere, "Experiment with this
+//      world" takes it to Experiment mode, and a link that does not hold one is refused with the reason.
+{
+  const { p, errors } = await page('#manet?seed=3');
+  const problems = [];
+  const reach = async (q) => await loaded(q) && q.evaluate(async () => { window.playground = (await import('./js/app.js')).playground; window.playground.setSpeed(0); });
+  await reach(p);
+  const key = async (...ks) => { for (const k of ks) await p.keyboard.press(k); };
+  await p.evaluate(() => window.playground.selectNode(7));
+  await p.locator('#map').focus();
+  await key('ArrowLeft', 'ArrowLeft', 'o');
+  await p.locator('#tools [data-tool="build"]').click();
+  await p.mouse.click(...await p.evaluate(() => {
+    const [x, y] = window.playground.renderer.project(520, 480), r = document.getElementById('view').getBoundingClientRect();
+    return [r.x + x, r.y + y];
+  }));
+  await p.evaluate(() => window.playground.addFlow(30, 4));
+  const state = (q) => q.evaluate(() => { const w = window.playground.world; return JSON.stringify([w.nodeCount(), Array.from(w.positions()).filter((_, i) => i >= 120 || Math.floor(i / 4) === 7), Array.from(w.flowSpecs())]); });
+  const hash = await p.evaluate(() => location.hash), here = await state(p);
+  if (!/^#manet\?seed=3&x=1_m[\d.]+,7,[\d.]+,[\d.]+_d[\d.]+,7_b[\d.]+,[\d.]+,[\d.]+_f[\d.]+,30,4$/.test(hash)) problems.push(`address ${hash}`);
+  const { p: q, errors: e2 } = await page(hash);
+  await reach(q);
+  // Places are kept to 0.1 m and times to 0.01 s; what moves goes on, so only the devices touched are compared.
+  const near = (a, b) => JSON.stringify(a, (_, v) => (typeof v === 'number' ? 0 : v)) === JSON.stringify(b, (_, v) => (typeof v === 'number' ? 0 : v))
+    && a.flat(9).every((v, i) => Math.abs(v - b.flat(9)[i]) <= 0.06);
+  const there = await state(q);
+  if (!near(JSON.parse(here), JSON.parse(there))) problems.push(`opened elsewhere: ${there} for ${here}`);
+  if (await q.evaluate(() => location.hash) !== hash) problems.push('the opened link lost its changes');
+  await q.close();
+  await p.locator('#toExperiment').click();
+  await p.waitForFunction(() => window.experiment && !document.getElementById('expChanges').hidden, null, { timeout: 30000 }).catch(() => problems.push('Experiment mode does not say the world was changed'));
+  await p.locator('#expTime').fill('10');
+  for (const scheme of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });  // no fade: axe reads the colours at once
+    const found = await axeAll(p);
+    if (found.length) problems.push(`axe ${scheme}: ${found.join('; ')}`);
+  }
+  await p.locator('#expRun').click();
+  await p.waitForFunction(() => window.experiment.done, null, { timeout: 60000 }).catch(() => problems.push('the changed world did not run'));
+  const csv = await p.evaluate(() => window.experiment.csv());
+  if (!csv?.includes(`changes: ${hash.split('&x=')[1]}\n`) || !csv.includes('# seeds: 3-22 (20)')) problems.push(`CSV header: ${csv?.slice(0, 500)}`);
+  // The same link again, on a fresh page: the same bytes.
+  const link = p.url();
+  await p.goto('about:blank'); await p.goto(link);
+  await p.waitForFunction(() => window.experiment?.done, null, { timeout: 60000 }).catch(() => problems.push('the link of a changed world did not run'));
+  if (await p.evaluate(() => window.experiment.csv()) !== csv) problems.push('the same link gave a different CSV');
+  for (const [x, says] of [['1_d1,99', 'do not fit'], ['7_d1,3', 'newer version'], ['1' + '_d1,3'.repeat(90), 'more changes']]) {
+    await p.goto('about:blank'); await p.goto(`${base}experiment.html#w=mesh&p=helloInterval&v=0.5&seeds=1-20&t=10&x=${x}`);
+    await p.waitForFunction((s) => window.experiment && document.getElementById('expStatus').textContent.includes(s), says, { timeout: 30000 }).catch(() => problems.push(`Experiment mode does not refuse x=${x.slice(0, 12)}`));
+    if (await p.evaluate(() => window.experiment.done || document.getElementById('expWorld').value !== 'mesh')) problems.push(`x=${x.slice(0, 12)} ran, or lost its world`);
+    await p.goto('about:blank'); await p.goto(`${base}#mesh?seed=2&x=${x}`);
+    await p.waitForFunction((s) => document.getElementById('toast').textContent.includes(s), says, { timeout: 30000 }).catch(() => problems.push(`the game does not refuse x=${x.slice(0, 12)}`));
+    if (await p.evaluate(() => location.hash) !== '#mesh?seed=2') problems.push(`x=${x.slice(0, 12)} stayed in the address`);
+  }
+  problems.push(...[...errors, ...e2].map((e) => 'page error: ' + e));
+  if (problems.length) fail(`changed world: ${problems.join(' | ')}`);
+  else console.log('ok: changed world — its link opens it elsewhere, runs on 20 seeds with the same CSV twice; three broken links refused with a reason');
+  await p.close();
+}
+
 // 3. Accessibility: axe finds nothing on the front page or beside a running world (day and night).
 for (const scheme of ['light', 'dark']) {
   for (const [name, hash] of [['front page', ''], ['a running world', '#manet?seed=1']]) {

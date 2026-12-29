@@ -40,7 +40,9 @@
     <section class="window exp-setup" aria-labelledby="setupTitle">
       <h2 id="setupTitle" data-i18n="experiment.setup">Set up</h2>
       <form id="expForm" novalidate>
-        <div class="exp-field"><label for="expWorld" data-i18n="experiment.world">World</label><select id="expWorld"></select></div>
+        <div class="exp-field"><label for="expWorld" data-i18n="experiment.world">World</label><select id="expWorld"></select>
+          <div id="expChanges" hidden><p class="small muted" id="expChangesText"></p>
+            <button type="button" class="bevel" id="expUnchange" data-i18n="experiment.unchange">Use the world as it was</button></div></div>
         <div class="exp-field"><label for="expProto" data-i18n="experiment.protocol">Protocol</label><select id="expProto">
 <!--AHN-ONLY-->
           <option data-i18n="experiment.anthocnet">AntHocNet</option>

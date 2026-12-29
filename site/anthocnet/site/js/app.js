@@ -13,7 +13,10 @@ import { renderAnt } from './xray.js';
 import { setTunable } from './tunables.js';
 import { PROTOCOL, entries } from './protocol.js';
 import { trailEdges } from './trails.js';
-import { KitRecorder, sceneFrom, buildKit, zip } from './kit.js';
+import { KitRecorder, SAMPLE_STEP, sceneFrom, buildKit, zip } from './kit.js';
+import {
+  MAX_NODES, MAX_FLOWS, EDIT_LIMITS, edit, withEdit, applyEdit, editsApply, editsFit, editsText, parseEdits, replay, timeFor,
+} from './edits.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
 import { initI18n, t, num, LANGS, currentLang, setLang, setScope } from './i18n.js';
@@ -29,8 +32,6 @@ const trails = () => !!playground.M?.trails;
 // protocol, whose route travels with the packet (PROTOCOL.sourceRouted).
 const traced = () => trails() && !PROTOCOL.sourceRouted;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const MAX_NODES = 80;
-const MAX_FLOWS = 8;
 
 /** Shared state + hooks; missions.js reads and drives it. */
 export const playground = {
@@ -39,6 +40,8 @@ export const playground = {
   stats: { delivered: 0, drops: 0, ants: 0 },
   /** Subscribe to every core event (and {type:'reset'}); returns an unsubscribe. */
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
+  /** What the player changed in this free-play world (edits.js), and the links that carry it (#588). */
+  edits: [], experimentLink, linkWhole,
   load, toast, news, setSpeed, setTool, selectNode, setWatch, addFlow,
   /** Campaign (#566): while true the world is built but not started (Plan). */
   planning: false,
@@ -123,7 +126,7 @@ async function load(worldId, seed, opts = {}) {
   logItems = [];
   routes = []; routeKeys = new Map(); routeChanges = 0;
   antSeq = 0; nodeAnts = new Map(); playground.xray = -1;
-  kitRec.reset(); playground.edited = false;
+  kitRec.reset(); playground.edits = []; drag = null;
   $('log').replaceChildren();
   R.setWorld({
     areaX: w.areaX(), areaY: w.areaY(), areaZ: w.areaZ(), channel: w.channel(),
@@ -139,9 +142,60 @@ async function load(worldId, seed, opts = {}) {
   describeWorld();
   fillWatch();
   setSpeed(opts.meta ? 0 : (worldById(playground.worldId).speed ?? 0.25)); // a mission sets its own after this
-  if (!opts.meta) history.replaceState(null, '', `#${playground.worldId}?seed=${seed}`);
+  if (opts.edits?.length) catchUp(opts.edits);
+  showAddress();
   news(opts.meta ? opts.meta.headline : (worldById(playground.worldId).headline || t('app.newNetwork')), true);
   for (const fn of playground.listeners) fn({ type: 'reset' });
+}
+
+// A shared world with changes (#588) opens as its author left it: just after the last change.
+function catchUp(edits) {
+  const w = playground.world, to = replay(edits, playground.worldId), end = edits.at(-1).t;
+  for (let at = 0; ; at = Math.min(end, at + SAMPLE_STEP)) {
+    to(w, at);
+    kitRec.tick(w);
+    for (const e of events(w.drainEvents())) handle(e, performance.now());
+    logItems = logItems.slice(-200);
+    if (at >= end) break;
+  }
+  anim.flights = []; anim.rings = []; anim.marks = [];
+  playground.edits = edits;
+  readFlows();
+  fillWatch();
+  toast(t('app.toast.changed', { n: edits.length, t: num(end, 0) }), 6000);
+}
+
+/** The player changed the free-play world: `e` (edits.js) is part of its link from now on. */
+function changed(e) {
+  if (playground.custom) return;
+  playground.edits = withEdit(playground.edits, e);
+  showAddress();
+  for (const fn of playground.listeners) fn({ type: 'edit' });
+}
+
+/** The changes for a link: '' for none, null when they are more than a link takes. */
+const linkEdits = () => (editsFit(playground.edits) ? editsText(playground.edits) : null);
+
+// The address and "Experiment with this world" follow the world; a level has its own address.
+function showAddress() {
+  const link = $('toExperiment'), x = linkEdits();
+  link.hidden = !!playground.custom;
+  if (playground.custom) return;
+  history.replaceState(null, '', `#${playground.worldId}?seed=${playground.seed}${x ? `&x=${x}` : ''}`);
+  link.href = experimentLink('', playground.seed);
+}
+
+/** Experiment mode on this world, its changes too: 20 seeds from `first`, `field` being its &p= and &v=, or '' to choose there. */
+function experimentLink(field, first) {
+  const x = linkEdits();
+  return `experiment.html#w=${playground.worldId}${field}&seeds=${first}-${first + 19}&t=${timeFor(playground.edits)}${x ? `&x=${x}` : ''}`;
+}
+
+/** Whether the link holds the world on screen; says so when it does not. */
+function linkWhole() {
+  const whole = !!playground.custom || linkEdits() !== null;
+  if (!whole) toast(t('app.toast.tooChanged', { n: EDIT_LIMITS.count, t: EDIT_LIMITS.time }), 6000);
+  return whole;
 }
 
 function readFlows() {
@@ -228,8 +282,9 @@ function news(text, force = false) {
 function addFlow(src, dst) {
   if (playground.flows.length >= MAX_FLOWS) { toast(t('app.maxFlows', { n: MAX_FLOWS })); return -1; }
   const w = playground.world;
-  const id = w.addFlow(src, dst, 2, w.now(), 1e9);
-  playground.edited = true;
+  const e = edit('f', w.now(), src, dst);
+  const id = applyEdit(w, playground.worldId, e);
+  changed(e);
   readFlows();
   const keep = playground.watch;
   fillWatch();
@@ -646,17 +701,6 @@ function inField(x, y) {
   return x >= 0 && y >= 0 && x <= R.meta.areaX && y <= R.meta.areaY;
 }
 
-function mobilityFor(world) {
-  // New nodes move like the world's own (ADR-0019: the scenario's mobility).
-  // The ad hoc world mixes walkers and phones that stay put; a phone the
-  // player places is a relay, so it stays where it was put.
-  switch (world) {
-    case 'fanet': return [2, 20, 0.85, 0, true];
-    case 'vanet': return [3, 10, 20, 0, false];
-    default: return null;
-  }
-}
-
 view.addEventListener('pointerdown', (ev) => {
   const w = playground.world;
   if (!w) return;
@@ -699,6 +743,7 @@ view.addEventListener('pointerdown', (ev) => {
       const l = R.hitLink(pos, w.links(), px, py);
       if (l) {
         w.cutIslLink(l[0], l[1]);
+        changed(edit('c', w.now(), l[0], l[1]));
         news(t('app.news.islCut', { a: l[0], b: l[1] }), true);
         for (const fn of playground.listeners) fn({ type: 'cut', a: l[0], b: l[1] });
       }
@@ -710,11 +755,9 @@ view.addEventListener('pointerdown', (ev) => {
     if (playground.worldId === 'satellite') { toast(t('app.toast.noBuildSat')); return; }
     if (!inField(x, y)) { toast(t('app.toast.buildInside')); return; }
     if (w.nodeCount() >= MAX_NODES) { toast(t('app.toast.maxNodes', { n: MAX_NODES })); return; }
-    const z = playground.worldId === 'fanet' ? 150 : 0;
-    const n = w.addNode(x, y, z);
-    playground.edited = true;
-    const m = mobilityFor(playground.worldId);
-    if (m) w.setMobility(n, ...m);
+    const e = edit('b', w.now(), x, y);
+    const n = applyEdit(w, playground.worldId, e);
+    changed(e);
     selectNode(n);
     news(t('app.news.built', { n }), true);
     return;
@@ -758,13 +801,20 @@ view.addEventListener('pointermove', (ev) => {
   const m = R.meta;
   const pos = w.positions();
   w.moveNode(drag.node, Math.max(0, Math.min(m.areaX, x)), Math.max(0, Math.min(m.areaY, y)), pos[4 * drag.node + 2]);
-  playground.edited = true;
+  drag.moved = true;
 });
+
+/** Node `i` was moved: where it is now. */
+function movedTo(i) {
+  const w = playground.world, pos = w.positions();
+  changed(edit('m', w.now(), i, pos[4 * i], pos[4 * i + 1]));
+}
 
 function endPointer(ev) {
   pointers.delete(ev.pointerId);
   if (pointers.size < 2) pinch = null;
   if (drag && drag.pan && drag.clickEmpty && !drag.moved) selectNode(-1);
+  if (drag && !drag.pan && drag.moved) movedTo(drag.node);
   drag = null;
 }
 view.addEventListener('pointerup', endPointer);
@@ -780,7 +830,7 @@ function toggleNode(i) {
   const w = playground.world;
   const up = w.positions()[4 * i + 3] > 0;
   w.setNodeUp(i, !up);
-  playground.edited = true;
+  changed(edit(up ? 'd' : 'u', w.now(), i));
   toast(t(up ? 'app.toast.switchedOff' : 'app.toast.switchedOn', { n: i }));
 }
 
@@ -798,6 +848,7 @@ mapEl.addEventListener('keydown', (ev) => {
     const d = Math.max(R.meta.areaX, R.meta.areaY) / 40;
     w.moveNode(i, Math.max(0, Math.min(R.meta.areaX, pos[4 * i] + step[0] * d)),
       Math.max(0, Math.min(R.meta.areaY, pos[4 * i + 1] + step[1] * d)), pos[4 * i + 2]);
+    movedTo(i);
   } else if (step) R.pan(-step[0] * 40, -step[1] * 40);
   else if (ev.key === 'Enter' && i >= 0 && playground.tool === 'flow') pickFlowEnd(i);
   else return;
@@ -854,7 +905,7 @@ function currentKit() {
   const m = playground.custom || worldById(playground.worldId);
   return buildKit(sceneFrom(w, kitRec, {
     worldId: playground.worldId, seed: playground.seed, title: m.title, results: m.results,
-    custom: !!playground.custom || playground.edited, ranges: playground.worldId === 'town' || playground.worldId === 'level',
+    custom: !!playground.custom || playground.edits.length > 0, ranges: playground.worldId === 'town' || playground.worldId === 'level',
     attrs: playground.bench ? playground.bench.line() : '',
   }));
 }
@@ -903,7 +954,9 @@ $('watch')?.addEventListener('change', (e) => setWatch(e.target.value));
 $('reset').addEventListener('click', () => (playground.custom && playground.restart ? playground.restart() : load(playground.worldId, playground.seed)));
 $('world').addEventListener('change', (e) => load(e.target.value, playground.seed));
 $('seed').addEventListener('change', (e) => load(playground.worldId, Math.max(1, Number(e.target.value) || 1)));
+$('toExperiment').addEventListener('click', (e) => { if (!linkWhole()) e.preventDefault(); });
 $('share').addEventListener('click', async () => {
+  if (!linkWhole()) return;
   try {
     await navigator.clipboard.writeText(location.href);
     toast(t('app.toast.copied'));
@@ -976,8 +1029,8 @@ function hub(fresh) {
 
 // --- boot ---------------------------------------------------------------------------------
 function parseHash() {
-  const m = /^#([a-z]+)(?:\?seed=(\d+))?/.exec(location.hash === '#play' || isCampaignHash(location.hash) ? '' : location.hash);
-  return m ? { world: m[1], seed: Number(m[2] || 1) } : { world: 'manet', seed: 1 };
+  const m = /^#([a-z]+)(?:\?seed=(\d+)(?:&x=([^&]*))?)?/.exec(location.hash === '#play' || isCampaignHash(location.hash) ? '' : location.hash);
+  return m ? { world: m[1], seed: Number(m[2] || 1), x: m[3] } : { world: 'manet', seed: 1 };
 }
 
 async function boot() {
@@ -1003,6 +1056,11 @@ async function boot() {
   const asked = location.hash;
   const h = parseHash();
   await load(h.world, h.seed);
+  if (h.x) {
+    const { edits, error } = parseEdits(h.x);
+    if (edits && editsApply(edits, playground.world, playground.worldId)) await load(h.world, h.seed, { edits });
+    else toast(t(`edits.${error || 'form'}`), 9000);
+  }
   buildLegend();  // again, now that the module can say whether it reports routes
   // No route to trace: its overlay switch and its counter leave the page.
   if (!traced()) for (const el of [$('ovRoute')?.closest('label'), $('stRoutes')]) if (el) el.hidden = true;
