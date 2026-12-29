@@ -1228,7 +1228,7 @@ for (const scheme of ['light', 'dark']) {
     // No recorded run measures this network: the card says so, with no number, and still names the paper (#101).
     await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
     const card = await p.locator('#campaign .evidence').textContent(), measured = card.split('Where the mechanism')[0];
-    if (!measured.includes('No recorded run') || /\d/.test(measured.replace('ns-3', '')) || !card.includes('doi.org/')) fail(`campaign 6.3: the card of a network nobody measured: ${card.slice(0, 300)}`);
+    if (!measured.includes('No recorded run') || /\d/.test(measured.replace('ns-3', '')) || !await p.locator(`#campaign .evidence a[href="${evidence.refs.DDG04.href}"]`).count()) fail(`campaign 6.3: the card of a network nobody measured: ${card.slice(0, 300)}`);
     else console.log('ok: level-end card — a network with no recorded run shows no number');
   }
   const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['6.3'] || 0);
