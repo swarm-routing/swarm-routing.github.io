@@ -257,8 +257,12 @@ def run(tokens: list[str], book: Book) -> str:
 
 
 def attributes(tag: str, book: Book, link) -> str:
-    """A tag with its shown attributes translated and its addresses turned by `link`."""
+    """A tag with its shown attributes translated and its addresses turned by `link`. A button or a link whose spoken
+    name stays English says so; on any other element `lang` would also mark the translated text inside it."""
     meta = tag.startswith("<meta") and any(f'="{n}"' in tag for n in TEXT_META)
+    name = re.match(r'(<(?:a|button)\b)(?![^>]*\slang=)[^>]*\saria-label="([^"]*)"', tag)
+    if name and book.plain(html.unescape(name.group(2))) is None:
+        tag = f'{name.group(1)} lang="en"{tag[name.end(1):]}'
 
     def one(m: re.Match) -> str:
         name, value = m.group(2), html.unescape(m.group(3))
@@ -478,6 +482,9 @@ def self_test() -> None:
     assert t('<svg class="colony x"><text y="1">Far</text></svg>') == '<svg class="colony x"><text lang="en" y="1">Far</text></svg>'
     # A page's title holds text only.
     assert t("<title>Home</title><title>Ants &amp; 2 bees</title>") == '<title>Início</title><title lang="en">Ants &amp; 2 bees</title>'
+    # So does a button's or a link's spoken name; a list keeps the page's language for what is in it.
+    assert t('<button type="button" aria-label="Far off">') == '<button lang="en" type="button" aria-label="Far off">'
+    assert t('<button aria-label="Home">') == '<button aria-label="Início">' and t('<nav aria-label="Far off">') == '<nav aria-label="Far off">'
     book.missing.clear()
     # No translation: the English, marked as such, and listed once.
     assert t("<li>Not yet</li><li>Not yet</li>") == '<li><span lang="en">Not yet</span></li>' * 2 and list(book.missing) == ["Not yet"]

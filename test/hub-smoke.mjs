@@ -815,12 +815,13 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
   await p.unroute('**/arena/find.js');
   const sent = [];
   p.on('request', (r) => { if (/pheromone/i.test(`${r.url()} ${r.postData() || ''}`)) sent.push(r.url()); });
-  for (const u of ['search/', '']) {
+  for (const u of ['search/', '', 'pt-BR/search/']) {
     await p.goto(base + u);
     await p.evaluate(() => { window.went = []; for (const f of ['pushState', 'replaceState']) { const was = history[f]; history[f] = function (...a) { window.went.push(String(a[2])); return was.apply(this, a); }; } });
     if (!u) await p.locator('.ahn-find').click();
     await p.locator('#find-q').pressSequentially('pheromone');
     const n = (await settled(p, 'pheromone')).length;
+    if (await p.locator('#find-list [role="group"]:not([lang="en"])').count()) fail(`search on /${u}: results, always English, without lang="en"`);
     const { went, layer } = await p.evaluate(() => ({ went: window.went, layer: JSON.stringify((window.dataLayer || []).map((x) => (x.length === undefined ? x : [...x]))) }));
     if (!n || p.url() !== base + u || went.length || sent.length || /pheromone/i.test(layer)) fail(`search on /${u}: ${n} groups; what was typed left the box: ${[p.url(), ...went, ...sent, layer].join(' ')}`);
     else console.log(`ok: search on /${u} — what is typed is in no address, request or dataLayer`);

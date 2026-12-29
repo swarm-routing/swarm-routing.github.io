@@ -82,7 +82,8 @@ function box(host, rank, each, opened = () => {}) {
     const groups = (books || []).map((b, i) => ({ b, i, hits: rank(b.docs, q, each) })).filter((g) => g.hits.length)
       .sort((x, y) => (y.i === 0) - (x.i === 0) || y.hits[0].score - x.hits[0].score);
     let n = 0;
-    list.replaceChildren(...groups.map(({ b, hits }) => el('div', { role: 'group', 'aria-label': b.name },
+    // Every index is English, whatever language the page around the box is in.
+    list.replaceChildren(...groups.map(({ b, hits }) => el('div', { role: 'group', lang: 'en', 'aria-label': b.name },
       el('p', { className: 'ahn-place-tag', 'aria-hidden': 'true' }, b.name),
       ...hits.map((h) => el('a', { id: `find-${n++}`, role: 'option', tabIndex: -1, 'aria-selected': 'false', href: new URL(b.at + h.location, SITE).href },
         el('b', {}, h.page && h.page !== h.title ? `${h.page} › ${h.title}` : h.title), el('small', {}, h.snippet))))));
