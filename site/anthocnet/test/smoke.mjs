@@ -1022,6 +1022,12 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   console.log('skip: docs/API not assembled (web/build-site.sh only); web/build-pages.sh adds them');
 }
 
+// What the card that ends a level reads (#101). The site's build always writes it
+// (tools/evidence.py); AntHocNet's own build of the game has none, and its card shows neither.
+const evidence = await fetch(base + 'evidence.json').then((r) => (r.ok ? r.json() : null));
+// A result as evidence.py writes it, with invented values: the card is tested whether or not a released run exists.
+const INVENTED = { run: '2000-01-01-invented', date: '2000-01-01', n: 7, reference: 'aodv', ns3: '0.0', commit: '0'.repeat(40), release: 'v0.0.0',
+  image: `sha256:${'0'.repeat(64)}`, metrics: { pdr: [1.5, -0.25, 3], delay99: [-1234.5, -2000, -469], nrl: [0, -0.1, 0.1] } };
 // 3c. The campaign (#566/#567/#569): the chapter map, a briefing, the Plan
 //     phase with the device dock, a run, and the debrief -- level 1.2 played to
 //     the end through the UI, with axe (serious/critical) on every screen, day
@@ -1081,9 +1087,10 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
 }
 
 for (const scheme of ['light', 'dark']) {
-  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme, serviceWorkers: 'block' });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
+  if (evidence) await p.route('**/evidence.json', (r) => r.fulfill({ json: { ...evidence, cells: { ...evidence.cells, 'grid-rwp': INVENTED } } }));
   await p.addInitScript(() => { try { localStorage.setItem('ahn-campaign-v1', JSON.stringify({ '1.1': 3 })); } catch { /* none */ } });
   await p.addInitScript({ content: axeSource });
   const axe = async (what) => {
@@ -1108,6 +1115,20 @@ for (const scheme of ['light', 'dark']) {
   await p.locator('#hud button', { hasText: 'Run' }).click();
   await p.evaluate(async () => { const { playground } = await import('./js/app.js'); playground.setSpeed(20); });
   await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 30000 }).catch(() => fail(`campaign (${scheme}): level 1.2 did not clear`));
+  if (evidence) {
+    // The card shows evidence.json's numbers (INVENTED's here), and each says where it is from (#101).
+    await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const card = await p.locator('#campaign').textContent();
+    const links = await p.locator('#campaign .evidence a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    const lost = ['delivered: +1.50 points (−0.25 to +3.00)', '−1,234.50 ms (−2,000.00 to −469.00)', 'packet: 0.00 (−0.10 to +0.10)', '7 seeds',
+      'ns-3 0.0, AntHocNet v0.0.0 (commit 0000000)'].filter((w) => !card.includes(w));
+    const from = [`https://github.com/${evidence.repo}/blob/${evidence.commit}/runs/${INVENTED.run}/manifest.json`, evidence.refs.DDG04.href].filter((h) => !links.includes(h));
+    if (lost.length || from.length) { bad++; fail(`campaign (${scheme}): the level-end card lacks ${[...lost, ...from].join(', ')}`); }
+    if (!await p.locator('#campaign a[href="experiment.html#w=manet&seeds=1-20"]').count()) { bad++; fail(`campaign (${scheme}): the level-end card has no way to Experiment mode`); }
+    const kit = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
+    await p.locator('#campaign button', { hasText: 'Take this scene to ns-3' }).click();
+    if (!/ns3\.zip$/.test((await kit)?.suggestedFilename() || '')) { bad++; fail(`campaign (${scheme}): the level-end card saves no ns-3 kit`); }
+  }
   bad += await axe('debrief');
   const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['1.2'] || 0);
   if (!stars) fail(`campaign (${scheme}): no stars recorded for 1.2`);
@@ -1233,6 +1254,13 @@ for (const scheme of ['light', 'dark']) {
     await p.waitForTimeout(100);
   }
   await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 60000 }).catch(() => fail('campaign 6.3: Fire front did not clear'));
+  if (evidence) {
+    // No recorded run measures this network: the card says so, with no number, and still names the paper (#101).
+    await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const card = await p.locator('#campaign .evidence').textContent(), measured = card.split('Where the mechanism')[0];
+    if (!measured.includes('No recorded run') || /\d/.test(measured.replace('ns-3', '')) || !await p.locator(`#campaign .evidence a[href="${evidence.refs.DDG04.href}"]`).count()) fail(`campaign 6.3: the card of a network nobody measured: ${card.slice(0, 300)}`);
+    else console.log('ok: level-end card — a network with no recorded run shows no number');
+  }
   const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['6.3'] || 0);
   if (fire[0] !== 4) fail(`campaign 6.3: expected the fire front as one 4-corner zone, got ${JSON.stringify(fire.slice(0, 3))}`);
   else if (errors.length) fail(`campaign 6.3: page errors: ${errors.join(' | ')}`);

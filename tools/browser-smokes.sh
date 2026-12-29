@@ -11,9 +11,9 @@
 #        run it where playwright-core and axe-core resolve (docs/development.md)
 set -euo pipefail
 
-# Without the docs the game's smoke skips their checks: here that is an error, so CI cannot skip them unseen.
-[[ $# == 1 && -f $1/index.html && -f $1/AntHocNet/docs/index.html && -f $1/AntHocNet/api/index.html ]] \
-  || { echo "usage: $0 <built site, with AntHocNet/ and its docs/ and api/>" >&2; exit 2; }
+# Without the docs, or evidence.json (#101), the game's smoke skips their checks: here that is an error, so CI cannot skip them unseen.
+[[ $# == 1 && -f $1/index.html && -f $1/AntHocNet/docs/index.html && -f $1/AntHocNet/api/index.html && -f $1/AntHocNet/evidence.json ]] \
+  || { echo "usage: $0 <built site, with AntHocNet/ and its docs/, api/ and evidence.json>" >&2; exit 2; }
 site=$(cd "$1" && pwd -P)
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
 

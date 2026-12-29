@@ -13,9 +13,9 @@ if (!root) { console.error('usage: levels.mjs <site-root>'); process.exit(2); }
 const url = (p) => pathToFileURL(path.resolve(root, p)).href;
 const { default: createAntHocNet } = await import(url('anthocnet.js'));
 const { LevelRun } = await import(url('js/campaign/engine.js'));
-const { LEVELS } = await import(url('js/campaign/levels.js'));
+const { LEVELS, TERMS } = await import(url('js/campaign/levels.js'));
 const { UPGRADES } = await import(url('js/campaign/upgrades.js'));
-const { useStrings } = await import(url('js/i18n.js'));
+const { useStrings, has } = await import(url('js/i18n.js'));
 useStrings(JSON.parse(fs.readFileSync(path.join(root, 'i18n/en.json'), 'utf8')));
 const M = await createAntHocNet();
 
@@ -96,6 +96,10 @@ for (const u of UPGRADES) {
     }
   };
   LEVELS.forEach((l) => collect(`level ${l.id}`, l));
+  // The terms on the card that ends a level (#101): each has words and a docs entry.
+  Object.entries(TERMS).forEach(([k, href]) => hrefs.set(href, (hrefs.get(href) || []).concat(`term ${k}`)));
+  const lost = LEVELS.flatMap((l) => (l.terms.length ? l.terms : ['none']).filter((k) => !TERMS[k] || !has(`term.${k}`)).map((k) => `${l.id}: ${k}`));
+  if (lost.length) { failed++; console.log(`FAIL: level term(s) with no docs entry or no words: ${lost.join(', ')}`); }
   MISSIONS.forEach((m) => collect(`drill ${m.id}`, m));
   const broken = [];
   for (const [href, where] of hrefs) {
