@@ -789,6 +789,49 @@ for (const scheme of ['light', 'dark']) {
   }
 }
 
+// 3a. The page stays still while it loads (#643): the start card is there from the first paint, inert until
+//     the game is ready, and a game that cannot start takes it away. CLS below 0.1 is "good" (web.dev/articles/cls).
+for (const [name, options] of [['phone', { viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true }],
+  ['phone, pt-BR', { viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true, locale: 'pt-BR' }],
+  ['desktop', { viewport: { width: 1350, height: 940 } }]]) {
+  const ctx = await browser.newContext({ ...options, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  let release;
+  const held = new Promise((ok) => { release = ok; });
+  await p.route(/\.wasm(\?|$)/, async (route) => { await held; await route.continue(); });
+  await p.addInitScript(() => {
+    window.__shift = 0;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await p.goto(base, { waitUntil: 'commit' });
+  await p.locator('#hubPlay').waitFor({ timeout: 10000 }).catch(() => fail(`loading (${name}): no start card before the core has loaded`));
+  await p.waitForTimeout(500);  // painted, and still waiting for the core
+  if (!await p.evaluate(() => document.getElementById('hub').inert)) fail(`loading (${name}): the start card's buttons look ready before they are`);
+  release();
+  await p.waitForFunction(() => document.activeElement?.id === 'hubPlay', null, { timeout: 15000 }).catch(() => fail(`loading (${name}): the start card never became ready`));
+  await p.waitForTimeout(1000);
+  const { shift, booting } = await p.evaluate(() => ({ shift: window.__shift, booting: document.body.classList.contains('booting') }));
+  if (booting) fail(`loading (${name}): the panels stay hidden`);
+  if (shift >= 0.1) fail(`loading (${name}): the page shifts by ${shift.toFixed(3)} while it loads`);
+  else console.log(`ok: loading (${name}) — start card from the first paint, layout shift ${shift.toFixed(3)}`);
+  await ctx.close();
+}
+for (const [what, file, message] of [
+  ['a core', /\.wasm(\?|$)/, 'Could not start the WebAssembly core'],
+  ['a script app.js imports', /\/js\/iso\.js(\?|$)/, 'The game did not load'],
+]) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  await p.route(file, (route) => route.abort());
+  await p.goto(base);
+  const told = await p.waitForFunction((m) => document.getElementById('news').innerText.includes(m), message, { timeout: 15000 }).then(() => true, () => false);
+  const left = await p.evaluate(() => [document.getElementById('hub').hidden || 'the start card', !document.body.classList.contains('booting') || 'hidden panels'].filter((x) => x !== true));
+  if (!told) fail(`loading: no message when ${what} does not load`);
+  if (left.length) fail(`loading: ${what} that does not load leaves ${left.join(' and ')}`);
+  if (told && !left.length) console.log(`ok: loading — ${what} that does not load takes the start card away from the message`);
+  await ctx.close();
+}
+
 // 3b. The site shell (#626/#627/#628/#629/#632).
 {
   const p = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -814,7 +857,7 @@ for (const scheme of ['light', 'dark']) {
   if (!/Colony Arena/.test(await p.title())) fail(`game title does not name the site: ${await p.title()}`);
   // The start card (#93): one Play button, focused, and one click from a first visit to a running level.
   if (await p.locator('#hub .hub-card').count() !== 1) fail('hub: the start card should be the only card');
-  // The card opens once the core has loaded, so wait for the focus rather than read it at once.
+  // The card works once the core has loaded, so wait for the focus rather than read it at once.
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'hubPlay', null, { timeout: 10000 })
     .catch(() => fail('hub: focus does not start on Play'));
   const teach = await p.locator('#hub [data-i18n-html="ui.hub.teach"]').evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 20 }));

@@ -207,6 +207,9 @@ body.hub-open .ahn-bar { z-index: 60; }
 /* One start card (#93): the title, one Play button, the other ways in below it. */
 .hub { display: grid; place-items: center; }
 .hub[hidden] { display: none; }
+/* Until the game is ready (#643): the card's buttons do nothing yet, and look it; the panels are still empty. */
+.hub[inert] button { opacity: 0.55; }
+body.booting .panels { visibility: hidden; }
 .hub-start { width: min(560px, 100%); text-align: center; padding: 28px 32px 22px; }
 .hub-start h1 { font-size: clamp(1.8rem, 4.6vw, 2.7rem); line-height: 1.08; margin: 8px 0 10px; text-wrap: balance; }
 .hub-start .hub-lede { font-size: 1.05rem; margin-bottom: 20px; }
