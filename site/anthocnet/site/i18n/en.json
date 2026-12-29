@@ -231,7 +231,7 @@
       "switchedOn": "Node {n} switched on.",
       "pressRun": "Press Run to start the level.",
       "changed": "This world was changed by a player: {n} changes, the last at {t} s.",
-      "tooChanged": "This world has more changes than a link holds (at most {n}, in the first {t} s), so the link was not made. Restart to begin again.",
+      "tooChanged": "This world's changes do not fit in a link (at most {count}, in the first {time} s and {chars} characters), so the link was not made. Restart to begin again.",
       "copied": "Link copied: same world, same seed, same run."
     },
     "legend": {
@@ -1531,7 +1531,7 @@
   },
   "edits": {
     "version": "These changes were made by a newer version of this site. Reload the page; here is the world without them.",
-    "size": "This link holds more changes than a world takes; here is the world without them.",
+    "size": "This link holds more than a link may (at most {count} changes, in the first {time} s and {chars} characters); here is the world without its changes.",
     "form": "This link's changes do not fit its world; here is the world without them."
   },
   "experiment": {

@@ -518,7 +518,7 @@ if (!meta) {
   // Why a link's changes (#588) cannot be made in its world; '' when they can.
   const changesRefused = async (world, x) => {
     const { edits, error } = changesFile.parseEdits(x);
-    if (error || !worldIds.includes(world)) return t(`edits.${error || 'form'}`);
+    if (error || !worldIds.includes(world)) return t(`edits.${error || 'form'}`, changesFile.EDIT_LIMITS);
     let w = null;
     try {
       w = new (await engine()).World(1, world);
