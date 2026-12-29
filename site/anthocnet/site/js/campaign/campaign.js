@@ -44,7 +44,7 @@ const starsEl = (n) => el('span', { class: 'stars', 'aria-label': t('missions.st
  */
 function evidence(lv) {
   const box = el('div', { class: 'evidence' });
-  const signed = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), 2);  // two digits, as the leaderboard
+  const signed = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), 2);  // evidence.py rounded it, as the leaderboard does
   fetch('evidence.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d) return;
     const { cell } = CHAPTERS.find((c) => c.n === lv.chapter), m = d.cells[cell], work = d.refs[lv.ref];
@@ -52,7 +52,7 @@ function evidence(lv) {
     box.append(el('h3', {}, t('campaign.measured')), ...(m ? [
       el('p', { class: 'small' }, t('campaign.measuredHow', { reference: m.reference.toUpperCase(), n: m.n, scenario: cell })),
       el('ul', {}, row('pdr', 'campaign.measuredPdr'), row('delay99', 'campaign.measuredDelay99'), row('nrl', 'campaign.measuredNrl')),
-      el('p', { class: 'small' }, t('campaign.measuredRun', { ns3: m.ns3, commit: m.commit.slice(0, 7), image: `${m.image.slice(0, 19)}…` }), ' ',
+      el('p', { class: 'small' }, t('campaign.measuredRun', { ns3: m.ns3, release: m.release, commit: m.commit.slice(0, 7), image: `${m.image.slice(0, 19)}…` }), ' ',
         el('a', { href: `https://github.com/${d.repo}/blob/${d.commit}/runs/${m.run}/manifest.json` }, m.run), '. ',
         el('a', { href: `../results/#${cell}-h` }, t('campaign.measuredSeeds') + ' →')),
     ] : [el('p', {}, t('campaign.measuredNone'))]),

@@ -1236,9 +1236,9 @@
     "measuredPdr": "Packets delivered: {x} points ({lo} to {hi}). Higher is better.",
     "measuredDelay99": "99th-percentile delay of the packets delivered: {x} ms ({lo} to {hi}). Lower is better.",
     "measuredNrl": "Routing packets per delivered packet: {x} ({lo} to {hi}). Lower is better.",
-    "measuredRun": "ns-3 {ns3}, AntHocNet at commit {commit}, image {image}, run",
+    "measuredRun": "ns-3 {ns3}, AntHocNet {release} (commit {commit}), image {image}, run",
     "measuredSeeds": "See every seed",
-    "measuredNone": "No recorded run measures AntHocNet on this network type yet, so there is no number to show.",
+    "measuredNone": "No recorded run measures a released AntHocNet on this network type yet, so there is no number to show.",
     "paperFrom": "Where the mechanism comes from",
     "toNs3": "Take this scene to ns-3",
     "toExperiment": "Test this network type over 20 seeds"

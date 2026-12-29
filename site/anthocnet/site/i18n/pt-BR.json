@@ -1236,9 +1236,9 @@
     "measuredPdr": "Pacotes entregues: {x} pontos ({lo} a {hi}). Maior é melhor.",
     "measuredDelay99": "Atraso no percentil 99 dos pacotes entregues: {x} ms ({lo} a {hi}). Menor é melhor.",
     "measuredNrl": "Pacotes de roteamento por pacote entregue: {x} ({lo} a {hi}). Menor é melhor.",
-    "measuredRun": "ns-3 {ns3}, AntHocNet no commit {commit}, imagem {image}, execução",
+    "measuredRun": "ns-3 {ns3}, AntHocNet {release} (commit {commit}), imagem {image}, execução",
     "measuredSeeds": "Ver cada semente",
-    "measuredNone": "Nenhuma execução registrada mede o AntHocNet neste tipo de rede ainda, então não há número para mostrar.",
+    "measuredNone": "Nenhuma execução registrada mede ainda uma versão lançada do AntHocNet neste tipo de rede, então não há número para mostrar.",
     "paperFrom": "De onde vem o mecanismo",
     "toNs3": "Levar esta cena ao ns-3",
     "toExperiment": "Testar este tipo de rede em 20 sementes"

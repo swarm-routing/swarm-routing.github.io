@@ -1017,6 +1017,9 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
 // What the card that ends a level reads (#101). The site's build always writes it
 // (tools/evidence.py); AntHocNet's own build of the game has none, and its card shows neither.
 const evidence = await fetch(base + 'evidence.json').then((r) => (r.ok ? r.json() : null));
+// A result as evidence.py writes it, with invented values: the card is tested whether or not a released run exists.
+const INVENTED = { run: '2000-01-01-invented', date: '2000-01-01', n: 7, reference: 'aodv', ns3: '0.0', commit: '0'.repeat(40), release: 'v0.0.0',
+  image: `sha256:${'0'.repeat(64)}`, metrics: { pdr: [1.5, -0.25, 3], delay99: [-1234.5, -2000, -469], nrl: [0, -0.1, 0.1] } };
 // 3c. The campaign (#566/#567/#569): the chapter map, a briefing, the Plan
 //     phase with the device dock, a run, and the debrief -- level 1.2 played to
 //     the end through the UI, with axe (serious/critical) on every screen, day
@@ -1056,9 +1059,10 @@ const evidence = await fetch(base + 'evidence.json').then((r) => (r.ok ? r.json(
 }
 
 for (const scheme of ['light', 'dark']) {
-  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme, serviceWorkers: 'block' });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
+  if (evidence) await p.route('**/evidence.json', (r) => r.fulfill({ json: { ...evidence, cells: { ...evidence.cells, 'grid-rwp': INVENTED } } }));
   await p.addInitScript(() => { try { localStorage.setItem('ahn-campaign-v1', JSON.stringify({ '1.1': 3 })); } catch { /* none */ } });
   await p.addInitScript({ content: axeSource });
   const axe = async (what) => {
@@ -1084,15 +1088,13 @@ for (const scheme of ['light', 'dark']) {
   await p.evaluate(async () => { const { playground } = await import('./js/app.js'); playground.setSpeed(20); });
   await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 30000 }).catch(() => fail(`campaign (${scheme}): level 1.2 did not clear`));
   if (evidence) {
-    // The card's numbers and paper are evidence.json's, and each says where it is from (#101).
-    const m = evidence.cells['grid-rwp'], two = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const one = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + two.format(Math.abs(x));
+    // The card shows evidence.json's numbers (INVENTED's here), and each says where it is from (#101).
     await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
     const card = await p.locator('#campaign').textContent();
     const links = await p.locator('#campaign .evidence a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    const want = m ? Object.values(m.metrics).flatMap(([x, lo, hi]) => [`: ${one(x)}`, `(${one(lo)} to ${one(hi)})`]) : ['No recorded run'];
-    const lost = want.filter((w) => !card.includes(w));
-    const from = [m && `https://github.com/${evidence.repo}/blob/${evidence.commit}/runs/${m.run}/manifest.json`, evidence.refs.DDG04.href].filter((h) => h && !links.includes(h));
+    const lost = ['delivered: +1.50 points (−0.25 to +3.00)', '−1,234.50 ms (−2,000.00 to −469.00)', 'packet: 0.00 (−0.10 to +0.10)', '7 seeds',
+      'ns-3 0.0, AntHocNet v0.0.0 (commit 0000000)'].filter((w) => !card.includes(w));
+    const from = [`https://github.com/${evidence.repo}/blob/${evidence.commit}/runs/${INVENTED.run}/manifest.json`, evidence.refs.DDG04.href].filter((h) => !links.includes(h));
     if (lost.length || from.length) { bad++; fail(`campaign (${scheme}): the level-end card lacks ${[...lost, ...from].join(', ')}`); }
     if (!await p.locator('#campaign a[href="experiment.html#w=manet&seeds=1-20"]').count()) { bad++; fail(`campaign (${scheme}): the level-end card has no way to Experiment mode`); }
     const kit = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);

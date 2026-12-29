@@ -185,15 +185,16 @@ computes about routes.
 
 The card that ends a level (swarm-routing/swarm-routing.github.io#101) also
 shows the terms a paper uses, what ns-3 measured for the chapter's network
-type, and the paper the mechanism comes from. In `levels.js`, `refOf`
-gives a level its key in AntHocNet's `docs/references.bib` and `LEVEL_TERMS`
-its terms (`TERMS`: their docs entries; words: `term.*` in i18n); a chapter's `cell` names the
-scenario of `swarm-routing/benchmarks` that stands for its network, or `null`.
-The site's `tools/evidence.py` turns them into `evidence.json` before the
-build, from `data/leaderboard.json` and the bib at the pin, and fails on a
-scenario or a key that does not exist. No number and no citation is typed. A
-network AntHocNet has no recorded run for says so and shows no number, and a
-build without the file (AntHocNet's own CI) shows neither part.
+type, and the paper the mechanism comes from. In `levels.js`, `refOf` gives a
+level its key in AntHocNet's `docs/references.bib` and `LEVEL_TERMS` its terms
+(`TERMS`: their docs entries; words: `term.*` in i18n); a chapter's `cell`
+names the scenario of `swarm-routing/benchmarks` that stands for its network,
+or `null`. The site's `tools/evidence.py` turns them into `evidence.json`
+before the build, from `data/leaderboard.json`, AntHocNet's release tags and
+the bib at the pin, and fails on a scenario or a key that does not exist. No
+number and no citation is typed. Only a run of a released AntHocNet counts: a
+network without one says so and shows no number, and a build without the file
+(AntHocNet's own CI) shows neither part.
 
 Device classes (`DEVICES` in the engine): phone 120 m and walks, laptop 180 m
 and moves now and then, desktop PC 250 m, rooftop router 300 m, repeater
