@@ -31,7 +31,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(ROOT, "site", "hub", "i18n", "pt-BR.json")
 SITE = "https://swarm-routing.github.io"
 LANG = "pt-BR"
-PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/")  # addresses under the site root; every other link leads to the English page
+PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/",
+         *(f"projects/{p}/" for p in ("AntHocNet", "ARA", "BeeAdHoc", "Termite", "HOPNET", "POSANT", "BeeSensor", "Q-Swarm")))  # addresses under the site root; every other link leads to the English page
 DUEL = ("duel/", "duel/compare/")  # only in a build with two protocols' play pages (tools/duel_page.py)
 
 TOKEN = re.compile(r"<!--.*?-->|<(script|style|pre|svg)\b.*?</\1>|<[^>]+>|[^<]+", re.DOTALL)
@@ -80,7 +81,7 @@ class Book:
         return got
 
     def look(self, key: str) -> str | None:
-        if key in self.names or not WORD.search(MARK.sub("", key)) or IDENT.fullmatch(key):
+        if re.sub(r"</?\d+/?>", "", key).strip() in self.names or not WORD.search(MARK.sub("", key)) or IDENT.fullmatch(key):
             return key
         if key in self.entries:
             self.used.add(key)

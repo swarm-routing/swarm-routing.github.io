@@ -129,7 +129,7 @@ async function axe(page) {
 }
 
 const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/', 'pt-BR/', 'pt-BR/pipeline/', 'pt-BR/search/', 'pt-BR/projects/', 'pt-BR/references/', 'pt-BR/images/',
-  'pt-BR/leaderboard/', 'pt-BR/results/'].concat(projects.map((p) => `projects/${p.id}/`));
+  'pt-BR/leaderboard/', 'pt-BR/results/', 'pt-BR/projects/AntHocNet/', 'pt-BR/projects/BeeSensor/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
