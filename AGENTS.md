@@ -44,7 +44,7 @@ tools/install-chromium.sh  CI's Chromium with its system packages: the pinned pl
 tools/stamp_build.py  the build marker (#28): stamps every page with the site commit; the live smoke requires it
 test/hub-smoke.mjs    the hub, /pipeline/ and every project space in Chromium, day and night, axe
 test/site-server.mjs  the local file server of the protocol and duel smokes and of Lighthouse: only files of the built site, by an index
-test/lighthouse.mjs   Lighthouse on five pages of a built site, phone and desktop (#36): a report in pages.yml's `Lighthouse (report)` job, never a gate; pinned in test/lighthouse/
+test/lighthouse.mjs   Lighthouse on five pages of a built site, phone and desktop (#36): pages.yml's `Lighthouse (report)` job, not a required check, fails past a limit of lighthouse-limits.mjs (#658); pinned in test/lighthouse/
 test/og-image.mjs     draws site/hub/og.png (the link-preview image) and icon-32.png from a built hub (#29); render_hub.py writes each page's head (canonical, Open Graph, icons, JSON-LD), /robots.txt, /sitemap.xml and /favicon.ico, and check_hub.py requires them
 .claude/skills/learn-site/  the procedure for the game: parity, smokes, README figures (moved from AntHocNet, #850)
 .claude/skills/release-sync/  works a `[release-sync] <repo> <tag>` issue: the hand-kept facts brought up to a release (#122)

@@ -3,12 +3,14 @@
 //
 // Lighthouse on five pages of the assembled site, phone and desktop (#36):
 // performance, accessibility, best practices and SEO, with the largest and
-// the shifted paint (LCP, CLS) and the bytes sent. A report, not a gate: a
-// low score never fails it, only a page Lighthouse could not measure does.
+// the shifted paint (LCP, CLS) and the bytes sent. A value past its limit
+// (lighthouse-limits.mjs, #658) or a page Lighthouse could not measure fails
+// it; its CI job is not a required check.
 //
 // The site is served here, compressed as GitHub Pages does. Google Tag
 // Manager is blocked, as in every smoke (#494), so its cost is not in the
-// numbers. The performance score depends on the machine: compare it only
+// numbers; so is GitHub's API, which the docs theme asks for the latest
+// release and which refuses a busy runner. The performance score depends on the machine: compare it only
 // with other runs of the same runner.
 //
 // Usage: node test/lighthouse.mjs <assembled-site-root> <report-dir>
@@ -22,11 +24,12 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { pastLimits } from './lighthouse-limits.mjs';
 import { serveSite } from './site-server.mjs';
 
 const PAGES = ['/', '/projects/AntHocNet/', '/pipeline/', '/AntHocNet/', '/AntHocNet/docs/'];
 const CATEGORIES = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
-const TAGS = ['*googletagmanager.com*', '*google-analytics.com*'];
+const BLOCKED = ['*googletagmanager.com*', '*google-analytics.com*', '*api.github.com*'];
 
 if (process.argv.length !== 4) {
   console.error('usage: lighthouse.mjs <site-root> <report-dir>');
@@ -77,7 +80,7 @@ for (const page of PAGES) {
     try {
       // A new browser each time: no cache or service worker left from the page before.
       chrome = await launch({ chromePath: browser, chromeFlags: ['--headless=new', '--no-sandbox'] });
-      const flags = { port: chrome.port, logLevel: 'error', onlyCategories: Object.keys(CATEGORIES), blockedUrlPatterns: TAGS };
+      const flags = { port: chrome.port, logLevel: 'error', onlyCategories: Object.keys(CATEGORIES), blockedUrlPatterns: BLOCKED };
       const { lhr } = await lighthouse(base + page, flags, device === 'desktop' ? desktopConfig : undefined);
       if (lhr.runtimeError) throw new Error(`${lhr.runtimeError.code}: ${lhr.runtimeError.message}`);
       version = lhr.lighthouseVersion;
@@ -109,12 +112,14 @@ server.closeAllConnections();
 fs.writeFileSync(path.join(out, 'scores.json'), JSON.stringify({ lighthouse: version, rows }, null, 1) + '\n');
 
 console.log(`## Lighthouse ${version}\n`);
-console.log('A report, not a gate (#36). Scores are out of 100; performance varies with the runner.\n');
+console.log('Scores are out of 100; performance varies with the runner.\n');
 console.log(`| Page | Device | ${Object.values(CATEGORIES).join(' | ')} | LCP | CLS | Sent | Points lost to |`);
 console.log('|---|---|--:|--:|--:|--:|--:|--:|--:|---|');
 for (const r of rows) {
   const lost = [...new Set(r.lost)].map((id) => `\`${id}\``).join(', ') || '-';
   console.log(`| \`${r.page}\` | ${r.device} | ${Object.keys(CATEGORIES).map((c) => r[c]).join(' | ')} | ${(r.lcp / 1000).toFixed(1)} s | ${r.cls.toFixed(3)} | ${Math.round(r.bytes / 1024)} KB | ${lost} |`);
 }
+const past = pastLimits(rows);
+for (const p of past) console.log(`\nPast its limit: ${p}`);
 for (const f of failed) console.log(`\nNot measured: ${f}`);
-process.exitCode = failed.length ? 1 : 0;
+process.exitCode = failed.length || past.length ? 1 : 0;
