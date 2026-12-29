@@ -121,6 +121,12 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
     python3 tools/project_docs.py "$name" "$ROOT/build/src/$name" "$(python3 tools/lock.py --file projects.lock "$name" commit)" \
       "$(python3 tools/lock.py --file projects.lock "$name" repo)" "$OUT"
   done
+  # The hub's own scripts without their comments, as the game's (#647): render_hub.py copies and hashes these. The hub
+  # alone (SKIP_ANTHOCNET=1) has no emsdk, so no terser, and serves them as they are written.
+  export ARENA_JS=$ROOT/build/arena-js
+  rm -rf "$ARENA_JS" && mkdir -p "$ARENA_JS"
+  cp site/hub/arena.js site/anthocnet/shell/{theme,shell,find}.js "$ARENA_JS/"
+  node site/anthocnet/tools/strip-comments.mjs "$ARENA_JS"
 fi
 
 # One token file for every style sheet of the site (#97), before anything is rendered with them.

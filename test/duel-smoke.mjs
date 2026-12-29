@@ -18,36 +18,21 @@
 // Usage: node test/duel-smoke.mjs <assembled-site-root>
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory.
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
+import { serveSite } from './site-server.mjs';
 
 if (!process.argv[2]) {
   console.error('usage: duel-smoke.mjs <site-root>   (with duel/index.html)');
   process.exit(2);
 }
-const root = path.resolve(process.argv[2]);
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-// The site's files, indexed once by their address: a request is a key into this index, never a path itself.
-const files = new Map();
-for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
-  if (e.isFile()) files.set('/' + path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'), path.join(e.parentPath, e.name));
-}
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-  if (p.endsWith('/')) p += 'index.html';
-  const f = files.get(p);
-  if (!f) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(res);
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}/duel/`;
+const { server, port } = await serveSite(path.resolve(process.argv[2]));
+const base = `http://127.0.0.1:${port}/duel/`;
 const got = await fetch(`${base}data.json`);  // what the page itself reads
 if (!got.ok) {
   console.error(`duel-smoke.mjs: no duel/data.json under ${process.argv[2]} (HTTP ${got.status})`);
@@ -130,7 +115,7 @@ if (DATA.protocols.length > 2) {
   const { ctx, p, errors } = await open({ viewport: { width: 1300, height: 950 } }, '#a=constructor&b=__proto__&w=toString');
   const got = await p.evaluate(() => [document.getElementById('duelA').value, document.getElementById('duelB').value]);
   if (got.join() !== `${A.name},${B.name}` || errors.length) fail(`unknown names in the hash: not the first two protocols, or ${errors.length} page errors`);
-  else console.log(`ok: duel with unknown names in the hash — ${A.name} and ${B.name}, as with none`);
+  else console.log('ok: duel with unknown names in the hash — the first two protocols, as with none');
   await ctx.close();
 }
 

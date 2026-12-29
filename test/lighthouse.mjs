@@ -17,12 +17,12 @@
 // Env:   CHROMIUM=/path/to/chrome (default: the Chrome chrome-launcher finds)
 // Needs: lighthouse and chrome-launcher resolvable from the working directory
 //        (test/lighthouse/package.json).
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { serveSite } from './site-server.mjs';
 
 const PAGES = ['/', '/projects/AntHocNet/', '/pipeline/', '/AntHocNet/', '/AntHocNet/docs/'];
 const CATEGORIES = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
@@ -49,26 +49,11 @@ const load = (name) => import(pathToFileURL(require.resolve(name)).href);
 const { default: lighthouse, desktopConfig, generateReport } = await load('lighthouse');
 const { launch, killAll } = await load('chrome-launcher');
 
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const packed = new Set(['.html', '.js', '.css', '.json', '.wasm', '.svg', '.xml', '.txt', '.webmanifest']);
-// The site's files, indexed once by their address: a request is a key into this index, never a path itself.
-const files = new Map();
-for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
-  if (e.isFile()) files.set('/' + path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'), path.join(e.parentPath, e.name));
-}
-const missing = PAGES.filter((p) => !files.has(p + 'index.html'));
-if (missing.length) {
-  console.error(`lighthouse.mjs: ${root} has no ${missing.join(', ')}: a full build is needed (tools/build-site.sh)`);
-  process.exit(2);
-}
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
-  if (p.endsWith('/')) p += 'index.html';
-  const f = files.get(p), ext = path.extname(p);
-  if (!f) { res.writeHead(404); res.end(); return; }
-  const head = { 'content-type': types[ext] || 'application/octet-stream', 'cache-control': 'max-age=600' };  // GitHub Pages' ten minutes
-  const body = fs.readFileSync(f);
-  if (packed.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+const { server, port, files } = await serveSite(root, (req, res, { address, file, type }) => {
+  const head = { 'content-type': type, 'cache-control': 'max-age=600' };  // GitHub Pages' ten minutes
+  const body = fs.readFileSync(file);
+  if (packed.has(path.extname(address)) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
     res.writeHead(200, { ...head, 'content-encoding': 'gzip', vary: 'accept-encoding' });
     res.end(zlib.gzipSync(body));
   } else {
@@ -76,8 +61,12 @@ const server = http.createServer((req, res) => {
     res.end(body);
   }
 });
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://localhost:${server.address().port}`;
+const missing = PAGES.filter((p) => !files.has(p + 'index.html'));
+if (missing.length) {
+  console.error(`lighthouse.mjs: ${root} has no ${missing.join(', ')}: a full build is needed (tools/build-site.sh)`);
+  process.exit(2);
+}
+const base = `http://localhost:${port}`;
 fs.mkdirSync(out, { recursive: true });
 
 const rows = [], failed = [];

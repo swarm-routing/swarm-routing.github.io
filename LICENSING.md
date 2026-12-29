@@ -17,7 +17,7 @@
 | `site/hopnet/` | HOPNET's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); HOPNET's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/hub/` | the Colony Arena hub: `projects.json`, styles, script | `GPL-2.0-only` |
 | `site/duel/` | Duel mode (#100): the page's script and styles | `GPL-2.0-only` |
-| `test/` | browser smokes: the hub and project spaces, and a protocol's play page; a protocol's module in Node (`protocol-module.mjs`); the Lighthouse report (`lighthouse.mjs`) | `GPL-2.0-only` |
+| `test/` | browser smokes: the hub and project spaces, and a protocol's play page; a protocol's module in Node (`protocol-module.mjs`); the Lighthouse report (`lighthouse.mjs`); their local file server (`site-server.mjs`) | `GPL-2.0-only` |
 | `test/lighthouse/` | the npm manifest and lockfile that pin the Lighthouse report's tools; the tools are installed from npm, never copied | `GPL-2.0-only` |
 | `docs/` | ADRs, the pipeline record, prototypes (`docs/prototypes/`: storyboards, not shipped) | `GPL-2.0-only` |
 | `.claude/skills/` | agent skills: procedures only, nothing shipped depends on them (golden rule 9) | `GPL-2.0-only` |
