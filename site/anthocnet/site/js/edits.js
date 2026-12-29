@@ -7,7 +7,8 @@
 //   1_b0,120.5,300_m12.34,7,40,80_d40,3
 //
 // The format's version, then one change each: its letter, the time (s, to
-// 0.01), then the places (m, to 0.1) or the numbers of the nodes.
+// 0.01), then the places (m, to 0.1) or the numbers of the nodes. A move in a
+// world with heights ends with the height the device was let go at.
 //
 // Nothing here routes: a change is what a player's hand did to the world.
 
@@ -20,9 +21,9 @@ export const EDIT_LIMITS = { count: 80, chars: 1600, time: 590 };
 /** What a world holds, in free play and from a link. */
 export const MAX_NODES = 80, MAX_FLOWS = 8;
 const FLOW_RATE = 2, FOREVER = 1e9;
-// Each change's values after its time: n a node, p a place in metres.
+// Each change's values after its time: n a node, p a place in metres. A move may have one more, its height.
 const SHAPE = { b: 'pp', m: 'npp', d: 'n', u: 'n', f: 'nn', c: 'nn' };
-const ITEM = /^([a-z])(\d{1,3}(?:\.\d{1,2})?)((?:,\d{1,8}(?:\.\d)?)+)$/;
+const ITEM = /^([a-z])(\d{1,3}(?:\.\d{1,2})?)((?:,-?\d{1,8}(?:\.\d)?)+)$/;
 
 /** One change as data, rounded to what the text holds: { op, t, v: [numbers] }. */
 export const edit = (op, t, ...v) => ({ op, t: Math.round(t * 100) / 100, v: v.map((x) => Math.round(x * 10) / 10) });
@@ -53,7 +54,8 @@ export function parseEdits(text) {
     const m = ITEM.exec(item), shape = m && Object.hasOwn(SHAPE, m[1]) && SHAPE[m[1]];
     if (!shape) return { error: 'form' };
     const t = Number(m[2]), v = m[3].slice(1).split(',').map(Number);
-    if (v.length !== shape.length || v.some((x, i) => shape[i] === 'n' && !Number.isInteger(x))) return { error: 'form' };
+    if (v.length !== shape.length && !(m[1] === 'm' && v.length === 4)) return { error: 'form' };
+    if (v.some((x, i) => (i < shape.length && x < 0) || (shape[i] === 'n' && !Number.isInteger(x)))) return { error: 'form' };
     if (t > EDIT_LIMITS.time || t < (edits.at(-1)?.t ?? 0)) return { error: 'form' };
     edits.push({ op: m[1], t, v });
   }
@@ -64,16 +66,21 @@ export function parseEdits(text) {
  *  named, every place on the field, no more devices and flows than free play allows. */
 export function editsApply(edits, w, worldId) {
   const sat = worldId === 'satellite', area = [w.areaX(), w.areaY()];
+  const [low, high] = sat ? [-area[0] / 2, area[0] / 2] : [0, w.areaZ()];  // satellites: around the Earth's centre
   let nodes = w.nodeCount(), flows = w.flowStats().length / 5;
   return edits.every(({ op, v }) => {
     const shape = SHAPE[op], places = v.filter((_, i) => shape[i] === 'p');
     if (v.some((x, i) => shape[i] === 'n' && x >= nodes) || places.some((x, i) => x > area[i])) return false;
+    if (op === 'm' && v.length === 4 && (v[3] < low || v[3] > high)) return false;
     if (shape === 'nn' && v[0] === v[1]) return false;
     if (op === 'b') return !sat && ++nodes <= MAX_NODES;
     if (op === 'f') return ++flows <= MAX_FLOWS;
     return op !== 'c' || sat;
   });
 }
+
+/** Whether a device was switched off on the way, however briefly. */
+export const turnsOff = (edits) => edits.some((e) => e.op === 'd');
 
 /** Makes one change in world `w`, now. Returns the new node's or flow's number, for one that adds. */
 export function applyEdit(w, worldId, { op, v }) {
@@ -83,7 +90,7 @@ export function applyEdit(w, worldId, { op, v }) {
     if (m) w.setMobility(n, ...m);
     return n;
   }
-  if (op === 'm') return w.moveNode(v[0], v[1], v[2], w.positions()[4 * v[0] + 2]);
+  if (op === 'm') return w.moveNode(v[0], v[1], v[2], v[3] ?? w.positions()[4 * v[0] + 2]);
   if (op === 'f') return w.addFlow(v[0], v[1], FLOW_RATE, w.now(), FOREVER);
   if (op === 'c') return w.cutIslLink(v[0], v[1]);
   return w.setNodeUp(v[0], op === 'u');
@@ -100,11 +107,14 @@ function mobilityFor(world) {
   }
 }
 
-/** World.advanceTo with these changes made on the way, each at its own time. */
+/** World.advanceTo with these changes made on the way, each at its own time; nothing happens between two of the same time. */
 export function replay(edits, worldId) {
   let k = 0;
   return (w, t) => {
-    for (; k < edits.length && edits[k].t <= t; k++) { w.advanceTo(edits[k].t); applyEdit(w, worldId, edits[k]); }
+    for (; k < edits.length && edits[k].t <= t; k++) {
+      if (edits[k].t > w.now()) w.advanceTo(edits[k].t);
+      applyEdit(w, worldId, edits[k]);
+    }
     w.advanceTo(t);
   };
 }

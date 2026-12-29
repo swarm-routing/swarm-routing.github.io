@@ -15,7 +15,7 @@ import { PROTOCOL, entries } from './protocol.js';
 import { trailEdges } from './trails.js';
 import { KitRecorder, SAMPLE_STEP, sceneFrom, buildKit, zip } from './kit.js';
 import {
-  MAX_NODES, MAX_FLOWS, EDIT_LIMITS, edit, withEdit, applyEdit, editsApply, editsFit, editsText, parseEdits, replay, timeFor,
+  MAX_NODES, MAX_FLOWS, EDIT_LIMITS, edit, withEdit, applyEdit, turnsOff, editsApply, editsFit, editsText, parseEdits, replay, timeFor,
 } from './edits.js';
 import { initBar, initSearch } from '../shell/shell.js';
 import { openReader, interceptDocsLinks } from './reader.js';
@@ -710,7 +710,7 @@ view.addEventListener('pointerdown', (ev) => {
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: R.zoom };
-    drag = null;
+    endDrag();
     return;
   }
   const pos = w.positions();
@@ -804,18 +804,23 @@ view.addEventListener('pointermove', (ev) => {
   drag.moved = true;
 });
 
-/** Node `i` was moved: where it is now. */
+/** Node `i` was moved: where it is now, with its height where there are heights. */
 function movedTo(i) {
-  const w = playground.world, pos = w.positions();
-  changed(edit('m', w.now(), i, pos[4 * i], pos[4 * i + 1]));
+  const w = playground.world, pos = w.positions(), z = pos[4 * i + 2];
+  changed(edit('m', w.now(), i, pos[4 * i], pos[4 * i + 1], ...(z ? [z] : [])));
+}
+
+/** The drag is over: let go, or a second finger came down. */
+function endDrag() {
+  if (drag && !drag.pan && drag.moved) movedTo(drag.node);
+  drag = null;
 }
 
 function endPointer(ev) {
   pointers.delete(ev.pointerId);
   if (pointers.size < 2) pinch = null;
   if (drag && drag.pan && drag.clickEmpty && !drag.moved) selectNode(-1);
-  if (drag && !drag.pan && drag.moved) movedTo(drag.node);
-  drag = null;
+  endDrag();
 }
 view.addEventListener('pointerup', endPointer);
 view.addEventListener('pointercancel', endPointer);
@@ -906,7 +911,7 @@ function currentKit() {
   return buildKit(sceneFrom(w, kitRec, {
     worldId: playground.worldId, seed: playground.seed, title: m.title, results: m.results,
     custom: !!playground.custom || playground.edits.length > 0, ranges: playground.worldId === 'town' || playground.worldId === 'level',
-    attrs: playground.bench ? playground.bench.line() : '',
+    attrs: playground.bench ? playground.bench.line() : '', off: turnsOff(playground.edits),
   }));
 }
 $('kitExport')?.addEventListener('click', () => {
@@ -1029,8 +1034,10 @@ function hub(fresh) {
 
 // --- boot ---------------------------------------------------------------------------------
 function parseHash() {
-  const m = /^#([a-z]+)(?:\?seed=(\d+)(?:&x=([^&]*))?)?/.exec(location.hash === '#play' || isCampaignHash(location.hash) ? '' : location.hash);
-  return m ? { world: m[1], seed: Number(m[2] || 1), x: m[3] } : { world: 'manet', seed: 1 };
+  const m = /^#([a-z]+)(?:\?(.*))?/.exec(location.hash === '#play' || isCampaignHash(location.hash) ? '' : location.hash);
+  if (!m) return { world: 'manet', seed: 1 };
+  const q = new URLSearchParams(m[2]);
+  return { world: m[1], seed: Number(/^\d+/.exec(q.get('seed') ?? '')?.[0] || 1), x: q.get('x') };
 }
 
 async function boot() {
@@ -1058,7 +1065,8 @@ async function boot() {
   await load(h.world, h.seed);
   if (h.x) {
     const { edits, error } = parseEdits(h.x);
-    if (edits && editsApply(edits, playground.world, playground.worldId)) await load(h.world, h.seed, { edits });
+    // A world this page does not have was replaced by another: the changes are not for that one.
+    if (edits && playground.worldId === h.world && editsApply(edits, playground.world, playground.worldId)) await load(h.world, h.seed, { edits });
     else toast(t(`edits.${error || 'form'}`), 9000);
   }
   buildLegend();  // again, now that the module can say whether it reports routes
