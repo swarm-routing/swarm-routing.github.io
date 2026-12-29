@@ -716,11 +716,14 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     const { t, num } = await import('./js/i18n.js');
     const all = (kind, vars) => [t(`app.news.${kind}`, vars)].flat();
     const news = document.getElementById('news'), lines = [];
-    const wordings = new Map(); // a line -> its event kind
-    // The page tells an event before it hands it to these listeners: a line counts only for the event it came with.
-    const expect = (kind, vars) => { for (const line of all(kind, vars)) if (line === news.textContent) wordings.set(line, kind); };
+    const proven = new Map(); // a line as shown (its text node: the same words again are a new one) -> its event kind
+    // The page tells an event, then hands it to these listeners: only a line new at this very event is proven by it.
+    let seen = news.firstChild, shown = null;
+    const expect = (kind, vars) => { if (shown && all(kind, vars).includes(shown.data)) proven.set(shown, kind); };
     g.on((e) => {
       const n = e.node;
+      shown = news.firstChild === seen ? null : news.firstChild;
+      seen = news.firstChild;
       if (e.kind === Ev.TxAnt && e.a === AntType.LinkFail && e.peer < 0) expect('linkfail', { n });
       if (e.kind === Ev.Deliver) { expect('firstDelivery', { id: e.a, n, ms: num(e.v * 1000) }); expect('delivered', { n: num(g.stats.delivered) }); }
       if (e.kind === Ev.Drop) expect('drop', { n, why: t(DropReason[e.peer] || 'engine.drop.other') });
@@ -728,10 +731,10 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       if (e.kind === Ev.NodeDown) expect('down', { n });
       if (e.kind === Ev.NodeUp) expect('up', { n });
     });
-    new MutationObserver(() => lines.push([performance.now(), news.textContent])).observe(news, { childList: true });
+    new MutationObserver((list) => { for (const m of list) for (const node of m.addedNodes) lines.push([performance.now(), node]); }).observe(news, { childList: true });
     for (const id of ['logHello', 'logData', 'logAnts', 'logRoutes']) document.getElementById(id).checked = id === 'logRoutes';
     const logged = [];  // the page keeps only the latest entries of its log
-    new MutationObserver((list) => { for (const m of list) for (const li of m.addedNodes) logged.push(li.textContent); }).observe(document.getElementById('log'), { childList: true });
+    new MutationObserver((list) => { for (const m of list) for (const li of m.addedNodes) logged.push([performance.now(), li.textContent]); }).observe(document.getElementById('log'), { childList: true });
     const R = g.renderer, marks = {}, misplaced = [];
     const draw = R.drawMark;
     R.drawMark = function (at, m) {
@@ -756,18 +759,20 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       const from = lines.length, drain = g.world.drainEvents;
       g.world.drainEvents = function () { g.world.drainEvents = drain; return [...drain.call(this), g.world.now(), code, node, peer, a, b, 0.01]; };
       await wait(150);
-      if (kind && !lines.slice(from).some(([, line]) => wordings.get(line) === kind)) silent.push(kind);
+      if (kind && !lines.slice(from).some(([, line]) => proven.get(line) === kind)) silent.push(kind);
     };
     await tell('firstDelivery', Ev.Deliver, 5, 4, 77);
     g.stats.delivered = 249; await tell('delivered', Ev.Deliver, 5, 4, 77);
     await tell('drop', Ev.Drop, 6, 1);
     await tell('txfail', Ev.TxFail, 7, 8);
     await tell('linkfail', Ev.TxAnt, 9, -1, AntType.LinkFail, Dir.Forward);
-    await tell(null, Ev.TxAnt, 10, -1, AntType.Hello, Dir.Forward);  // no news: a line here would be a wrong one below
-    // A route switch: the log has the same flow and the same whole path.
-    for (const entry of logged) {
+    // Hellos of the same node, one per wording, are no news: a line here would be a wrong one below.
+    for (let i = 0; i < 3; i++) await tell(null, Ev.TxAnt, 9, -1, AntType.Hello, Dir.Forward);
+    // A route switch: logged in the same breath, with the same flow and the same whole path.
+    for (const [at, entry] of logged) {
       const m = /Flow (\d+)'s strongest trail switched: now (n\d+(?: → n\d+)*) \((\d+) hops\)/.exec(entry);
-      if (m) for (const line of all('routeSwitch', { id: m[1], path: m[2], hops: m[3] })) wordings.set(line, 'routeSwitch');
+      const same = m && all('routeSwitch', { id: m[1], path: m[2], hops: m[3] });
+      if (same) for (const [t0, line] of lines) if (Math.abs(t0 - at) < 100 && same.includes(line.data)) proven.set(line, 'routeSwitch');
     }
     // What one mark draws, early and late in its life.
     const shapes = (fx, progress) => {
@@ -781,7 +786,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       still[fx] = shapes(fx, 0.1) === shapes(fx, 0.7);
       signs[fx] = JSON.parse(shapes(fx, 0.1)).find(([k]) => k === 'fillText')?.[1] || '';
     }
-    const told = lines.map(([at, line]) => [at, line, wordings.get(line)]);
+    const told = lines.map(([at, line]) => [at, line.data, proven.get(line)]);
     const wrong = told.filter(([, , kind]) => !kind).map((x) => x[1]);
     const fast = told.filter(([at, , kind], i) => kind && told.slice(0, i).some(([a, , k]) => k === kind && at - a < 3900)).map((x) => x[1]);
     return { marks, misplaced, still, signs, wrong, fast, silent, kinds: [...new Set(told.map((x) => x[2]))], live: news.getAttribute('aria-live') };
