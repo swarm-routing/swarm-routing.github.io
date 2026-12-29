@@ -1229,7 +1229,30 @@
     "upgradeHelps": "rende no capítulo {chapters}",
     "upgradesNote": "Ligada só nesta fase. As estrelas contam do mesmo jeito, com ou sem.",
     "upgradesOn": "Melhorias ligadas: {list}.",
-    "upgradeEarned": "Melhoria conquistada: {name}."
+    "upgradeEarned": "Melhoria conquistada: {name}.",
+    "inPapers": "Nas palavras de um artigo:",
+    "measured": "O que o ns-3 mediu para este tipo de rede",
+    "measuredHow": "AntHocNet menos o {reference} do próprio ns-3, na média de {n} sementes que os dois rodaram, no cenário {scenario}. Entre parênteses, o intervalo de 95%.",
+    "measuredPdr": "Pacotes entregues: {x} pontos ({lo} a {hi}). Maior é melhor.",
+    "measuredDelay99": "Atraso no percentil 99 dos pacotes entregues: {x} ms ({lo} a {hi}). Menor é melhor.",
+    "measuredNrl": "Pacotes de roteamento por pacote entregue: {x} ({lo} a {hi}). Menor é melhor.",
+    "measuredRun": "ns-3 {ns3}, AntHocNet no commit {commit}, imagem {image}, execução",
+    "measuredSeeds": "Ver cada semente",
+    "measuredNone": "Nenhuma execução registrada mede o AntHocNet neste tipo de rede ainda, então não há número para mostrar.",
+    "paperFrom": "De onde vem o mecanismo",
+    "toNs3": "Levar esta cena ao ns-3",
+    "toExperiment": "Testar este tipo de rede em 20 sementes"
+  },
+  "term": {
+    "hello": "mensagens hello",
+    "reactive": "formigas reativas de ida e de volta",
+    "proactive": "formigas proativas de ida",
+    "repair": "reparo local de rotas",
+    "pheromone": "feromônio",
+    "stochastic": "roteamento estocástico dos dados",
+    "multipath": "roteamento por múltiplos caminhos",
+    "nrl": "carga de roteamento normalizada (NRL)",
+    "regimes": "regimes de rede"
   },
   "reader": {
     "title": "Guia de campo",

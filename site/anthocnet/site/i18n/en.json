@@ -1229,7 +1229,30 @@
     "upgradeHelps": "pays off in chapter {chapters}",
     "upgradesNote": "Switched on for this level only. Stars are scored the same way with or without.",
     "upgradesOn": "Upgrades on: {list}.",
-    "upgradeEarned": "Upgrade earned: {name}."
+    "upgradeEarned": "Upgrade earned: {name}.",
+    "inPapers": "In a paper's words:",
+    "measured": "What ns-3 measured for this network type",
+    "measuredHow": "AntHocNet minus ns-3's own {reference}, averaged over {n} seeds that both ran, in the scenario {scenario}. In parentheses, the 95% interval.",
+    "measuredPdr": "Packets delivered: {x} points ({lo} to {hi}). Higher is better.",
+    "measuredDelay99": "99th-percentile delay of the packets delivered: {x} ms ({lo} to {hi}). Lower is better.",
+    "measuredNrl": "Routing packets per delivered packet: {x} ({lo} to {hi}). Lower is better.",
+    "measuredRun": "ns-3 {ns3}, AntHocNet at commit {commit}, image {image}, run",
+    "measuredSeeds": "See every seed",
+    "measuredNone": "No recorded run measures AntHocNet on this network type yet, so there is no number to show.",
+    "paperFrom": "Where the mechanism comes from",
+    "toNs3": "Take this scene to ns-3",
+    "toExperiment": "Test this network type over 20 seeds"
+  },
+  "term": {
+    "hello": "hello messages",
+    "reactive": "reactive forward and backward ants",
+    "proactive": "proactive forward ants",
+    "repair": "local route repair",
+    "pheromone": "pheromone",
+    "stochastic": "stochastic data routing",
+    "multipath": "multipath routing",
+    "nrl": "normalized routing load (NRL)",
+    "regimes": "network regimes"
   },
   "reader": {
     "title": "Field guide",

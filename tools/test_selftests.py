@@ -36,6 +36,7 @@ TOOLS = [
     "project_api.py",
     "project_docs.py",
     "duel_page.py",
+    "evidence.py",
     "check_tokens.py",
     "check_image_refs.py",
 ]

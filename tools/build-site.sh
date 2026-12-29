@@ -78,6 +78,8 @@ if [ "${SKIP_ANTHOCNET:-0}" != 1 ]; then
   rm -rf "$src/web" "$src/sim"
   cp -r site/anthocnet "$src/web"
   cp -r site/sim "$src/sim"
+  # The measured result and the paper on the card that ends a level (#101).
+  python3 tools/evidence.py "$src"
   (cd "$src" && web/build-pages.sh "$OUT/AntHocNet")
   python3 "$src/tools/checks/check-site.py" "$OUT/AntHocNet"
   # Class docs (#334) and docs/ (#437): every other pinned C++ project's Doxygen

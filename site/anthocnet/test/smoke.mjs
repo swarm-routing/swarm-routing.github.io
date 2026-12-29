@@ -1014,6 +1014,10 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
   console.log('skip: docs/API not assembled (web/build-site.sh only); web/build-pages.sh adds them');
 }
 
+// What the card that ends a level reads (#101). The site's build always writes it
+// (tools/evidence.py); AntHocNet's own build of the game has none, and its card shows neither.
+const evidenceFile = path.join(root, 'evidence.json');
+const evidence = fs.existsSync(evidenceFile) ? JSON.parse(fs.readFileSync(evidenceFile, 'utf8')) : null;
 // 3c. The campaign (#566/#567/#569): the chapter map, a briefing, the Plan
 //     phase with the device dock, a run, and the debrief -- level 1.2 played to
 //     the end through the UI, with axe (serious/critical) on every screen, day
@@ -1080,6 +1084,22 @@ for (const scheme of ['light', 'dark']) {
   await p.locator('#hud button', { hasText: 'Run' }).click();
   await p.evaluate(async () => { const { playground } = await import('./js/app.js'); playground.setSpeed(20); });
   await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 30000 }).catch(() => fail(`campaign (${scheme}): level 1.2 did not clear`));
+  if (evidence) {
+    // The card's numbers and paper are evidence.json's, and each says where it is from (#101).
+    const m = evidence.cells['grid-rwp'], two = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const one = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + two.format(Math.abs(x));
+    await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const card = await p.locator('#campaign').textContent();
+    const links = await p.locator('#campaign .evidence a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    const want = m ? Object.values(m.metrics).flatMap(([x, lo, hi]) => [`: ${one(x)}`, `(${one(lo)} to ${one(hi)})`]) : ['No recorded run'];
+    const lost = want.filter((w) => !card.includes(w));
+    const from = [m && `https://github.com/${evidence.repo}/blob/${evidence.commit}/runs/${m.run}/manifest.json`, evidence.refs.DDG04.href].filter((h) => h && !links.includes(h));
+    if (lost.length || from.length) { bad++; fail(`campaign (${scheme}): the level-end card lacks ${[...lost, ...from].join(', ')}`); }
+    if (!await p.locator('#campaign a[href="experiment.html#w=manet&seeds=1-20"]').count()) { bad++; fail(`campaign (${scheme}): the level-end card has no way to Experiment mode`); }
+    const kit = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
+    await p.locator('#campaign button', { hasText: 'Take this scene to ns-3' }).click();
+    if (!/ns3\.zip$/.test((await kit)?.suggestedFilename() || '')) { bad++; fail(`campaign (${scheme}): the level-end card saves no ns-3 kit`); }
+  }
   bad += await axe('debrief');
   const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['1.2'] || 0);
   if (!stars) fail(`campaign (${scheme}): no stars recorded for 1.2`);
@@ -1205,6 +1225,13 @@ for (const scheme of ['light', 'dark']) {
     await p.waitForTimeout(100);
   }
   await p.locator('#campTitle', { hasText: 'cleared' }).waitFor({ timeout: 60000 }).catch(() => fail('campaign 6.3: Fire front did not clear'));
+  if (evidence) {
+    // No recorded run measures this network: the card says so, with no number, and still names the paper (#101).
+    await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const card = await p.locator('#campaign .evidence').textContent(), measured = card.split('Where the mechanism')[0];
+    if (!measured.includes('No recorded run') || /\d/.test(measured.replace('ns-3', '')) || !card.includes('doi.org/')) fail(`campaign 6.3: the card of a network nobody measured: ${card.slice(0, 300)}`);
+    else console.log('ok: level-end card — a network with no recorded run shows no number');
+  }
   const stars = await p.evaluate(() => (JSON.parse(localStorage.getItem('ahn-progress-v2') || '{}').levels || {})['6.3'] || 0);
   if (fire[0] !== 4) fail(`campaign 6.3: expected the fire front as one 4-corner zone, got ${JSON.stringify(fire.slice(0, 3))}`);
   else if (errors.length) fail(`campaign 6.3: page errors: ${errors.join(' | ')}`);

@@ -83,6 +83,7 @@ jobs:
           python3 tools/project_api.py --self-test
           python3 tools/project_docs.py --self-test
           python3 tools/duel_page.py --self-test
+          python3 tools/evidence.py --self-test
           python3 site/anthocnet/shell/inject.py --self-test
           node test/shell-search.test.mjs   # the search decodes in script, never through the DOM (#247)
           python3 tools/check_tokens.py --self-test

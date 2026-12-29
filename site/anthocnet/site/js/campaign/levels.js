@@ -14,22 +14,26 @@ const PT = 'api/classanthocnet_1_1core_1_1PheromoneTable.html';
 
 // Words live in i18n/<lang>.json (#622): chapter.<n> and level.<id with _>;
 // a quiz is level.<id>.quiz<k>; prose link labels are doc.* keys.
+// The card that ends a level (#101) reads `cell`, the scenario of
+// swarm-routing/benchmarks that stands for the chapter's network, null where
+// none is recorded, and `world`, the free-play world of its kind, for
+// Experiment mode.
 export const CHAPTERS = [
-  { n: 1,
+  { n: 1, cell: 'grid-rwp', world: 'manet',
     results: { href: RES + 'grid/' } },
-  { n: 2,
+  { n: 2, cell: 'static-mesh', world: 'mesh',
     results: { href: RES + 'static-mesh/' } },
-  { n: 3,
+  { n: 3, cell: null, world: 'vanet',
     results: { href: RES + 'scenarios/vanet/' } },
-  { n: 4,
+  { n: 4, cell: 'fanet-main', world: 'fanet',
     results: { href: RES + 'scenarios/fanet/' } },
-  { n: 5,
+  { n: 5, cell: null, world: 'satellite',
     results: { href: RES + 'satellite/leo-walker/' } },
-  { n: 6,
+  { n: 6, cell: null,
     results: { href: RES + 'scenarios/disaster/' } },
-  { n: 7,
+  { n: 7, cell: null,
     results: { href: RES + 'scenarios/disaster/#the-tactical-narrowband-cell-deferred' } },
-  { n: 8,
+  { n: 8, cell: null,
     results: { href: RES + 'satellite/sagin/' } },
 ].map((c) => {
   localized(c, `chapter.${c.n}`, ['title', 'family', 'blurb']);
@@ -70,6 +74,60 @@ const towns = () => [{ class: 'radio', lat: 10.03, lon: 43 }, { class: 'radio', 
 const teams = () => [0, 1, 2].map((k) => rescuer(WEST, k, 1 + 0.1 * k))
   .concat([0, 1, 2].map((k) => rescuer(EAST, k, 1 + 0.1 * k)));
 const station = (lat, lon) => ({ class: 'station', lat, lon });
+
+// The words a paper uses for what a level shows, and where the docs explain
+// them (names: term.* in i18n).
+export const TERMS = {
+  hello: DOC + 'ant-colony-routing/#pheromone-diffusion-virtual-pheromone',
+  reactive: DOC + 'ant-types/#3-lifecycle-reactive-route-setup',
+  proactive: DOC + 'ant-types/#4-lifecycle-proactive-maintenance-and-diffusion',
+  repair: DOC + 'ant-types/#5-lifecycle-failure-repair-and-the-death-notice',
+  pheromone: DOC + 'ant-colony-routing/#how-a-paths-quality-becomes-pheromone-the-metric',
+  stochastic: DOC + 'ant-colony-routing/#stochastic-data-routing-and-the-two-betas',
+  multipath: DOC + 'ant-colony-routing/#reactive-route-setup-on-demand',
+  nrl: RES + 'metrics/',
+  regimes: DOC + 'network-regimes/',
+};
+// Each level: the work its mechanism comes from, a key of AntHocNet's
+// docs/references.bib, then its terms (#101). The 2004 paper has the ants, the
+// hellos and the repair; the thesis has the exponent of 20 and the routing
+// overhead, which the paper does not measure (AntHocNet docs/fidelity.md).
+// The site's tools/evidence.py fails the build on a key the bib does not have.
+const PAPER = 'DDG04', THESIS = 'ducatelle2007';
+const EVIDENCE = {
+  '1.1': [PAPER, 'hello', 'pheromone'],
+  '1.2': [PAPER, 'reactive', 'pheromone'],
+  '1.3': [THESIS, 'stochastic', 'multipath'],
+  '1.4': [PAPER, 'proactive', 'pheromone'],
+  '1.5': [PAPER, 'multipath', 'repair'],
+  '1.6': [THESIS, 'nrl', 'hello'],
+  '2.1': [PAPER, 'reactive', 'pheromone'],
+  '2.2': [PAPER, 'proactive', 'nrl'],
+  '2.3': [PAPER, 'repair', 'multipath'],
+  '2.4': [THESIS, 'nrl', 'multipath'],
+  '3.1': [PAPER, 'repair', 'regimes'],
+  '3.2': [PAPER, 'hello', 'regimes'],
+  '3.3': [PAPER, 'hello', 'regimes'],
+  '3.4': [PAPER, 'repair', 'reactive'],
+  '4.1': [PAPER, 'hello', 'regimes'],
+  '4.2': [PAPER, 'repair', 'regimes'],
+  '4.3': [PAPER, 'repair', 'reactive'],
+  '4.4': [PAPER, 'hello', 'repair'],
+  '5.1': [PAPER, 'repair', 'regimes'],
+  '5.2': [PAPER, 'pheromone', 'regimes'],
+  '5.3': [PAPER, 'repair', 'multipath'],
+  '5.4': [PAPER, 'repair', 'regimes'],
+  '5.5': [PAPER, 'multipath', 'regimes'],
+  '6.1': [PAPER, 'reactive', 'hello'],
+  '6.2': [PAPER, 'repair', 'multipath'],
+  '6.3': [PAPER, 'proactive', 'multipath'],
+  '7.1': [THESIS, 'nrl', 'hello'],
+  '7.2': [PAPER, 'repair', 'reactive'],
+  '7.3': [PAPER, 'hello', 'regimes'],
+  '8.1': [PAPER, 'pheromone', 'reactive'],
+  '8.2': [PAPER, 'proactive', 'pheromone'],
+  '8.3': [PAPER, 'repair', 'proactive'],
+};
 
 export const LEVELS = [
   // --- Chapter 1: Ad hoc town (MANET) ------------------------------------------
@@ -578,6 +636,7 @@ export const LEVELS = [
     par: [{ class: 'haps', x: 54, y: 10 }],
   },
 ].map((l) => {
+  [l.ref, ...l.terms] = EVIDENCE[l.id];
   const key = `level.${l.id.replace('.', '_')}`;
   localized(l, key, ['title', 'mechanism', 'story', 'hints']);
   Object.defineProperty(l.debrief, 'text', { get: () => t(`${key}.debrief`), enumerable: true });

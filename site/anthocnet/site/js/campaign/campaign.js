@@ -6,7 +6,7 @@
 // the sandbox uses -- with a Plan phase in which the world is built but not
 // yet running.
 import { DEVICES, LevelRun, loadProgress, recordStars, isUnlocked, STEP } from './engine.js';
-import { CHAPTERS, LEVELS, levelById } from './levels.js';
+import { CHAPTERS, LEVELS, TERMS, levelById } from './levels.js';
 import { UPGRADES, upgradesFor, loadChoices, saveChoice, upgradeName } from './upgrades.js';
 import { researcherMode, setResearcherMode, starTotal, loadPractice } from './progress.js';
 import { drillsFor } from '../missions.js';
@@ -35,6 +35,31 @@ function el(tag, attrs = {}, ...kids) {
 }
 const starsText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const starsEl = (n) => el('span', { class: 'stars', 'aria-label': t('missions.stars', { n }) }, starsText(n));
+
+/**
+ * The measured result and the paper on the card that ends a level (#101).
+ * Every number and reference comes from evidence.json, which the site's
+ * tools/evidence.py writes from swarm-routing/benchmarks and AntHocNet's
+ * references.bib; a build without that file (AntHocNet's own) shows neither.
+ */
+function evidence(lv) {
+  const box = el('div', { class: 'evidence' });
+  const signed = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), 2);  // two digits, as the leaderboard
+  fetch('evidence.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d) return;
+    const { cell } = CHAPTERS.find((c) => c.n === lv.chapter), m = d.cells[cell], work = d.refs[lv.ref];
+    const row = (k, key) => { const [x, lo, hi] = m.metrics[k].map(signed); return el('li', {}, t(key, { x, lo, hi })); };
+    box.append(el('h3', {}, t('campaign.measured')), ...(m ? [
+      el('p', { class: 'small' }, t('campaign.measuredHow', { reference: m.reference.toUpperCase(), n: m.n, scenario: cell })),
+      el('ul', {}, row('pdr', 'campaign.measuredPdr'), row('delay99', 'campaign.measuredDelay99'), row('nrl', 'campaign.measuredNrl')),
+      el('p', { class: 'small' }, t('campaign.measuredRun', { ns3: m.ns3, commit: m.commit.slice(0, 7), image: `${m.image.slice(0, 19)}…` }), ' ',
+        el('a', { href: `https://github.com/${d.repo}/blob/${d.commit}/runs/${m.run}/manifest.json` }, m.run), '. ',
+        el('a', { href: `../results/#${cell}-h` }, t('campaign.measuredSeeds') + ' →')),
+    ] : [el('p', {}, t('campaign.measuredNone'))]),
+    el('h3', {}, t('campaign.paperFrom')), el('p', { class: 'small' }, `${work.cite}. `, el('a', { href: work.href }, work.href.replace('https://', ''))));
+  }).catch(() => { /* offline before the file was kept: the card goes without */ });
+  return box;
+}
 
 // The classroom link (#623): #campaign?open=all opens every level for this
 // visit, so a lab can start at 3.4 or 5.3. Progress is not written by it.
@@ -380,6 +405,7 @@ export function initCampaign(pg) {
     const shown = $('starTotal');  // the missions panel shows the same total
     if (shown) shown.textContent = t('campaign.totalStars', starTotal(LEVELS, progress));
     const lv = level;
+    const { world } = CHAPTERS.find((c) => c.n === lv.chapter);
     const next = LEVELS[LEVELS.indexOf(lv) + 1];
     const nextOpen = next && isOpen(next, LEVELS, loadProgress());
     const rows = s.objectives.map((x) => el('li', { class: x.done ? 'done' : 'missed' },
@@ -393,11 +419,15 @@ export function initCampaign(pg) {
       el('p', { class: 'small' }, t('campaign.coinsLeft', { n: s.budgetLeft }) + (s.budgetStar ? ' ★' : '')
         + ' · ' + t('campaign.nrl', { x: Number.isFinite(s.nrl) ? num(s.nrl, 1) : '—' }) + (s.nrlStar ? ' ★' : '')
         + (run.hintsUsed ? ' · ' + t('campaign.hintsUsed', { n: run.hintsUsed }) : '')),
-      el('h3', {}, t('campaign.whatYouSaw', { mechanism: lv.mechanism })), el('p', {}, lv.debrief.text), links,
+      el('h3', {}, t('campaign.whatYouSaw', { mechanism: lv.mechanism })), el('p', {}, lv.debrief.text),
+      el('p', { class: 'small' }, t('campaign.inPapers'), ' ', ...lv.terms.flatMap((k, i) => [i ? ', ' : '', el('a', { href: TERMS[k] }, t(`term.${k}`))])), links,
+      evidence(lv),
       earned ? el('p', { class: 'window upgrade-earned' }, el('b', {}, t('campaign.upgradeEarned', { name: upgradeName(earned) })), ' ', t(`upgrade.${earned.id}.what`)) : null,
       el('div', { class: 'choices' },
         el('button', { type: 'button', class: 'bevel', onclick: () => startLevel(lv) }, t('campaign.retry')),
         nextOpen ? el('button', { type: 'button', class: 'bevel primary', onclick: () => openBriefing(next) }, t('campaign.nextLevel', { id: next.id, title: next.title })) : null,
+        el('button', { type: 'button', class: 'bevel', onclick: () => $('kitExport').click() }, t('campaign.toNs3')),
+        world ? el('a', { class: 'bevel', href: `experiment.html#w=${world}&seeds=1-20` }, t('campaign.toExperiment')) : null,
         el('button', { type: 'button', class: 'bevel', onclick: openMap }, t('campaign.backMap'))));
   }
 
