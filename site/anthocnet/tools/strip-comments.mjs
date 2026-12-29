@@ -21,13 +21,9 @@ function printer() {
   const dirs = (process.env.PATH || '').split(path.delimiter).filter((d) => d && fs.existsSync(path.join(d, 'emcc')))
     .map((d) => path.dirname(fs.realpathSync(path.join(d, 'emcc'))));
   if (process.env.EMSDK) dirs.push(path.join(process.env.EMSDK, 'upstream', 'emscripten'));
-  for (const d of dirs) {
-    try {
-      return createRequire(path.join(d, 'package.json'))('terser').minify;
-    } catch (e) {
-      if (e.code !== 'MODULE_NOT_FOUND') throw e;
-    }
-  }
+  // By its path: a lookup by name would also take a terser from a directory above the emsdk.
+  const own = dirs.map((d) => path.join(d, 'node_modules', 'terser')).find((d) => fs.existsSync(path.join(d, 'package.json')));
+  if (own) return createRequire(import.meta.url)(own).minify;
   throw new Error("no terser: activate the pinned emsdk (emcc is not on PATH, or its node_modules/terser is missing)");
 }
 
