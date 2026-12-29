@@ -89,8 +89,11 @@ if (LIVE) {
     // Only files inside the site root: resolve, then compare whole path components.
     const f = path.resolve(root, '.' + path.sep + p);
     if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-    fs.createReadStream(f).pipe(res);
+    // The module comes late, as on the live site: a check that does not wait for the game fails here, not after the deploy (#654).
+    setTimeout(() => {
+      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(res);
+    }, f.endsWith('.wasm') ? 500 : 0);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
@@ -104,8 +107,10 @@ const axe = async (p) => {
   return p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
 };
+// The start card is there from the first paint, inert until the game has loaded (#643): ready is a card that works.
+const READY = '#hub:not([inert]) #hubPlay';
 /** A page that records what went wrong on it. */
-async function open(options, url = base, ready = '#hubPlay') {
+async function open(options, url = base, ready = READY) {
   const ctx = await browser.newContext(options);
   const p = await ctx.newPage();
   const errors = [];
@@ -124,7 +129,7 @@ async function open(options, url = base, ready = '#hubPlay') {
       console.log(`${low} smoke: FAIL (${failed})`);
       process.exit(1);
     }
-    if (!want || ready !== '#hubPlay' || loaded === want) break;
+    if (!want || ready !== READY || loaded === want) break;
     if (Date.now() > deadline) { errors.push(`the page loads ${low}.js ${loaded || '(none)'}, expected ${want}`); break; }
     await new Promise((ok) => setTimeout(ok, 20000));
   }
@@ -316,7 +321,7 @@ if (!LIVE) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base);
-  await p.locator('#hubPlay').waitFor({ timeout: 15000 });
+  await p.locator(READY).waitFor({ timeout: 15000 });
   const cache = await p.evaluate(async (prefix) => {
     const reg = await navigator.serviceWorker.ready;
     for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100));
@@ -326,7 +331,7 @@ if (!LIVE) {
   let delivered = 0;
   try {
     await p.reload();
-    await p.locator('#hubPlay').waitFor({ state: 'attached', timeout: 15000 });
+    await p.locator(READY).waitFor({ state: 'attached', timeout: 15000 });
     if (await p.locator('#hubPlay').isVisible()) await p.locator('#hubPlay').click();  // a return visit may skip the card
     delivered = (await runTo(p, 'manet', 30)).delivered;
   } catch (e) {
