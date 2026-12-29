@@ -38,6 +38,7 @@ jobs:
       core: ${{ steps.core.outputs.v }}
       modules: ${{ steps.core.outputs.modules }}
       pages: ${{ steps.core.outputs.pages }}
+      site: ${{ steps.site.outputs.artifact-id }}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -45,7 +46,7 @@ jobs:
         with:
           egress-policy: audit
       # a docs-only change skips the steps below; the check still reports (swarm-routing/.github#581)
-      - uses: swarm-routing/.github/.github/actions/changes@d76a9210f429b915bc24abb2066a08f1dc97a4dc # main@2026-12-29
+      - uses: swarm-routing/.github/.github/actions/changes@848ab02482a74f57f45ef86e7dfd615fe18d0012 # main@2026-12-29
         id: changes
         timeout-minutes: 2
         with:
@@ -275,12 +276,81 @@ jobs:
         with:
           path: _site
           retention-days: 3
+      # The built site for the lighthouse job (#36), as one file. Report-only: neither step can fail this required check.
+      - name: Pack the site for Lighthouse
+        if: steps.changes.outputs.docs-only != 'true' && github.event_name != 'merge_group'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: tar -czf "$RUNNER_TEMP/site.tar.gz" _site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.changes.outputs.docs-only != 'true' && github.event_name != 'merge_group'
+        id: site
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar.gz
+          retention-days: 1
+
+  # Lighthouse's scores for five pages, phone and desktop, in the job's
+  # summary, the HTML reports as an artifact (#36). Report-only, not a
+  # required check: a score never fails it, a page it could not measure does.
+  lighthouse:
+    name: Lighthouse (report)
+    needs: build
+    if: needs.build.outputs.site != ''
+    runs-on: ubuntu-24.04   # the smokes' Chromium, as in build
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        timeout-minutes: 2  # its download and start take seconds (swarm-routing/.github#164)
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 3
+        with:
+          node-version: '22'  # Lighthouse needs 22.19
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          name: site
+          path: ${{ runner.temp }}
+      - name: The pinned Lighthouse, and the Chromium the smokes use
+        timeout-minutes: 8
+        run: |
+          mkdir -p "$RUNNER_TEMP/lh" "$RUNNER_TEMP/pw"
+          cp test/lighthouse/package.json test/lighthouse/package-lock.json "$RUNNER_TEMP/lh/"
+          cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$RUNNER_TEMP/pw/"
+          (cd "$RUNNER_TEMP/lh" && npm ci --ignore-scripts --no-audit --no-fund)
+          cd "$RUNNER_TEMP/pw"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright-core install --with-deps chromium
+          echo "CHROMIUM=$(node -p 'require("playwright-core").chromium.executablePath()')" >> "$GITHUB_ENV"
+      - name: Lighthouse
+        shell: bash  # with pipefail: tee must not hide a page that could not be measured
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          tar -xzf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/lh"
+          node "$GITHUB_WORKSPACE/test/lighthouse.mjs" "$RUNNER_TEMP/site/_site" "$RUNNER_TEMP/lighthouse" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        timeout-minutes: 3
+        with:
+          name: lighthouse
+          path: ${{ runner.temp }}/lighthouse
+          retention-days: 7
 
   # ruff check (org ruff.toml) and tools/'s self-tests under coverage.py,
   # report-only, not a required check; the coverage goes to Codecov
   # (swarm-routing/.github#635). `ruff format` is not adopted here yet.
   python:
-    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@d76a9210f429b915bc24abb2066a08f1dc97a4dc # main@2026-12-29
+    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@848ab02482a74f57f45ef86e7dfd615fe18d0012 # main@2026-12-29
     with:
       paths: tools
       ruff-format: false
@@ -295,7 +365,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@d76a9210f429b915bc24abb2066a08f1dc97a4dc # main@2026-12-29
+    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@848ab02482a74f57f45ef86e7dfd615fe18d0012 # main@2026-12-29
     with:
       artifact: python-coverage
       flags: python
