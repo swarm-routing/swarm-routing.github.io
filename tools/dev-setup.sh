@@ -17,6 +17,7 @@
 # Afterwards `source <dir>/env.sh` puts them on the PATH; ~/.bashrc does it for
 # new shells. $SITE_BROWSER_TOOLS is the directory the smokes run from.
 set -euo pipefail
+unset CDPATH  # with it, cd may print, or go elsewhere
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -P)
 DEV=${SITE_DEV:-$HOME/.cache/site-dev}
