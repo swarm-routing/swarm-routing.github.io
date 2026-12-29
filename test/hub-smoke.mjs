@@ -173,6 +173,30 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   else if (px < 11) fail(`map at 375 px: a place name is ${px.toFixed(1)} px tall`);
   else console.log(`ok: map at 375 px — the narrow drawing, ${m} places, names ${px.toFixed(1)} px tall`);
   await ph.close();
+  // Every line of a name tag fits its tag, on both drawings, in English and in Portuguese (#663), in a wide font and in
+  // a narrow one: the site ships none, so the visitor's decide (as for the bar, #602).
+  for (const [at, width, font] of ['', 'pt-BR/'].flatMap((u) => [1280, 390].flatMap((w) => ['DejaVu Sans', 'Liberation Sans'].map((f) => [u, w, f])))) {
+    const q = await browser.newPage({ viewport: { width, height: 800 } });
+    await q.goto(`${base}${at}index.html`);
+    await q.addStyleTag({ content: `:root:root:root { --font: "${font}", sans-serif; }` });
+    if (!await q.evaluate((f) => new FontFace('probe', `local("${f}")`).load().then(() => true, () => false), font)) fail(`map tags: no font "${font}" here to measure with`);
+    const got = await q.evaluate(() => {
+      const lines = [...document.querySelectorAll('.colony .tag text')].filter((t) => t.getClientRects().length);
+      const over = lines.filter((t) => {
+        const box = t.parentNode.querySelector('rect').getBBox(), b = t.getBBox();
+        return b.x < box.x + 2 || b.x + b.width > box.x + box.width - 2 || b.y + b.height > box.y + box.height;
+      });
+      // What a tag shows is the start of the place's spoken name (WCAG 2.5.3); axe's own rule for it is off by default.
+      const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      const unsaid = [...document.querySelectorAll('.colony .place')].filter((a) => !plain(a.getAttribute('aria-label'))
+        .startsWith(plain([...a.querySelectorAll('.tag text')].map((t) => t.textContent).join(' '))));
+      return { lines: lines.length, over: over.map((t) => `"${t.textContent}" ${Math.round(t.getBBox().width)}`), unsaid: unsaid.map((a) => a.dataset.id) };
+    });
+    if (got.unsaid.length) fail(`map tags on /${at}: not the start of the spoken name: ${got.unsaid.join(', ')}`);
+    if (got.lines !== 3 * (projects.length + 1) || got.over.length) fail(`map tags on /${at} at ${width} px in ${font}: ${got.lines} lines, outside their tag: ${got.over.join(', ') || 'none'}`);
+    else console.log(`ok: map tags on /${at} at ${width} px in ${font} — ${got.lines} lines, each inside its tag`);
+    await q.close();
+  }
 }
 // 3a. The 404 page (#32). Pages serves one 404.html for every missing address,
 // as this test's server does: an unknown address gets the site's top bar and
