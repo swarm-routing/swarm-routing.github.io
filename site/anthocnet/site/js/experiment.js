@@ -289,7 +289,7 @@ function sceneOf(seed) {
   // sceneFrom reads a World; here it reads the Worker's copy of the same getters.
   const facade = Object.fromEntries(Object.keys(snap).map((k) => [k, () => snap[k]]));
   const { f, value } = kitChange();
-  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${spec.world === 'satellite' ? worldById(spec.world).title : worldName(spec)}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
+  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${spec.world === 'satellite' ? worldById(spec.world).title : worldName(spec)}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town', off: changesFile.turnsOff(changesFile.parseEdits(spec.changes).edits) });
 }
 
 const kitScript = () => kit.pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
@@ -494,7 +494,7 @@ if (!meta) {
     e.preventDefault();
     if (running) { stop(); return; }
     const s = formSpec();
-    const last = changesFile.parseEdits(form.changes).edits.at(-1)?.t ?? 0;
+    const last = changesFile.parseEdits(form.changes).edits.at(-1)?.t;
     if (s) start(s);
     else say(last >= Number($('expTime').value) ? t('experiment.tooShort', { t: num(last, 2) }) : t('experiment.invalid', LIMITS));
   });
@@ -540,12 +540,24 @@ if (!meta) {
     draw();
     return true;
   };
+  // A link that cannot be opened: its world, when there is one, with no changes and nothing running, and why.
+  const without = (why) => {
+    stop();
+    const world = new URLSearchParams(location.hash.slice(1)).get('w');
+    if (worldIds.includes(world)) form.world = world;
+    form.changes = '';
+    form.values = suggest(fieldOf(meta, form.param));
+    $('expWorld').value = form.world; $('expParam').value = form.param;
+    renderValues();
+    draw();
+    say(why);
+  };
   // A link is a whole experiment: open it and it runs.
   const open = async () => {
     const asked = location.hash, q = new URLSearchParams(asked.slice(1));
     const refused = q.get('x') ? await changesRefused(q.get('w'), q.get('x')) : '';
     if (location.hash !== asked) return true;  // another link was opened meanwhile
-    if (refused) { say(refused); return false; }
+    if (refused) { without(refused); return true; }
     if (q.has('w') && !q.has('p')) return setUp(q);
     const from = fromHash(asked, meta, worldIds);
     if (!from) return false;
@@ -558,14 +570,9 @@ if (!meta) {
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id, runBuild)) void open(); });
-  if (!await open()) {
-    if (location.hash.length > 1 && !$('expStatus').textContent) say(t('experiment.badLink'));
-    const world = new URLSearchParams(location.hash.slice(1)).get('w');
-    if (worldIds.includes(world)) form.world = world;
-    form.values = suggest(fieldOf(meta, form.param));
-    $('expWorld').value = form.world; $('expParam').value = form.param;
-    renderValues();
-    draw();
-  }
+  window.addEventListener('hashchange', async () => {
+    if (spec && location.hash === toHash(spec, pin?.id, runBuild)) return;
+    if (!await open() && new URLSearchParams(location.hash.slice(1)).has('w')) without(t('experiment.badLink'));
+  });
+  if (!await open()) without(location.hash.length > 1 ? t('experiment.badLink') : '');
 }

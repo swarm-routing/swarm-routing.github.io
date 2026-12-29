@@ -656,6 +656,37 @@ const axeAll = async (p) => {
     await p.waitForFunction((s) => document.getElementById('toast').textContent.includes(s), says, { timeout: 30000 }).catch(() => problems.push(`the game does not refuse x=${x.slice(0, 12)}`));
     if (await p.evaluate(() => location.hash) !== '#mesh?seed=2') problems.push(`x=${x.slice(0, 12)} stayed in the address`);
   }
+  // The changes are read wherever they stand in the address, and never made in a world the link does not name.
+  for (const [at, says, left] of [['#mesh?x=7_d1,3', 'newer version', '#mesh?seed=1'], ['#mesh?seed=z&x=7_d1,3', 'newer version', '#mesh?seed=1'], ['#nowhere?seed=1&x=1_b0,5,5', 'do not fit', '#manet?seed=1']]) {
+    await p.goto('about:blank'); await p.goto(base + at);
+    await p.waitForFunction((s) => document.getElementById('toast').textContent.includes(s), says, { timeout: 30000 }).catch(() => problems.push(`the game does not refuse ${at}`));
+    const now = await p.evaluate(() => location.hash);
+    if (now !== left) problems.push(`${at} left ${now}`);
+  }
+  // A second finger while a device is dragged: the device stays where it was dragged to, and the link says so.
+  await p.goto('about:blank'); await p.goto(`${base}#manet?seed=3`);
+  await reach(p);
+  await p.locator('#tools [data-tool="move"]').click();
+  await p.evaluate(() => {
+    const { world, renderer } = window.playground, view = document.getElementById('view'), r = view.getBoundingClientRect(), pos = world.positions();
+    view.setPointerCapture = () => {};  // these pointers are not real ones
+    const [x, y] = renderer.project(pos[28], pos[29]);
+    const send = (type, id, dx) => view.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.x + x + dx, clientY: r.y + y, button: 0, bubbles: true }));
+    send('pointerdown', 1, 0); send('pointermove', 1, 25); send('pointerdown', 2, 80); send('pointerup', 2, 80); send('pointerup', 1, 25);
+  });
+  const pinched = await p.evaluate(() => location.hash);
+  if (!/&x=1_m[\d.]+,\d+,[\d.]+,[\d.]+$/.test(pinched)) problems.push(`a drag ended by a second finger is not in the link: ${pinched}`);
+  // On an open Experiment page, a refused link shows its own world with no changes, not the experiment before it.
+  await p.goto('about:blank'); await p.goto(`${base}experiment.html#w=manet&seeds=1-20&t=20&x=1_d1,3`);
+  await p.waitForFunction(() => window.experiment && !document.getElementById('expChanges').hidden, null, { timeout: 30000 }).catch(() => problems.push('no changes on the form'));
+  await p.evaluate(() => { location.hash = '#w=mesh&seeds=1-20&t=20&x=7_d1,3'; });
+  await p.waitForFunction(() => document.getElementById('expStatus').textContent.includes('newer version'), null, { timeout: 30000 }).catch(() => problems.push('an open Experiment page does not refuse a link'));
+  if (await p.evaluate(() => document.getElementById('expWorld').value !== 'mesh' || !document.getElementById('expChanges').hidden)) problems.push('a refused link left the experiment before it on the form');
+  // A world with no changes has no last change to be longer than.
+  await p.locator('#expTime').fill('');
+  await p.evaluate(() => document.getElementById('expForm').dispatchEvent(new Event('submit', { cancelable: true })));
+  const noTime = await p.locator('#expStatus').textContent();
+  if (!noTime.includes('600')) problems.push(`an unchanged world with no time: ${noTime}`);
   problems.push(...[...errors, ...e2].map((e) => 'page error: ' + e));
   if (problems.length) fail(`changed world: ${problems.join(' | ')}`);
   else console.log('ok: changed world — its link opens it elsewhere, runs on 20 seeds with the same CSV twice; three broken links refused with a reason');
