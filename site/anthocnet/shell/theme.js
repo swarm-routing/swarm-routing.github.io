@@ -50,9 +50,12 @@
   });
   // The language (#37), under the game's key (i18n.js): a page's language link stores the choice, and a visitor who
   // chose Portuguese, here or in the game, gets the Portuguese page of an English one that has it.
-  document.addEventListener('click', function (e) {
-    var to = e.target && e.target.closest && e.target.closest('a[data-lang]');
-    if (to) try { localStorage.setItem('ahn-lang', to.dataset.lang); } catch (err) { /* this page only */ }
+  // A page still mostly English has no such pair (tools/translate_hub.py): only its link leads there.
+  ['click', 'auxclick'].forEach(function (kind) {  // auxclick: the middle button, a new tab
+    document.addEventListener(kind, function (e) {
+      var to = e.target && e.target.closest && e.target.closest('a[data-lang]');
+      if (to) try { localStorage.setItem('ahn-lang', to.dataset.lang); } catch (err) { /* this page only */ }
+    });
   });
   var pt = root.lang === 'en' && document.querySelector('link[rel="alternate"][hreflang="pt-BR"]');
   try {

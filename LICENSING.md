@@ -15,7 +15,8 @@
 | `site/beeadhoc/` | BeeAdHoc's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); BeeAdHoc's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/termite/` | Termite's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); Termite's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
 | `site/hopnet/` | HOPNET's glue to the browser simulator, its parity runner, module and page descriptor, written here (ADR-0002); HOPNET's `core/` is built from the pinned commit, never copied | `GPL-2.0-only` |
-| `site/hub/` | the Colony Arena hub: `projects.json`, styles, script, translations | `GPL-2.0-only` |
+| `site/hub/` | the Colony Arena hub: `projects.json`, styles, script | `GPL-2.0-only` |
+| `site/hub/i18n/` | the hub's translations, keyed by the English text (#37) | `GPL-2.0-only` |
 | `site/duel/` | Duel mode (#100): the page's script and styles | `GPL-2.0-only` |
 | `test/` | browser smokes: the hub and project spaces, and a protocol's play page; a protocol's module in Node (`protocol-module.mjs`); the Lighthouse report (`lighthouse.mjs`); their local file server (`site-server.mjs`) | `GPL-2.0-only` |
 | `test/lighthouse/` | the npm manifest and lockfile that pin the Lighthouse report's tools; the tools are installed from npm, never copied | `GPL-2.0-only` |

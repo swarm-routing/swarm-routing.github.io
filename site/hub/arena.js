@@ -17,7 +17,10 @@
     card.innerHTML = '';
     var k = document.createElement('p'); k.className = 'mc-k'; k.textContent = pt ? 'Lugar' : 'Place';
     var t = document.createElement('p'); t.className = 'mc-t'; t.textContent = parts[0];
-    var s = document.createElement('p'); s.className = 'mc-s'; s.textContent = parts.slice(1).join(': ') + (pt ? ' Pressione Enter para visitar.' : ' Press Enter to visit.');
+    var s = document.createElement('p'); s.className = 'mc-s';
+    var what = document.createElement('span'); what.textContent = parts.slice(1).join(': ');
+    if (a.hasAttribute('lang')) t.lang = what.lang = a.getAttribute('lang');  // a place without a translation
+    s.append(what, pt ? ' Pressione Enter para visitar.' : ' Press Enter to visit.');
     card.append(k, t, s);
   }
   places.forEach(function (a) {
