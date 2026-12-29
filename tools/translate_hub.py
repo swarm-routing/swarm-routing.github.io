@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 # SPDX-License-Identifier: MIT OR GPL-2.0-only
-"""The hub in Portuguese (#37): each page of PAGES a second time under /pt-BR/, translated from the finished
+"""The hub in Portuguese (#37): each page of PAGES (and DUEL) a second time under /pt-BR/, translated from the finished
 English page, so no page is written twice.
 
 site/hub/i18n/pt-BR.json maps an English text to its translation. A text is what a reader takes as one: a
@@ -25,12 +25,14 @@ import os
 import posixpath
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(ROOT, "site", "hub", "i18n", "pt-BR.json")
 SITE = "https://swarm-routing.github.io"
 LANG = "pt-BR"
 PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/")  # addresses under the site root; every other link leads to the English page
+DUEL = ("duel/", "duel/compare/")  # only in a build with two protocols' play pages (tools/duel_page.py)
 
 TOKEN = re.compile(r"<!--.*?-->|<(script|style|pre|svg)\b.*?</\1>|<[^>]+>|[^<]+", re.DOTALL)
 TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)")
@@ -45,7 +47,7 @@ URL_ATTRS = {"href", "src", "action", "data-root"}
 NUMBER = re.compile(r"(?:(?<![A-Za-z\d])|(?<=\bv))(?:\d{4}-\d\d-\d\d|\d+(?:[.,]\d+)*)")  # not the 3 of ns3-dev: a name
 PIECE = re.compile(r"(, |: |; |\. | · | — |(?:\.$))")
 MARK = re.compile(r"</?\d+/?>|\{\d+\}")
-IDENT = re.compile(r"[^\s<{:]*(?:\{\d+\}|:)[^\s<:]*[^\s<:{}][^\s<:]*")  # one word with a number or a colon in it: a digest, a run
+IDENT = re.compile(r"[^\s<{:]*(?:\{\d+\}|:)[{}]*[^\s<:{}][^\s<:]*")  # one word with a number or a colon in it: a digest, a run
 WORD = re.compile(r"[A-Za-z]{2,}")
 MAIN = '<main id="main">'
 CANONICAL = '<link rel="canonical"'
@@ -437,18 +439,19 @@ def load() -> dict[str, str]:
     return entries
 
 
-def names() -> tuple[set[str], set[str]]:
+def names(root: str = ROOT) -> tuple[set[str], set[str]]:
     """The names of the pages' data: the projects and repositories; and what a line may hold, the protocols, the
-    scenarios and the image packages. Without a data file its page says so, and holds no name."""
+    scenarios and the image packages. Without a data file, or with one that is none, its page says so, and holds no name."""
     def data(*path: str) -> dict:
         try:
-            with open(os.path.join(ROOT, *path), encoding="utf-8") as f:
-                return json.load(f)
+            with open(os.path.join(root, *path), encoding="utf-8") as f:
+                got = json.load(f)
         except (OSError, ValueError):
             return {}
+        return got if isinstance(got, dict) else {}
     hub, runs = data("site", "hub", "projects.json"), data("data", "results.json")
     inside = {p.get("name", p["id"]) for p in hub["projects"] if p["kind"] == "protocol"} | {"ns-3 AODV"}  # render_hub.py REFERENCE
-    inside |= {p["name"] for p in data("data", "images.json").get("packages", [])}
+    inside |= {p["name"] for p in data("data", "images.json").get("packages", []) if p.get("name")}
     for families in runs.get("runs", {}).values():
         inside |= {*families, *(arm.upper() for arms in families.values() for arm in arms)}
     return {p.get("name", p["id"]) for p in hub["projects"]} | {r["repo"] for r in hub["repos"]}, inside
@@ -546,6 +549,19 @@ def self_test() -> None:
     assert not check(book.entries)
     for key, text in (("a {1}", "a"), ("<1>a</1>", "a"), ("a", ""), ("<1>a</1> <2>b</2>", "<1>a <2>b</1></2>")):
         assert len(check({key: text})) == 1, (key, text)
+    # The names of the pages' data; a data file of another shape, or a package without a name, holds none and stops nothing.
+    with tempfile.TemporaryDirectory() as root:
+        def put(rel: str, what) -> None:
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+                json.dump(what, f)
+        put("site/hub/projects.json", {"projects": [{"id": "ARA", "kind": "protocol"}, {"id": "x", "name": "Bench", "kind": "infra"}], "repos": [{"repo": "ns3-x"}]})
+        assert names(root) == ({"ARA", "Bench", "ns3-x"}, {"ARA", "ns-3 AODV"}), names(root)
+        put("data/results.json", [])
+        put("data/images.json", {"packages": [{}, {"name": "ns3-dev"}]})
+        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev"}, names(root)
+        put("data/results.json", {"runs": {"ARA": {"mesh": {"dsdv": {}}}}})
+        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev", "mesh", "DSDV"}, names(root)
     print("translate_hub.py: self-test ok")
 
 
@@ -558,14 +574,15 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     book = Book(load(), *names())
+    pages = PAGES + tuple(p for p in DUEL if os.path.isfile(os.path.join(argv[-1], p, "index.html")))
     if report:
-        for here in PAGES:
+        for here in pages:
             with open(os.path.join(argv[1], here, "index.html"), encoding="utf-8") as f:
                 texts(f.read(), book, lambda url: url)
         print(json.dumps(dict.fromkeys(book.missing, ""), ensure_ascii=False, indent=1))
         return 0
-    done = write(argv[0], book, PAGES)
-    print(f"translate_hub.py: {len(PAGES)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
+    done = write(argv[0], book, pages)
+    print(f"translate_hub.py: {len(pages)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
     for key in book.missing:
         print(f"  not translated: {key}")
     unused = sorted(set(book.entries) - book.used)
