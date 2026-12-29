@@ -304,7 +304,7 @@ MAP_ROWS = {  # regions side by side in a row, top to bottom
     "narrow": [["Protocols"], ["Core"], ["Adapters"], ["Infra"], ["Others"], ["AI"]],
 }
 MAP_COLS = {"wide": 5, "narrow": 2}  # a region wraps its places after this many, so each tag keeps room for its text
-TAG_W = 178  # a place's name tag: room for the widest repository name (swarm-adapter-omnet)
+TAG_W = 178  # a place's name tag: room for the widest repository name (swarm-adapter-omnet) in a wide font (170 in DejaVu Sans)
 TAG_H = 52  # its three lines: the name, the place, the status (#663: the last two on one line ran over its border)
 TRAILS = [  # pheromone trails = the dependency graph (diagrams.ORG_EDGES)
     (a, b) for a, b, _ in dg.ORG_EDGES
