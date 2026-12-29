@@ -2576,8 +2576,8 @@ def self_test_images() -> None:
     assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest"' in out, out
     img["packages"][0]["images"] = [r("3.49", ["3.49-debug-old"], [], d1), r("3.49", ["3.49-debug"], ["latest-debug"], d2)]
     assert 'data-copy="docker pull ghcr.io/swarm-routing/dev:latest-debug"' in images_page(img, projects), "no latest: a latest-*"
-    assert 'ns-3 3.49 <span class="chip st-live">supported release</span>' in out, out
-    assert '<details class="img-old"><summary>ns-3 3.48 <span class="chip st-lock">on demand' in out, out
+    assert '<span>ns-3 3.49</span> <span class="chip st-live">supported release</span>' in out, out
+    assert '<details class="img-old"><summary><span>ns-3 3.48</span> <span class="chip st-lock">on demand' in out, out
     assert "pin <code>3.49-debug-abc1234</code> · 3 earlier builds pinned" in out, out
     assert 'on <a href="#dev">dev</a> <code>3.49-debug</code>' in out and "1.50 GB" in out and "736 MB" in out, out
     assert "ns-3 &lt;warm&gt;" in out and "a &lt;cache&gt;" in out and 'href="../projects/x/">Project page: X &amp; co' in out, out
