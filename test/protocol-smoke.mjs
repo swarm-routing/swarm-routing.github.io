@@ -27,13 +27,13 @@
 //        (the module this build made), so the new deploy is tested and not the CDN's cached old one
 // Env:   CHROMIUM=/path/to/chrome (default: Playwright's own)
 // Needs: playwright-core and axe-core resolvable from the working directory.
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blockTags } from '../site/anthocnet/test/no-tags.mjs';
 import { openPage } from '../site/anthocnet/test/open-page.mjs';
+import { send, serveSite } from './site-server.mjs';
 
 const NAME = process.argv[3];
 if (!process.argv[2] || !/^[A-Za-z0-9]+$/.test(NAME || '')) { console.error('usage: protocol-smoke.mjs <site-root> <Name>'); process.exit(2); }
@@ -46,7 +46,6 @@ const CORE = `# core: ${pin?.[1]}@${pin?.[2]}`;
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright-core');
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 // Live (#433): the first argument is the deployed site's URL; nothing is served here.
 const LIVE = /^https?:\/\//.test(process.argv[2]);
 let server = null, base;
@@ -82,21 +81,10 @@ if (LIVE) {
     }
   }
 } else {
-  const root = path.resolve(process.argv[2]);
-  server = http.createServer((req, res) => {
-    let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-    if (p.endsWith('/')) p += 'index.html';
-    // Only files inside the site root: resolve, then compare whole path components.
-    const f = path.resolve(root, '.' + path.sep + p);
-    if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
-    // The module comes late, as on the live site: a check that does not wait for the game fails here, not after the deploy (#654).
-    setTimeout(() => {
-      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-      fs.createReadStream(f).pipe(res);
-    }, f.endsWith('.wasm') ? 500 : 0);
-  });
-  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  base = `http://127.0.0.1:${server.address().port}/${NAME}/`;
+  // The module comes late, as on the live site: a check that does not wait for the game fails here, not after the deploy (#654).
+  const site = await serveSite(path.resolve(process.argv[2]), (req, res, f) => setTimeout(send, f.address.endsWith('.wasm') ? 500 : 0, req, res, f));
+  server = site.server;
+  base = `http://127.0.0.1:${site.port}/${NAME}/`;
 }
 const browser = blockTags(await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}));  // no Google Tag Manager request leaves the smoke (#494)
 

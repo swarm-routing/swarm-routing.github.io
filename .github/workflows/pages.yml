@@ -265,7 +265,7 @@ jobs:
           cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$RUNNER_TEMP/pw/"
           cd "$RUNNER_TEMP/pw"
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install playwright-core install --with-deps chromium
+          "$GITHUB_WORKSPACE/tools/install-chromium.sh"
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core fonts-liberation   # the wide and the narrow font hub-smoke.mjs measures with (#602)
           node "$GITHUB_WORKSPACE/site/anthocnet/test/open-page.test.mjs"   # the live smokes reopen a page only after a server fault (#493)
           "$GITHUB_WORKSPACE/tools/browser-smokes.sh" "$GITHUB_WORKSPACE/_site"
@@ -329,7 +329,7 @@ jobs:
           (cd "$RUNNER_TEMP/lh" && npm ci --ignore-scripts --no-audit --no-fund)
           cd "$RUNNER_TEMP/pw"
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install playwright-core install --with-deps chromium
+          "$GITHUB_WORKSPACE/tools/install-chromium.sh"
           echo "CHROMIUM=$(node -p 'require("playwright-core").chromium.executablePath()')" >> "$GITHUB_ENV"
       - name: Lighthouse
         shell: bash  # with pipefail: tee must not hide a page that could not be measured
@@ -447,7 +447,7 @@ jobs:
           cp site/anthocnet/test/browser-tools/package.json site/anthocnet/test/browser-tools/package-lock.json "$RUNNER_TEMP/pw/"
           cd "$RUNNER_TEMP/pw"
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install playwright-core install --with-deps chromium
+          "$GITHUB_WORKSPACE/tools/install-chromium.sh"
           base="${URL:-https://swarm-routing.github.io/}"
           case "$base" in */) ;; *) base="$base/";; esac
           node "$GITHUB_WORKSPACE/site/anthocnet/test/live-smoke.mjs" "${base}AntHocNet/" "$CORE"
