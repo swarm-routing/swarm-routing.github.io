@@ -100,7 +100,7 @@ export async function openReader(href, title) {
       a.addEventListener('click', (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
-        openReader(target.href);
+        void openReader(target.href);
       });
     } else if (target.origin !== location.origin || !target.pathname.startsWith(new URL('.', location.href).pathname)) {
       a.target = '_blank';
@@ -132,6 +132,6 @@ export function interceptDocsLinks(root) {
     const u = new URL(a.getAttribute('href'), location.href);
     if (!isDocsUrl(u)) return;
     e.preventDefault();
-    openReader(u.href, a.textContent.replace(/\s*→\s*$/, ''));
+    void openReader(u.href, a.textContent.replace(/\s*→\s*$/, ''));
   });
 }

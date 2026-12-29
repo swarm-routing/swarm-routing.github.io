@@ -22,6 +22,7 @@ const EARTH_FIELD = 2.2e7;  // the game's space worlds: Earth's centre mid-field
 const GRID_FIELD = 1000;    // the isl-grid torus laid out flat
 
 let trace = null, R = null, playing = true, speed = 20, simT = 0, lastWall = 0;
+let chosen = null;  // the cell chosen last: a slower one before it is not shown
 
 /** Parse the JSON-lines trace into a header, the steps and the end books. */
 function parse(text) {
@@ -29,7 +30,9 @@ function parse(text) {
   const header = lines[0];
   if (header.kind !== 'header' || header.v !== 1) throw new Error('not a v1 replay trace'); // i18n-ok: a file error
   const end = lines.find((l) => l.kind === 'end') || null;
-  return { header, steps: lines.filter((l) => l.t !== undefined), end };
+  const steps = lines.filter((l) => l.t !== undefined);
+  if (!steps.length) throw new Error('a replay trace with no step'); // i18n-ok: a file error
+  return { header, steps, end };
 }
 
 /** Node positions as the renderer takes them: [x, y, z, up] per node. */
@@ -135,20 +138,24 @@ function setPlaying(on) {
   $('rpPlay').textContent = t(on ? 'replay.pause' : 'replay.play');
 }
 
+/** Shows `cell`'s recording, or says why it cannot; it never rejects. */
 async function load(cell) {
+  chosen = cell;
   trace = null;
   const about = $('rpAbout');
-  about.replaceChildren(Object.assign(document.createElement('p'), { textContent: t('replay.loading') }));
+  const say = (key) => about.replaceChildren(Object.assign(document.createElement('p'), { textContent: t(key) }));
+  say('replay.loading');
   let text;
   try {
     const r = await fetch(`replay/${cell.id}.jsonl`);
     if (!r.ok) throw new Error(String(r.status));
     text = await r.text();
   } catch {
-    about.replaceChildren(Object.assign(document.createElement('p'), { textContent: t('replay.missing') }));
+    if (chosen === cell) say('replay.missing');
     return;
   }
-  trace = parse(text);
+  if (chosen !== cell) return;
+  try { trace = parse(text); } catch { say('replay.damaged'); return; }
   const h = trace.header;
   R.setWorld(meta(h, cell));
   const tMax = trace.steps[trace.steps.length - 1].t;
@@ -177,7 +184,7 @@ const want = CELLS.find((c) => c.id === location.hash.slice(1)) || CELLS[0];
 pick.value = want.id;
 pick.addEventListener('change', () => {
   history.replaceState(null, '', `#${pick.value}`);
-  load(CELLS.find((c) => c.id === pick.value));
+  void load(CELLS.find((c) => c.id === pick.value));
 });
 $('rpPlay').addEventListener('click', () => {
   if (!playing && trace && simT >= trace.steps[trace.steps.length - 1].t) simT = 0;
@@ -185,4 +192,4 @@ $('rpPlay').addEventListener('click', () => {
 });
 $('rpTime').addEventListener('input', (e) => { simT = Number(e.target.value); });
 $('rpSpeed').addEventListener('change', (e) => { speed = Number(e.target.value); });
-load(want);
+void load(want);
