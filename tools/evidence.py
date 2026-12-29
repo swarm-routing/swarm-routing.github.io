@@ -31,9 +31,11 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 import bib
@@ -54,8 +56,8 @@ class Bad(Exception):
     """What stops the build."""
 
 
-def read_levels() -> dict:
-    out = subprocess.run(["node", "--input-type=module", "-e", READ_LEVELS, "file://" + LEVELS],
+def read_levels(path: str = LEVELS) -> dict:
+    out = subprocess.run(["node", "--input-type=module", "-e", READ_LEVELS, pathlib.Path(path).as_uri()],
                          check=True, capture_output=True, text=True, timeout=60).stdout
     return json.loads(out)
 
@@ -76,11 +78,12 @@ def releases(tries: int = 3) -> dict:
     raise Bad(f"git ls-remote --tags {TAGS}: {r.stderr.strip() or 'no release tag'}")
 
 
-def shown(value, where: str) -> float:
-    """Two digits, by the rounding of the leaderboard page (Python's; JavaScript's differs at a half)."""
+def shown(value, where: str) -> str:
+    """The text the leaderboard page shows: two digits and a sign, also for a value that rounds to
+    zero. Python's rounding (JavaScript's differs at a half), so the card only prints it."""
     if not isinstance(value, (int, float)):
         raise Bad(f"{where}: {value!r} is no number")
-    return float(f"{value:.2f}")
+    return f"{value:+.2f}"
 
 
 def cell(board: dict, family: str, released: dict) -> dict | None:
@@ -149,7 +152,13 @@ def self_test() -> None:
               "levels": [{"id": "1.1", "ref": "K1"}]}
     d = build(levels, board, entries, released)
     # 11.555 is +11.55 on the leaderboard; JavaScript's formatter would say 11.56
-    assert d["cells"]["grid"]["metrics"]["pdr"] == [11.55, 10.44, 12.67] and f"{metric['delta']:+.2f}" == "+11.55", d
+    assert d["cells"]["grid"]["metrics"]["pdr"] == ["+11.55", "+10.44", "+12.67"], d
+    assert [shown(v, "") for v in (-0.001, 0.001, 0, -1234.5)] == ["-0.00", "+0.00", "+0.00", "-1234.50"]
+    with tempfile.TemporaryDirectory(prefix="work#101 ") as tmp:  # a checkout's path is no URL
+        js = os.path.join(tmp, "levels.mjs")
+        with open(js, "w", encoding="utf-8") as f:
+            f.write("export const CHAPTERS = [{ n: 1, cell: null, x: 1 }], LEVELS = [{ id: '1.1', ref: 'K1', x: 1 }];")
+        assert read_levels(js) == {"chapters": [{"n": 1, "cell": None}], "levels": [{"id": "1.1", "ref": "K1"}]}
     assert d["cells"]["grid"]["release"] == "v1.0.0", d
     assert build(levels, board, entries, {"c" * 40: "v1.1.0"})["cells"]["grid"] is None, "a run of no release shows a number"
     assert d["cells"]["grid"]["image"] == "sha256:1" and d["commit"] == "b" * 40, d

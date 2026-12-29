@@ -1027,7 +1027,7 @@ if (fs.existsSync(path.join(root, 'docs', 'index.html'))) {
 const evidence = await fetch(base + 'evidence.json').then((r) => (r.ok ? r.json() : null));
 // A result as evidence.py writes it, with invented values: the card is tested whether or not a released run exists.
 const INVENTED = { run: '2000-01-01-invented', date: '2000-01-01', n: 7, reference: 'aodv', ns3: '0.0', commit: '0'.repeat(40), release: 'v0.0.0',
-  image: `sha256:${'0'.repeat(64)}`, metrics: { pdr: [1.5, -0.25, 3], delay99: [-1234.5, -2000, -469], nrl: [0, -0.1, 0.1] } };
+  image: `sha256:${'0'.repeat(64)}`, metrics: { pdr: ['+1.50', '-0.25', '+3.00'], delay99: ['-1234.50', '-2000.00', '-469.00'], nrl: ['-0.00', '-0.10', '+0.00'] } };
 // 3c. The campaign (#566/#567/#569): the chapter map, a briefing, the Plan
 //     phase with the device dock, a run, and the debrief -- level 1.2 played to
 //     the end through the UI, with axe (serious/critical) on every screen, day
@@ -1120,7 +1120,7 @@ for (const scheme of ['light', 'dark']) {
     await p.locator('#campaign .evidence h3').first().waitFor({ timeout: 10000 }).catch(() => {});
     const card = await p.locator('#campaign').textContent();
     const links = await p.locator('#campaign .evidence a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    const lost = ['delivered: +1.50 points (−0.25 to +3.00)', '−1,234.50 ms (−2,000.00 to −469.00)', 'packet: 0.00 (−0.10 to +0.10)', '7 seeds',
+    const lost = ['delivered: +1.50 points (−0.25 to +3.00)', '−1,234.50 ms (−2,000.00 to −469.00)', 'packet: −0.00 (−0.10 to +0.00)', '7 seeds',
       'ns-3 0.0, AntHocNet v0.0.0 (commit 0000000)'].filter((w) => !card.includes(w));
     const from = [`https://github.com/${evidence.repo}/blob/${evidence.commit}/runs/${INVENTED.run}/manifest.json`, evidence.refs.DDG04.href].filter((h) => !links.includes(h));
     if (lost.length || from.length) { bad++; fail(`campaign (${scheme}): the level-end card lacks ${[...lost, ...from].join(', ')}`); }

@@ -44,7 +44,8 @@ const starsEl = (n) => el('span', { class: 'stars', 'aria-label': t('missions.st
  */
 function evidence(lv) {
   const box = el('div', { class: 'evidence' });
-  const signed = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), 2);  // evidence.py rounded it, as the leaderboard does
+  // evidence.py writes the leaderboard's text ("-0.00"): the sign is read from it, only the separators are the reader's.
+  const signed = (s) => (s[0] === '-' ? '−' : '+') + num(Math.abs(Number(s)), 2);
   fetch('evidence.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d) return;
     const { cell } = CHAPTERS.find((c) => c.n === lv.chapter), m = d.cells[cell], work = d.refs[lv.ref];
