@@ -32,11 +32,22 @@ if (process.argv.length !== 4) {
   console.error('usage: lighthouse.mjs <site-root> <report-dir>');
   process.exit(2);
 }
+// chrome-launcher does not catch a browser file that cannot be started: say so here, once.
+const browser = process.env.CHROMIUM;
+if (browser) {
+  try {
+    fs.accessSync(browser, fs.constants.X_OK);
+    if (!fs.statSync(browser).isFile()) throw new Error('not a file');
+  } catch (e) {
+    console.error(`lighthouse.mjs: CHROMIUM is not a browser that can be started: ${e.message}`);
+    process.exit(2);
+  }
+}
 const [root, out] = process.argv.slice(2).map((p) => path.resolve(p));
 const require = createRequire(path.join(process.cwd(), 'noop.js'));
 const load = (name) => import(pathToFileURL(require.resolve(name)).href);
 const { default: lighthouse, desktopConfig, generateReport } = await load('lighthouse');
-const { launch } = await load('chrome-launcher');
+const { launch, killAll } = await load('chrome-launcher');
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const packed = new Set(['.html', '.js', '.css', '.json', '.wasm', '.svg', '.xml', '.txt', '.webmanifest']);
@@ -76,7 +87,7 @@ for (const page of PAGES) {
     let chrome;
     try {
       // A new browser each time: no cache or service worker left from the page before.
-      chrome = await launch({ chromePath: process.env.CHROMIUM, chromeFlags: ['--headless=new', '--no-sandbox'] });
+      chrome = await launch({ chromePath: browser, chromeFlags: ['--headless=new', '--no-sandbox'] });
       const flags = { port: chrome.port, logLevel: 'error', onlyCategories: Object.keys(CATEGORIES), blockedUrlPatterns: TAGS };
       const { lhr } = await lighthouse(base + page, flags, device === 'desktop' ? desktopConfig : undefined);
       if (lhr.runtimeError) throw new Error(`${lhr.runtimeError.code}: ${lhr.runtimeError.message}`);
@@ -99,7 +110,8 @@ for (const page of PAGES) {
     } catch (e) {
       failed.push(`${page} (${device}): ${e.message}`);
     } finally {
-      chrome?.kill();
+      if (chrome) chrome.kill();
+      else killAll();  // started, but its debugging port never opened: launch() gave no handle to it
     }
   }
 }

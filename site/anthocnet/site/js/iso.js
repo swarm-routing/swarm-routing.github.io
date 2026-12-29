@@ -503,23 +503,21 @@ export class IsoRenderer {
     }
   }
 
-  /** What just happened at a node (#95): a packet arrived (+1 and crumbs), one was lost or a link snapped (✕ and
-   *  crumbs, or dust), a device went off or on (a cloud), a route came or went (a small one). The sign carries it, not
-   *  the colour alone. Reduced motion: the sign, or one ring, stands where it is and fades; nothing flies. */
+  /** What just happened at a node (#95): a packet arrived (+1 and crumbs) or was lost (✕ and crumbs), a link snapped
+   *  (! and dust), a device went off or on (↓ ↑ and a cloud), a route came or went (+ − and a small one). Each has its
+   *  own sign, so the colour is never all that tells two apart. Reduced motion: the sign stands and fades; nothing flies. */
   drawMark([x, y], m) {
     const { ctx, colors: c, still } = this, p = m.progress, fx = m.fx || (m.good ? 'pop' : 'spill');
-    const sign = { pop: '+1', spill: '✕', snap: '✕' }[fx], crumbs = fx === 'pop' || fx === 'spill';
+    const sign = { pop: '+1', spill: '✕', snap: '!', up: '↑', down: '↓', found: '+', lost: '−' }[fx], crumbs = fx === 'pop' || fx === 'spill';
     const k = Math.min(1.4, this.zoom) * (fx === 'found' || fx === 'lost' ? 0.6 : 1);
     ctx.save();
     ctx.globalAlpha = 1 - p * p;
-    ctx.fillStyle = ctx.strokeStyle = { pop: c.good, up: c.good, found: c.good, down: c['dev-down'] }[fx] || c.critical;
-    if (sign) {
-      ctx.font = `800 ${Math.round(14 * k)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText(sign, x, y - 10 - (still ? 6 : 20 * p));
-    }
-    ctx.beginPath();
+    ctx.fillStyle = { pop: c.good, up: c.good, found: c.good, down: c['dev-down'] }[fx] || c.critical;
+    ctx.font = `800 ${Math.max(11, Math.round(14 * k))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(sign, x, y - 10 - (still ? 6 : 20 * p));
     if (!still) {
+      ctx.beginPath();
       if (crumbs) ctx.fillStyle = c.data;
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3 + 0.4, d = (4 + 16 * p) * k, r = (crumbs ? 2 : 2 + 3 * p) * k;
@@ -528,10 +526,6 @@ export class IsoRenderer {
         ctx.arc(px, py, r, 0, 2 * Math.PI);
       }
       ctx.fill();
-    } else if (!sign) {
-      ctx.lineWidth = 2;
-      ctx.ellipse(x, y, 14 * k, 7 * k, 0, 0, 2 * Math.PI);
-      ctx.stroke();
     }
     ctx.restore();
   }

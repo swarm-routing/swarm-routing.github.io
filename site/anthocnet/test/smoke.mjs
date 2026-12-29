@@ -712,22 +712,22 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   if (!await loaded(p)) errors.push('the world is not up after 15 s');
   const r = await p.evaluate(async () => {
     const { playground: g } = await import('./js/app.js');
-    const { Ev, DropReason } = await import('./js/engine.js');
+    const { Ev, DropReason, AntType, Dir } = await import('./js/engine.js');
     const { t, num } = await import('./js/i18n.js');
     const all = (kind, vars) => [t(`app.news.${kind}`, vars)].flat();
+    const news = document.getElementById('news'), lines = [];
     const wordings = new Map(); // a line -> its event kind
-    const expect = (kind, vars) => { for (const line of all(kind, vars)) wordings.set(line, kind); };
-    let delivered = g.stats.delivered;
+    // The page tells an event before it hands it to these listeners: a line counts only for the event it came with.
+    const expect = (kind, vars) => { for (const line of all(kind, vars)) if (line === news.textContent) wordings.set(line, kind); };
     g.on((e) => {
       const n = e.node;
-      if (e.kind === Ev.TxAnt) expect('linkfail', { n });
-      if (e.kind === Ev.Deliver) { expect('firstDelivery', { id: e.a, n, ms: num(e.v * 1000) }); expect('delivered', { n: num(++delivered) }); }
+      if (e.kind === Ev.TxAnt && e.a === AntType.LinkFail && e.peer < 0) expect('linkfail', { n });
+      if (e.kind === Ev.Deliver) { expect('firstDelivery', { id: e.a, n, ms: num(e.v * 1000) }); expect('delivered', { n: num(g.stats.delivered) }); }
       if (e.kind === Ev.Drop) expect('drop', { n, why: t(DropReason[e.peer] || 'engine.drop.other') });
       if (e.kind === Ev.TxFail) expect('txfail', { n, p: e.peer });
       if (e.kind === Ev.NodeDown) expect('down', { n });
       if (e.kind === Ev.NodeUp) expect('up', { n });
     });
-    const news = document.getElementById('news'), lines = [];
     new MutationObserver(() => lines.push([performance.now(), news.textContent])).observe(news, { childList: true });
     for (const id of ['logHello', 'logData', 'logAnts', 'logRoutes']) document.getElementById(id).checked = id === 'logRoutes';
     const logged = [];  // the page keeps only the latest entries of its log
@@ -745,6 +745,30 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await wait(5000);
     g.world.setNodeUp(3, false); await wait(4500);
     g.world.setNodeUp(3, true); await wait(4500);
+    // Each packet event must be told, not only the ones the run happened to have: the world stands still, one event of
+    // each kind joins its log, and the clock the narrator reads jumps past the 4 s it keeps between two lines.
+    g.setSpeed(0); await wait(500);
+    const now = performance.now.bind(performance), silent = [];
+    let ahead = 0;
+    performance.now = () => now() + ahead;
+    const tell = async (kind, code, node, peer, a = 0, b = 0) => {
+      ahead += 4100;
+      const from = lines.length, drain = g.world.drainEvents;
+      g.world.drainEvents = function () { g.world.drainEvents = drain; return [...drain.call(this), g.world.now(), code, node, peer, a, b, 0.01]; };
+      await wait(150);
+      if (kind && !lines.slice(from).some(([, line]) => wordings.get(line) === kind)) silent.push(kind);
+    };
+    await tell('firstDelivery', Ev.Deliver, 5, 4, 77);
+    g.stats.delivered = 249; await tell('delivered', Ev.Deliver, 5, 4, 77);
+    await tell('drop', Ev.Drop, 6, 1);
+    await tell('txfail', Ev.TxFail, 7, 8);
+    await tell('linkfail', Ev.TxAnt, 9, -1, AntType.LinkFail, Dir.Forward);
+    await tell(null, Ev.TxAnt, 10, -1, AntType.Hello, Dir.Forward);  // no news: a line here would be a wrong one below
+    // A route switch: the log has the same flow and the same whole path.
+    for (const entry of logged) {
+      const m = /Flow (\d+)'s strongest trail switched: now (n\d+(?: → n\d+)*) \((\d+) hops\)/.exec(entry);
+      if (m) for (const line of all('routeSwitch', { id: m[1], path: m[2], hops: m[3] })) wordings.set(line, 'routeSwitch');
+    }
     // What one mark draws, early and late in its life.
     const shapes = (fx, progress) => {
       const real = R.ctx, out = [];
@@ -752,23 +776,27 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       draw.call(R, [100, 100], { fx, node: 0, progress }); R.ctx = real;
       return JSON.stringify(out);
     };
-    const still = {}, empty = [];
-    for (const fx of ['pop', 'spill', 'snap', 'down', 'up', 'found', 'lost']) { still[fx] = shapes(fx, 0.1) === shapes(fx, 0.7); if (shapes(fx, 0.1) === '[]') empty.push(fx); }
+    const still = {}, signs = {};
+    for (const fx of ['pop', 'spill', 'snap', 'down', 'up', 'found', 'lost']) {
+      still[fx] = shapes(fx, 0.1) === shapes(fx, 0.7);
+      signs[fx] = JSON.parse(shapes(fx, 0.1)).find(([k]) => k === 'fillText')?.[1] || '';
+    }
     const told = lines.map(([at, line]) => [at, line, wordings.get(line)]);
-    const path = (line) => /n\d+(?: → n\d+)+/.exec(line)?.[0]; // a route switch: the log has the same path
-    const wrong = told.filter(([, line, kind]) => !kind && !(path(line) && logged.some((entry) => entry.includes(path(line))))).map((x) => x[1]);
+    const wrong = told.filter(([, , kind]) => !kind).map((x) => x[1]);
     const fast = told.filter(([at, , kind], i) => kind && told.slice(0, i).some(([a, , k]) => k === kind && at - a < 3900)).map((x) => x[1]);
-    return { marks, misplaced, still, empty, wrong, fast, kinds: [...new Set(told.map((x) => x[2]))], live: news.getAttribute('aria-live') };
+    return { marks, misplaced, still, signs, wrong, fast, silent, kinds: [...new Set(told.map((x) => x[2]))], live: news.getAttribute('aria-live') };
   });
   const problems = errors.slice();
   for (const fx of ['pop', 'spill', 'down', 'up']) if (!r.marks[fx]) problems.push(`no "${fx}" mark was drawn`);
   if (r.misplaced.length) problems.push(`marks away from their node: ${[...new Set(r.misplaced)]}`);
-  if (r.empty.length) problems.push(`marks that draw nothing: ${r.empty}`);
+  const signs = Object.values(r.signs);  // told apart without the colour, at rest too
+  if (signs.includes('') || new Set(signs).size !== signs.length) problems.push(`marks without a sign of their own: ${JSON.stringify(r.signs)}`);
   const moving = Object.keys(r.still).filter((fx) => !r.still[fx]);
   if (reducedMotion === 'reduce' ? moving.length : moving.length !== 7) problems.push(`marks that move: ${moving.join(', ') || 'none'}`);
   if (r.wrong.length) problems.push(`lines that report nothing that happened: ${r.wrong.join(' | ')}`);
   if (r.fast.length) problems.push(`a kind told twice in 4 s: ${r.fast.join(' | ')}`);
-  if (!r.kinds.includes('down') || !r.kinds.includes('up')) problems.push(`the narrator told only ${r.kinds.join(', ')}`);
+  if (r.silent.length) problems.push(`events the narrator did not tell: ${r.silent.join(', ')}`);
+  if (!r.kinds.includes('down') ||!r.kinds.includes('up')) problems.push(`the narrator told only ${r.kinds.join(', ')}`);
   if (r.live !== 'polite') problems.push('the ticker is not a polite live region');
   if (problems.length) fail(`narrator (${reducedMotion}): ${problems.join('; ')}`);
   else console.log(`ok: narrator (${reducedMotion}) — marks at their nodes (${Object.entries(r.marks).map(([k, n]) => `${k} ${n}`).join(', ')} draws), every line an event of the run (${r.kinds.filter(Boolean).join(', ')})`);
