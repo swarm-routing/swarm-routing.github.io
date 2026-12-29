@@ -11,7 +11,7 @@
 // every frame, and a device switched off or on is switched in both at the same
 // now(). The page renders and counts; it decides nothing (golden rule 10).
 import { IsoRenderer } from './iso.js';
-import { DATA, byName } from './data.js';
+import { DATA, byName, say } from './data.js';
 
 const Ev = { TxAnt: 1, TxData: 3, Deliver: 4, Drop: 5 };  // site/sim/include/arena_sim/world.h, the event log's kinds
 const $ = (id) => document.getElementById(id);
@@ -64,25 +64,25 @@ function describe(side, name) {
   core.append('core ', a);
   const fid = $(`duelFidelity${k}`);
   fid.href = p.fidelity.startsWith('https://') ? new URL(`https://github.com/${p.repo}/blob/${p.commit}/docs/fidelity.md`).href
-    : new URL(`../${p.name}/docs/fidelity/`, location.href).href;
-  fid.textContent = `${p.name}'s fidelity sheet`;
-  $(`duelPlay${k}`).href = new URL(`../${p.name}/`, location.href).href;
+    : new URL(`../${p.name}/docs/fidelity/`, import.meta.url).href;  // from this file: the page is also at /pt-BR/duel/
+  fid.textContent = say('{name}\'s fidelity sheet', p);
+  $(`duelPlay${k}`).href = new URL(`../${p.name}/`, import.meta.url).href;
   // its own experiment page, at its form: a link there is a whole experiment (a tunable and a changed value), which a
   // duel does not have; the paired cross-protocol comparison is #486
-  $(`duelSeeds${k}`).href = new URL(`../${p.name}/experiment.html`, location.href).href;
-  $(`duelSeeds${k}`).textContent = `20 seeds of ${p.name}`;
+  $(`duelSeeds${k}`).href = new URL(`../${p.name}/experiment.html`, import.meta.url).href;
+  $(`duelSeeds${k}`).textContent = say('20 seeds of {name}', p);
 }
 
 /** reset(), with a failure to load either core said on the page. */
 function restart() {
   const my = loading + 1;  // the ticket reset() is about to take
-  reset().catch((err) => { if (my === loading) $('duelStatus').textContent = `The cores did not load: ${err}`; });
+  reset().catch((err) => { if (my === loading) $('duelStatus').textContent = say('The cores did not load: {err}', { err }); });
 }
 
 /** Both worlds afresh: the chosen protocols, one scenario, one seed. */
 async function reset() {
   const my = ++loading;
-  $('duelStatus').textContent = 'Loading both cores…';
+  $('duelStatus').textContent = say('Loading both cores…');
   $('duelToggle').disabled = true;  // until both worlds are there
   const [A, B] = await Promise.all([load(state.a), load(state.b)]);
   if (my !== loading) return;  // a newer choice arrived while these loaded
@@ -109,14 +109,14 @@ async function reset() {
   history.replaceState(null, '', `#a=${state.a}&b=${state.b}&w=${state.w}&s=${state.s}`);
   // the paired comparison of these two on this world, over seeds 1 to 20 (#486): one run is not a result
   $('duelCompare').href = new URL(`compare/#a=${state.a}&b=${state.b}&w=${state.w}&seeds=1-20&t=120`, location.href).href;
-  $('duelStatus').textContent = `${state.a} and ${state.b} on the same world, seed ${state.s}.`;
+  $('duelStatus').textContent = say('{a} and {b} on the same world, seed {s}.', state);
   score();
 }
 
 function fillDevices() {
   const n = sides[0].world.nodeCount();
   const sel = $('duelDevice');
-  sel.replaceChildren(...Array.from({ length: n }, (_, i) => new Option(`Device ${i}`, String(i))));
+  sel.replaceChildren(...Array.from({ length: n }, (_, i) => new Option(say('Device {i}', { i }), String(i))));
   updateToggle();
 }
 
@@ -125,7 +125,7 @@ function updateToggle() {
   const i = Number($('duelDevice').value);
   if (!w || !(i >= 0)) return;
   const up = w.positions()[4 * i + 3] > 0;
-  $('duelToggle').textContent = up ? `Switch device ${i} off in both` : `Switch device ${i} on in both`;
+  $('duelToggle').textContent = say(up ? 'Switch device {i} off in both' : 'Switch device {i} on in both', { i });
 }
 
 /** A device off (or on) in both worlds at the same simulated time. */
@@ -138,7 +138,8 @@ function toggle(i) {
   selected = i;
   $('duelDevice').value = String(i);
   updateToggle();
-  $('duelStatus').textContent = `Device ${i} switched ${up ? 'off' : 'on'} in both worlds at t = ${a.now().toFixed(1)} s.`;
+  $('duelStatus').textContent = say(up ? 'Device {i} switched off in both worlds at t = {t} s.' : 'Device {i} switched on in both worlds at t = {t} s.',
+    { i, t: a.now().toFixed(1) });
 }
 
 function duration(simSeconds) {
@@ -256,7 +257,7 @@ function fillChoices() {
 }
 const choose = () => {
   const a = $('duelA').value, b = $('duelB').value;
-  if (a === b) { $('duelStatus').textContent = 'Pick two different protocols.'; return; }
+  if (a === b) { $('duelStatus').textContent = say('Pick two different protocols.'); return; }
   state = { a, b, w: $('duelWorld').value, s: Math.max(1, Math.min(9999, Number.parseInt($('duelSeed').value, 10) || 1)) };
   restart();
 };

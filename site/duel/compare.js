@@ -8,13 +8,13 @@
 // statistics). The hash is the comparison: #a=&b=&w=&seeds=1-20&t=120. One seed
 // runs at a time so the page answers between them. It renders and counts; it
 // decides nothing (golden rule 10).
-import { DATA, byName, coreOf } from './data.js';
+import { DATA, byName, coreOf, say } from './data.js';
 import { METRICS, compare, runSeed, toCsv } from './paired.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMITS = { seedsMin: 20, seedsMax: 100, timeMin: 10, timeMax: 600 };  // Experiment mode's (experiment-lib.js)
-const LABEL = { pdr: 'Delivered (%)', delay: 'Delay (ms)', ants: 'Control per delivered packet, hellos not counted' };
-const READ = { better: 'right better', worse: 'right worse', noise: 'no difference shown', none: 'too few seeds' };
+const LABEL = { pdr: say('Delivered (%)'), delay: say('Delay (ms)'), ants: say('Control per delivered packet, hellos not counted') };
+const READ = { better: say('right better'), worse: say('right worse'), noise: say('no difference shown'), none: say('too few seeds') };
 const fmt = (x, d = 2) => (x == null ? '—' : Number(x).toFixed(d));
 
 function wanted() {
@@ -67,7 +67,8 @@ function draw(spec, runs) {
   $('cmpHeadA').textContent = spec.a;
   $('cmpHeadB').textContent = spec.b;
   const world = DATA.worlds.find((w) => w.id === spec.w).title;
-  $('cmpCaption').textContent = `${spec.a} (left) and ${spec.b} (right) on ${world}, seeds ${spec.seeds[0]}–${spec.seeds[0] + runs.length - 1}, ${spec.t} s`;
+  $('cmpCaption').textContent = say('{a} (left) and {b} (right) on {world}, seeds {from}–{to}, {t} s',
+    { ...spec, world, from: spec.seeds[0], to: spec.seeds[0] + runs.length - 1 });
   const mean = (xs) => { const v = xs.filter((x) => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   $('cmpSummary').tBodies[0].replaceChildren(...rows.map((m) => {
     const tr = document.createElement('tr');
@@ -78,7 +79,7 @@ function draw(spec, runs) {
     return tr;
   }));
   const head = document.createElement('tr');
-  head.append(cellOf('Seed', 'th'), ...METRICS.flatMap((m) => [`${LABEL[m.key]}: ${spec.a}`, spec.b, 'Δ'].map((x) => cellOf(x, 'th'))));
+  head.append(cellOf(say('Seed'), 'th'), ...METRICS.flatMap((m) => [`${LABEL[m.key]}: ${spec.a}`, spec.b, 'Δ'].map((x) => cellOf(x, 'th'))));
   for (const th of head.children) th.scope = 'col';
   $('cmpSeeds').tHead.replaceChildren(head);
   $('cmpSeeds').tBodies[0].replaceChildren(...runs.map((r, k) => {
@@ -96,31 +97,31 @@ async function run(spec) {
   history.replaceState(null, '', `#a=${spec.a}&b=${spec.b}&w=${spec.w}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.t}`);
   fill(spec);
   $('cmpCsv').disabled = true;
-  $('cmpStatus').textContent = 'Loading both cores…';
+  $('cmpStatus').textContent = say('Loading both cores…');
   const [left, right] = await Promise.all([core(spec.a), core(spec.b)]);
   const runs = [];
   for (let seed = spec.seeds[0]; seed <= spec.seeds[1]; seed++) {
     if (my !== ticket) return;  // a newer comparison was asked for
     runs.push(runSeed(left, right, spec.w, seed, spec.t));
-    $('cmpStatus').textContent = `Seed ${seed}: ${runs.length} of ${spec.seeds[1] - spec.seeds[0] + 1} run with both protocols.`;
+    $('cmpStatus').textContent = say('Seed {seed}: {n} of {all} run with both protocols.', { seed, n: runs.length, all: spec.seeds[1] - spec.seeds[0] + 1 });
     draw(spec, runs);
     await new Promise((ok) => setTimeout(ok, 0));  // let the page answer between seeds
   }
   if (my !== ticket) return;
   last = { spec, runs };
   $('cmpCsv').disabled = false;
-  $('cmpStatus').textContent = `Done: ${runs.length} seeds, each with ${spec.a} and ${spec.b}.`;
+  $('cmpStatus').textContent = say('Done: {n} seeds, each with {a} and {b}.', { ...spec, n: runs.length });
 }
 
 function start(spec) {
   const my = ticket + 1;
-  run(spec).catch((err) => { if (my === ticket) $('cmpStatus').textContent = `The comparison did not run: ${err}`; });
+  run(spec).catch((err) => { if (my === ticket) $('cmpStatus').textContent = say('The comparison did not run: {err}', { err }); });
 }
 
 $('cmpForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const a = $('cmpA').value, b = $('cmpB').value;
-  if (a === b) { $('cmpStatus').textContent = 'Pick two different protocols.'; return; }
+  if (a === b) { $('cmpStatus').textContent = say('Pick two different protocols.'); return; }
   const hash = `#a=${a}&b=${b}&w=${$('cmpWorld').value}&seeds=${$('cmpFrom').value}-${$('cmpTo').value}&t=${$('cmpTime').value}`;
   if (location.hash === hash) start(wanted());  // the same settings again: a retry, which no hashchange would start
   else location.hash = hash;

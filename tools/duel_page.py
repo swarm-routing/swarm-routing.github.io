@@ -48,12 +48,15 @@ DESC = ("Two swarm routing protocols on the same world and seed, side by side: e
 
 
 def worlds() -> list[dict]:
-    """The game's worlds, in its order: id, sprite and English title."""
+    """The game's worlds, in its order: id, sprite, English title and, for /pt-BR/duel/ (#37), the Portuguese one."""
     with open(os.path.join(GAME, "js", "worlds.js"), encoding="utf-8") as f:
         found = WORLD.findall(f.read())
-    with open(os.path.join(GAME, "i18n", "en.json"), encoding="utf-8") as f:
-        titles = json.load(f)["world"]
-    return [{"id": i, "sprite": s, "title": titles[i]["title"]} for i, s in found if i in titles]
+
+    def titles(lang: str) -> dict:
+        with open(os.path.join(GAME, "i18n", f"{lang}.json"), encoding="utf-8") as f:
+            return {i: w["title"] for i, w in json.load(f)["world"].items() if isinstance(w, dict) and "title" in w}
+    en, pt = titles("en"), titles("pt-BR")
+    return [{"id": i, "sprite": s, "title": en[i], "pt": pt.get(i, en[i])} for i, s in found if i in en]
 
 
 def protocols(out: str, pins: dict) -> list[dict]:
