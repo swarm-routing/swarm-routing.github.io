@@ -30,6 +30,7 @@ TOOLS = [
     "results_page.py",
     "release_sync.py",
     "render_hub.py",
+    "translate_hub.py",
     "llms_txt.py",
     "search_index.py",
     "protocol_page.py",
