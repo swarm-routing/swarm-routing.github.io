@@ -782,20 +782,27 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     if (!n || p.url() !== base + u || went.length || sent.length || /pheromone/i.test(layer)) fail(`search on /${u}: ${n} groups; what was typed left the box: ${[p.url(), ...went, ...sent, layer].join(' ')}`);
     else console.log(`ok: search on /${u} — what is typed is in no address, request or dataLayer`);
   }
-  // The same for AntHocNet's own docs search, when nothing matches and when Enter comes before its index.
-  if (FILES.has('/AntHocNet/docs/index.html')) for (const [word, late] of [['zzqqxx', false], ['pheromone', true]]) {
+  // The same for AntHocNet's own docs search, when nothing matches and when Enter comes before its index;
+  // Escape after that Enter takes it back.
+  if (FILES.has('/AntHocNet/docs/index.html')) for (const [word, late, escape] of [['zzqqxx', false], ['pheromone', true], ['pheromone', true, true]]) {
     const at = [];
     const seen = (r) => { if (r.url().includes(word)) at.push(r.url()); };
     p.on('request', seen);
     if (late) await p.route('**/search_index.json', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
     await p.goto(`${base}AntHocNet/docs/`);
+    const first = late && !escape ? await p.evaluate(async (w) => {
+      const { search } = await import('/AntHocNet/docs/assets/ahn/shell.js?first');  // its own copy: the page's has no index yet
+      const { root } = document.querySelector('.ahn-search').dataset;
+      return new URL(`${root}docs/${(await search(root, w))[0].location}`, location.href).href;
+    }, word) : p.url();
     await p.locator('#ahn-q').pressSequentially(word);
     if (!late) await p.locator('.ahn-results small').first().waitFor();
     await p.keyboard.press('Enter');
+    if (escape) await p.keyboard.press('Escape');
     await p.waitForTimeout(1500);
-    const opened = p.url() !== `${base}AntHocNet/docs/`;
-    if (at.length || p.url().includes(word) || opened !== late) fail(`docs search "${word}"${late ? ' before its index' : ''}: at ${p.url()}; sent: ${at.join(' ') || 'nothing'}`);
-    else console.log(`ok: docs search "${word}"${late ? ' before its index, opened the first result' : ', no result'} — in no address or request`);
+    const shown = escape && await p.locator('.ahn-results').isVisible();
+    if (at.length || p.url() !== first || shown) fail(`docs search "${word}"${late ? ' before its index' : ''}${escape ? ', then Escape' : ''}: at ${p.url()}, not ${first}${shown ? ', the results open' : ''}; sent: ${at.join(' ') || 'nothing'}`);
+    else console.log(`ok: docs search "${word}"${escape ? ' before its index, then Escape: stays' : late ? ' before its index, opened the first result' : ', no result'} — in no address or request`);
     p.off('request', seen);
   }
   await p.close();

@@ -178,6 +178,17 @@ for (const scheme of ['light', 'dark']) {
   }
   // 3. The inspector and the X-ray, on a flow's source.
   const s = await runTo(p, 'manet', 30);
+  // A source-routed protocol's source may hold no route for a while (BeeAdHoc's foragers are all under way), and
+  // how far past 30 s the page stopped depends on the runner: step the paused world to a time when it holds one.
+  if (PAGE.sourceRouted && trails) {
+    const held = await p.evaluate((src) => {
+      const g = window.smokeGame, w = g.world, end = w.now() + 10;
+      const holds = () => { const r = w.inspect(src).routes; for (let k = 0; k < r.length; k += 5) if (r[k] === g.watch) return true; return false; };
+      while (!holds() && w.now() < end) w.advanceTo(w.now() + 0.05);
+      return holds();
+    }, s.src);
+    if (!held) bad.push('the flow\'s source holds no route to its destination for 10 s');
+  }
   await p.evaluate(async (n) => (await import('./js/app.js')).playground.selectNode(n), s.src);
   await p.locator('#inspBody .insp-sent').waitFor({ timeout: 5000 }).catch(() => {});
   const insp = await p.locator('#inspBody').innerText();
