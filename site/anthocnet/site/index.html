@@ -71,6 +71,18 @@
       <p class="hub-note" data-i18n-html="ui.hub.core">The same C++ core as the ns-3 module, compiled to WebAssembly and checked byte for byte: <a href="/pipeline/">how it runs</a>.</p>
     </article>
   </section>
+  <!-- Before the first paint (#643): a plain visit has its start card in place, so nothing moves when
+       the game is ready; app.js then makes the card work and shows the panels it has filled. -->
+  <script>
+    document.body.classList.add('booting');
+    if (!location.hash) { document.body.classList.add('hub-open'); const hub = document.getElementById('hub'); hub.inert = true; hub.hidden = false; }
+    // app.js, or a file it imports, did not load: nothing of it runs, so the page says so itself.
+    document.querySelector('script[src="js/app.js"]').addEventListener('error', () => {
+      document.body.classList.remove('booting', 'hub-open');
+      document.getElementById('hub').hidden = true;
+      document.getElementById('news').textContent = 'The game did not load. Check the connection, then reload the page.';
+    });
+  </script>
 
   <div class="desk">
     <nav class="toolbox window" data-i18n-attr="aria-label:ui.tools" aria-label="Tools">
