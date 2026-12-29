@@ -42,7 +42,7 @@ TEXT_ATTRS = {"alt", "aria-label", "placeholder", "title"}
 TEXT_META = {"description", "og:title", "og:description", "og:image:alt"}
 URL_ATTRS = {"href", "src", "action", "data-root"}
 NUMBER = re.compile(r"(?:(?<![A-Za-z\d])|(?<=\bv))(?:\d{4}-\d\d-\d\d|\d+(?:[.,]\d+)*)")  # not the 3 of ns3-dev: a name
-PIECE = re.compile(r"(, |: |\. | · | — |\.$)")
+PIECE = re.compile(r"(, |: |\. | · | — |(?:\.$))")
 MARK = re.compile(r"</?\d+/?>|\{\d+\}")
 WORD = re.compile(r"[A-Za-z]{2,}")
 MAIN = '<main id="main">'

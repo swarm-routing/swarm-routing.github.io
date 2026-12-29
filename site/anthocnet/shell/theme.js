@@ -56,7 +56,8 @@
   });
   var pt = root.lang === 'en' && document.querySelector('link[rel="alternate"][hreflang="pt-BR"]');
   try {
-    if (pt && localStorage.getItem('ahn-lang') === 'pt-BR') location.replace(new URL(pt.href).pathname + location.search + location.hash);
+    // only the path: it keeps the site, the query and the anchor, and the English page, not loaded yet, leaves the history
+    if (pt && localStorage.getItem('ahn-lang') === 'pt-BR') location.pathname = new URL(pt.href).pathname;
   } catch (e) { /* storage blocked: the page asked for */ }
   window.arenaTheme = { key: KEY, saved: saved, save: save };
 })();
