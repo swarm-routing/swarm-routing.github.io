@@ -136,8 +136,13 @@ from the same directory, such as `node "$repo/test/hub-smoke.mjs"
 
 Lighthouse (#36) scores five pages of the built site, on a phone and a
 desktop. CI puts the table in the summary of the `Lighthouse (report)` job and
-the HTML reports in its `lighthouse` artifact, kept for seven days. It is a
-report: no score fails it. Locally, in a scratch directory of its own:
+the HTML reports in its `lighthouse` artifact, kept for seven days. Each page
+needs 100 for accessibility, best practices and SEO, and a layout shift (CLS)
+of at most 0.05 (`test/lighthouse-limits.mjs`, #658). A value past its limit
+fails the job, which is not a required check, and the summary names it: open
+that page's HTML report, which lists the elements at fault, and fix the page.
+A performance score below 90 is only a warning, since it depends on the
+runner: look at the page if it is low in more than one run. Locally, in a scratch directory of its own:
 
 ```bash
 repo=$PWD; lh=$(mktemp -d)
@@ -224,7 +229,7 @@ There is no code formatter for the site's HTML, CSS and JavaScript.
 | Workflow | Job (check name) | What it checks | Required |
 | --- | --- | --- | --- |
 | `pages.yml` | `Build, parity, crawl, smoke + axe` | the self-tests, the full build at the pinned AntHocNet commit, parity, AntHocNet's web tests, the crawls, the browser smokes with axe | yes |
-| `pages.yml` | `Lighthouse (report)` | performance, accessibility, best practices and SEO scores of five pages, in the job's summary (not in the merge queue) | no |
+| `pages.yml` | `Lighthouse (report)` | performance, accessibility, best practices and SEO scores of five pages, in the job's summary; a value past its limit fails it (not in the merge queue) | no |
 | `pages.yml` | `Deploy to Pages`, `Smoke the live site` | on `main` only: deploy, then smoke the live pages (a red live smoke opens an issue) | no |
 | `licence.yml` | `headers / licence` | licence headers | yes |
 | `images-data.yml` | | daily: regenerate `data/images.json` from the registry (`tools/images_data.py`), proposed in the `bot/images-data` PR | no (scheduled) |

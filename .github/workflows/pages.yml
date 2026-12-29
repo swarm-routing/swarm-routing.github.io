@@ -293,8 +293,8 @@ jobs:
           retention-days: 1
 
   # Lighthouse's scores for five pages, phone and desktop, in the job's
-  # summary, the HTML reports as an artifact (#36). Report-only, not a
-  # required check: a score never fails it, a page it could not measure does.
+  # summary, the HTML reports as an artifact (#36). Not a required
+  # check: a value past its limit (#658) or a page it could not measure fails it.
   lighthouse:
     name: Lighthouse (report)
     needs: build
@@ -332,8 +332,9 @@ jobs:
           "$GITHUB_WORKSPACE/tools/install-chromium.sh"
           echo "CHROMIUM=$(node -p 'require("playwright-core").chromium.executablePath()')" >> "$GITHUB_ENV"
       - name: Lighthouse
-        shell: bash  # with pipefail: tee must not hide a page that could not be measured
+        shell: bash  # with pipefail: tee must not hide a failure
         run: |
+          node test/lighthouse-limits.test.mjs
           mkdir -p "$RUNNER_TEMP/site"
           tar -xzf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/site"
           cd "$RUNNER_TEMP/lh"
