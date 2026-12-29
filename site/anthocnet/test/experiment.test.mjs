@@ -15,7 +15,9 @@
 //      and the teaching-radio caveat;
 //   5. hello transmissions and every other ant's are counted apart, as the event log has them;
 //   6. the ns-3 kit is the same experiment: both arms, every seed, paired (its run.sh is run
-//      here against a stand-in ns-3; with NS3_TOOLS the real ns3-tool reads what it wrote).
+//      here against a stand-in ns-3; with NS3_TOOLS the real ns3-tool reads what it wrote);
+//   7. a world changed in free play (#588) is the same world from its link, on every seed, and a
+//      link that does not hold one is refused with its reason.
 // Usage: node web/test/experiment.test.mjs <assembled-site-root>
 import fs from 'node:fs';
 import os from 'node:os';
@@ -118,6 +120,56 @@ check('a bool field is tried at its other value', lib.suggest(lib.fieldOf(meta, 
   check('and still answers a kit message', posted.length === 1 && posted[0].type === 'kit' && posted[0].id === 2 && posted[0].seed === spec.seeds[0] && posted[0].snap.samples.length > 0, JSON.stringify(posted).slice(0, 300));
 }
 
+// --- 7. a world changed in free play (#588) -------------------------------------------------
+{
+  const ed = await import(url('js/edits.js'));
+  const parsed = (x) => ed.parseEdits(x);
+  const made = [ed.edit('b', 0, 120.52, 300), ed.edit('m', 3.004, 7, 40, 80.26), ed.edit('d', 8, 3), ed.edit('f', 9.5, 30, 4), ed.edit('u', 12, 3)];
+  const x = ed.editsText(made);
+  check('changes as text, and back', x === '1_b0,120.5,300_m3,7,40,80.3_d8,3_f9.5,30,4_u12,3' && JSON.stringify(parsed(x).edits) === JSON.stringify(made), x);
+  check('moves of one device within a second are one', ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 1.5, 2, 9, 9)).length === 1
+    && ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 2.5, 2, 9, 9)).length === 2 && ed.withEdit([ed.edit('m', 1, 2, 5, 5)], ed.edit('m', 1.5, 3, 9, 9)).length === 2);
+  const wrong = { version: ['2_d1,3'], size: ['1' + '_d1,3'.repeat(ed.EDIT_LIMITS.count + 1), 'd'.repeat(ed.EDIT_LIMITS.chars + 1), '1_d591,3'],
+    form: ['x', '1', '1_', '1_z1,3', '1_d1', '1_d1,3,4', '1_d1,3.5', '1_m1,3,4', '1_d5,3_d4,3', '0_d1,3', '1_d-1,3', '1_d1,-3', '1_dNaN,3', '1_m1,3,-4,5', '1_m1,3,4,5,6,7', '1_b1,5,5,5', '1_d1e2,3', '1_constructor1,3', '1_d1,3 '] };
+  for (const [why, texts] of Object.entries(wrong)) for (const s of texts) check(`refused (${why}): ${s.slice(0, 24)}`, parsed(s).error === why, JSON.stringify(parsed(s)));
+  const fits = (world, s) => { const w = new M.World(1, world); try { return ed.editsApply(parsed(s).edits, w, world); } finally { w.delete(); } };
+  check('only changes the world can take', fits('manet', x) && fits('satellite', '1_c1,0,1_d2,3') && fits('manet', '1_b1,5,5_d2,30')
+    && !['1_d1,30', '1_m1,3,1001,5', '1_m1,3,5,5,1', '1_b1,5,1000.5', '1_f1,3,3', '1_f1,3,30', '1_c1,0,1', '1_b1,5,5_d2,31', '1' + '_f1,3,4'.repeat(6), '1' + '_b1,5,5'.repeat(51)].some((s) => fits('manet', s)) && !fits('satellite', '1_b1,5,5'));
+  check('a height only where the world has one', fits('fanet', '1_m1,3,5,5,120.5') && fits('fanet', '1_m1,3,5,5') && fits('satellite', '1_m1,3,5,5,-6041807.8')
+    && !['1_m1,3,5,5,-1', '1_m1,3,5,5,301'].some((s) => fits('fanet', s)) && !fits('satellite', '1_m1,3,5,5,-11000001'));
+
+  // The same hand on the map and the link replayed: the same event log.
+  const log = (go) => { const w = new M.World(5, 'manet'); w.start(); const out = []; const at = (t) => { w.advanceTo(t); out.push(...w.drainEvents()); }; go(w, at); out.push(...w.positions(), ...w.flowStats()); w.delete(); return out; };
+  const hand = log((w, at) => { w.addNode(120.5, 300, 0); at(3); w.moveNode(7, 40, 80.3, 0); at(8); w.setNodeUp(3, false); at(9.5); w.addFlow(30, 4, 2, w.now(), 1e9); at(12); w.setNodeUp(3, true); at(30); });
+  const link = log((w, at) => { const to = ed.replay(parsed(x).edits, 'manet'); for (const t of [0, 5, 10, 11.5, 30]) { to(w, t); at(t); } });
+  check('the link replayed is the world its author made, event by event', hand.length === link.length && hand.every((v, i) => Object.is(v, link[i])), `${hand.length} vs ${link.length}`);
+
+  // A drag in the air world pins the drone on its way: the height it was let go at is in the link too.
+  {
+    const world = (go) => { const w = new M.World(2, 'fanet'); w.start(); go(w); const z = w.positions()[14]; w.delete(); return z; };
+    const drag = world((w) => { w.advanceTo(4); w.moveNode(3, 300, 300, w.positions()[14]); w.advanceTo(7); w.moveNode(3, 320, 300, w.positions()[14]); });
+    const there = world((w) => ed.replay(parsed(ed.editsText([ed.edit('m', 7, 3, 320, 300, drag)])).edits, 'fanet')(w, 7));
+    const own = world((w) => w.advanceTo(7));
+    check('a moved drone keeps the height it was let go at', Math.abs(there - drag) <= 0.051 && Math.abs(own - drag) > 0.051, `${there} for ${drag}; not moved, ${own}`);
+  }
+  // Two changes made while the game was paused: no packet leaves between them.
+  {
+    const events = (go) => { const w = new M.World(1, 'manet'); w.start(); w.advanceTo(5); w.drainEvents(); go(w); const e = Array.from(w.drainEvents()); w.delete(); return e; };
+    const paused = events((w) => { w.addFlow(0, 4, 2, w.now(), 1e9); w.setNodeUp(0, false); w.advanceTo(6); });
+    const linked = events((w) => ed.replay(parsed('1_f5,0,4_d5,0').edits, 'manet')(w, 6));
+    check('changes of the same time have nothing between them', JSON.stringify(paused) === JSON.stringify(linked), `${linked.length / 7} events, ${paused.length / 7} in the paused game`);
+  }
+
+  const own = lib.checkSpec({ ...spec, changes: x }, meta, worlds);
+  const run = () => lib.toCsv(own, meta, [null, ...own.values].map((v) => lib.seedList(own).map((seed) => lib.runWorld(M, own.world, seed, v === null ? {} : lib.configOf(own, v), own.time, PROTOCOL.antKind, 5, null, own.changes))), info);
+  const one = run();
+  check('a changed world twice gives a byte-identical CSV, and not the built-in world\'s', one === run() && one.split('\n').slice(-5).join() !== a.split('\n').slice(-5).join());
+  check('its CSV describes the changes and what a seed changes', one.includes(`# world changed by a player, 5 changes: ${x}\n`) && one.includes('the same on every seed') && one.includes(`&t=20&x=${x}&core=`));
+  check('its link decodes back to the same experiment', JSON.stringify(lib.fromHash(lib.toHash(own, PIN), meta, worlds)?.spec) === JSON.stringify(own));
+  check('a run that ends before the last change is refused', !lib.checkSpec({ ...own, time: 12 }, meta, worlds) && !lib.checkSpec({ ...own, changes: '1_z' }, meta, worlds));
+  check('the time to try is past the last change', ed.timeFor([]) === 120 && ed.timeFor([ed.edit('d', 100.5, 3)]) === 161 && ed.timeFor([ed.edit('d', ed.EDIT_LIMITS.time, 3)]) > ed.EDIT_LIMITS.time);
+}
+
 // --- 4. the CSV header ---------------------------------------------------------------------
 const head = a.split('\n').filter((l) => l.startsWith('#')).join('\n');
 for (const [what, text] of [['the world', '# world: manet'], ['the seeds', '# seeds: 1-20 (20)'], ['the core\'s commit', `# core: ${PIN} (v9.9.9), the commit protocols.lock pins`], ['the module\'s hash, as a hash', '# core module: anthocnet.js?v=abc123 (a hash'],
@@ -160,6 +212,14 @@ check('a pin is read only in the shape the build writes', lib.readPin(`${PIN} v9
     lib.runWorld(M, world, seed, config, time, PROTOCOL.antKind, SAMPLE_STEP, (w) => { rec.tick(w); scene = sceneFrom(w, rec, { worldId: world, seed, title: world }); });
     return scene;
   };
+  {
+    const { parseEdits, turnsOff } = await import(url('js/edits.js'));
+    const w = new M.World(1, 'manet'), rec = new KitRecorder();
+    w.start(); rec.tick(w);
+    const notes = (x) => sceneFrom(w, rec, { worldId: 'manet', seed: 1, title: '', off: turnsOff(parseEdits(x).edits) }).notes.length;
+    check('the kit says when a device was off for less than a sample', notes('1_d0.1,3_u0.2,3') === 1 && notes('1_m0.1,3,5,5') === 0);
+    w.delete();
+  }
   // Both arms replay one scene, so the Config must not move a node or a flow.
   const { WORLDS } = await import(url('js/worlds.js'));
   const moved = WORLDS.map((w) => w.id).filter((id) => {

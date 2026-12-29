@@ -9,6 +9,7 @@
 // (flowStats, antTransmissions).
 import { totals, RANGE } from './bench.js';
 import { setTunable } from './tunables.js';
+import { parseEdits, replay } from './edits.js';
 
 /** As engine.js's BUILD: the page and its Worker each load this file, and must have the same one. */
 export const BUILD = '';
@@ -103,15 +104,19 @@ export function metric(cell, key) {
 /** A World on `seed` with `config` set, advanced to `time` in `step` slices
  *  (the event log is drained each slice so it does not grow); `each(w)` runs
  *  after every slice. `antKind` is the protocol's (js/protocol.js): it says
- *  which control types are hellos. Returns the core's counters. */
-export function runWorld(M, worldId, seed, config, time, antKind, step = 5, each = null) {
-  const w = new M.World(seed, worldId);
+ *  which control types are hellos. `changes` is a free-play world's (edits.js),
+ *  made on every seed at the same times. Returns the core's counters. */
+export function runWorld(M, worldId, seed, config, time, antKind, step = 5, each = null, changes = '') {
+  const w = new M.World(seed, worldId), { edits, error } = parseEdits(changes);
+  if (error) { w.delete(); throw new RangeError(`changes: ${error}`); } // i18n-ok: an error for a developer
+  const to = replay(edits, worldId);
   try {
     for (const [k, v] of Object.entries(config)) setTunable(w, k, v);
     w.start();
+    if (edits.length) to(w, 0);  // what was changed before the clock ran
     if (each) each(w);
-    for (let k = 1; k * step < time; k++) { w.advanceTo(k * step); w.drainEvents(); if (each) each(w); }
-    w.advanceTo(time);
+    for (let k = 1; k * step < time; k++) { to(w, k * step); w.drainEvents(); if (each) each(w); }
+    to(w, time);
     w.drainEvents();
     if (each) each(w);
     const s = totals(w);
@@ -166,7 +171,8 @@ export function valueOk(f, v) {
 }
 
 /** Checks an experiment against the fields and worlds that exist; returns the
- *  clean spec, or null when any part is not valid. */
+ *  clean spec, or null when any part is not valid. `changes` (edits.js) are in
+ *  it when the world was changed in free play, all before the time ends. */
 export function checkSpec(spec, meta, worldIds) {
   const f = spec && fieldOf(meta, spec.param);
   if (!f || !worldIds.includes(spec.world)) return null;
@@ -181,7 +187,9 @@ export function checkSpec(spec, meta, worldIds) {
   if (!values.length || values.length > LIMITS.valuesMax) return null;
   if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || n < LIMITS.seedsMin || n > LIMITS.seedsMax) return null;
   if (!Number.isInteger(time) || time < LIMITS.timeMin || time > LIMITS.timeMax) return null;
-  return { world: spec.world, param: f.key, values, seeds: [a, b], time };
+  const { edits, error } = parseEdits(spec.changes);
+  if (error || (edits.length && edits.at(-1).t >= time)) return null;
+  return { world: spec.world, param: f.key, values, seeds: [a, b], time, ...(edits.length && { changes: spec.changes }) };
 }
 
 /** The core's commit as the build wrote it into the page (tools/stamp_build.py
@@ -197,7 +205,7 @@ export function readPin(text) {
  *  the build of the run code (stamp_build.py pins): the same core can still count
  *  or move nodes differently after a change on the site's side. */
 export function toHash(spec, core, run) {
-  return `#w=${spec.world}&p=${spec.param}&v=${spec.values.join(',')}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.time}${core ? `&core=${core}` : ''}${run ? `&run=${run}` : ''}`;
+  return `#w=${spec.world}&p=${spec.param}&v=${spec.values.join(',')}&seeds=${spec.seeds[0]}-${spec.seeds[1]}&t=${spec.time}${spec.changes ? `&x=${spec.changes}` : ''}${core ? `&core=${core}` : ''}${run ? `&run=${run}` : ''}`;
 }
 
 /** The fragment back to { spec, core, run }; null when it is not a whole, valid experiment. */
@@ -206,7 +214,7 @@ export function fromHash(hash, meta, worldIds) {
   if (!q.has('w') || !q.has('p')) return null;
   const spec = checkSpec({
     world: q.get('w'), param: q.get('p'), values: (q.get('v') || '').split(',').filter((s) => s !== ''),
-    seeds: (q.get('seeds') || '1-20').split('-'), time: q.get('t') || 120,
+    seeds: (q.get('seeds') || '1-20').split('-'), time: q.get('t') || 120, changes: q.get('x') || '',
   }, meta, worldIds);
   return spec ? { spec, core: q.get('core') || '', run: q.get('run') || '' } : null;
 }
@@ -230,6 +238,11 @@ export function toCsv(spec, meta, cells, info) {
   const lines = [
     `# ${name} experiment mode: one Config field changed, each value paired by seed with the default`, // i18n-ok: a file header, the same in every language
     `# world: ${spec.world}`,
+    ...(spec.changes ? [
+      `# world changed by a player, ${parseEdits(spec.changes).edits.length} changes: ${spec.changes}`, // i18n-ok: a file header, the same in every language
+      '# each change: a letter (b build x,y; m move node,x,y; d off node; u on node; f flow from,to; c cut link a,b), the simulated time in s, then its values', // i18n-ok: a file header, the same in every language
+      '# the changes are the same on every seed, at the same times and places; a seed draws the rest: the world\'s own random places and movement, and the ants\' choices', // i18n-ok: a file header, the same in every language
+    ] : []),
     `# parameter: ${f.key}${f.attr ? ` (ns-3 attribute ${f.attr})` : ''}; default ${Number(f.default)}; values ${spec.values.join(' ')}`,
     `# seeds: ${spec.seeds[0]}-${spec.seeds[1]} (${seeds.length}); simulated time: ${spec.time} s`, // i18n-ok: a file header, the same in every language
     info.pin ? `# core: ${[info.pin.id, info.pin.tag && `(${info.pin.tag})`].filter(Boolean).join(' ')}, the commit protocols.lock pins` // i18n-ok: a file header, the same in every language

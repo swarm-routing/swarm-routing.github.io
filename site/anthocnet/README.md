@@ -333,6 +333,20 @@ every message, and a page left open across a deploy refuses a Worker of another
 build rather than export its numbers under the wrong commit; a finished run and
 its CSV stay when only the kit is refused.
 
+A world changed in free play (#588) is part of the link: `&x=1_<change>_<change>...`
+(`js/edits.js`), here and in the game's own address (`#<world>?seed=<n>&x=...`).
+A change is a letter (`b` build, `m` move, `d` off, `u` on, `f` flow, `c` cut a
+satellite link), the simulated time to 0.01 s, then its places to 0.1 m or its
+node numbers; a move in a world with heights ends with the height. A drag
+counts as where it ended, and nothing happens between two changes of the same
+time (made while the game was paused). The changes are made at the same
+times and places on every seed; the seed draws the rest (the world's own random
+places and movement, the ants' choices), and the page and the CSV say so. A
+link takes at most 80 changes, in the first 590 s and 1600 characters; one that
+is malformed, too large or does not fit its world is refused with the reason.
+"Experiment with this world" opens the page with that world, 20 seeds from the
+player's own and a time past the last change.
+
 The ns-3 kit for a chosen value is the same comparison (`kit.js`,
 `buildPairedKit`): the default and the value on every seed of the experiment,
 each seed's own scene in `run-<n>/`, and a `run.sh` that runs both arms seed

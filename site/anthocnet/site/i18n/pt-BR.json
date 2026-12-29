@@ -124,6 +124,7 @@
       "routes": "rotas"
     },
     "share": "Compartilhar esta partida",
+    "toExperiment": "Experimentar com este mundo",
     "restart": "Recomeçar",
     "about": {
       "title": "Como a colônia roteia",
@@ -229,6 +230,8 @@
       "switchedOff": "Nó {n} desligado.",
       "switchedOn": "Nó {n} ligado.",
       "pressRun": "Aperte Rodar para começar a fase.",
+      "changed": "Este mundo foi mudado por um jogador: {n} mudanças, a última aos {t} s.",
+      "tooChanged": "As mudanças deste mundo não cabem em um link (no máximo {count}, nos primeiros {time} s e em {chars} caracteres), então o link não foi feito. Reinicie para começar de novo.",
       "copied": "Link copiado: mesmo mundo, mesma semente, mesma partida."
     },
     "legend": {
@@ -1452,6 +1455,7 @@
       "published": "Este é um mundo pronto na sua semente padrão. Os resultados medidos no ns-3, com várias sementes, para essa família de redes estão em [{label}]({href})."
     },
     "oneRange": "Um único alcance de rádio para todos os nós ({range} m): os alcances por dispositivo deste mundo não são modelados pelo anthocnet-compare.",
+    "alwaysOn": "No jogo, alguns dispositivos foram construídos ou desligados durante a partida; aqui todos existem e ficam ligados do começo ao fim.",
     "flat": "Achatado para 2-D: a reprodução de trace do anthocnet-compare é plana, então a altitude dos drones é descartada.",
     "export": "Exportar para o ns-3",
     "exportTitle": "Baixe esta cena como um kit do ns-3: o trace de movimento, os fluxos, o run.sh e um README",
@@ -1525,6 +1529,11 @@
       "leo": "Uma camada Walker em movimento, de 256 satélites e estações terrenas; os enlaces seguem as órbitas."
     }
   },
+  "edits": {
+    "version": "Estas mudanças foram feitas em uma versão mais nova deste site. Recarregue a página; aqui está o mundo sem elas.",
+    "size": "Este link traz mais do que um link pode ter (no máximo {count} mudanças, nos primeiros {time} s e em {chars} caracteres); aqui está o mundo sem as mudanças.",
+    "form": "As mudanças deste link não cabem no mundo dele; aqui está o mundo sem elas."
+  },
   "experiment": {
     "title": "Modo experimento — AntHocNet — Colony Arena",
     "description": "Mude um parâmetro do AntHocNet, rode o mesmo mundo em 20 sementes com e sem a mudança e leia a diferença pareada com seu intervalo de confiança de 95 %.",
@@ -1560,6 +1569,10 @@
     "otherCore": "Este link foi feito com o núcleo {theirs}; esta página roda o núcleo {ours}, então os números podem diferir dos que o autor viu.",
     "otherRun": "Este link foi feito com outra versão deste site: o núcleo é o mesmo, mas o que o executa mudou, então os números podem diferir dos que o autor viu.",
     "noPin": "de um commit desconhecido",
+    "changedWorld": "{world}, mudado no jogo livre ({n} mudanças)",
+    "changes": "Mudado no jogo livre: {n} mudanças, a última aos {t} s. Elas são feitas em todas as sementes, nos mesmos tempos e lugares. A semente sorteia o resto: onde os dispositivos do próprio mundo começam e como se movem, quando isso é aleatório, e as escolhas das formigas.",
+    "unchange": "Usar o mundo como era",
+    "tooShort": "A última mudança acontece aos {t} s: escolha um tempo simulado maior.",
     "bounds": "O núcleo aceita de {min} a {max}.",
     "honest": "Um resultado daqui é uma hipótese para testar no ns-3, não um número para publicar.",
     "result": "Resultado",

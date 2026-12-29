@@ -128,9 +128,9 @@ pairs them seed by seed, and the measured comparisons are the benchmarks.</p>
 PAGES = {
     "duel": ("index.html", "duel.js", "data.js", "data.json", "duel.css", "iso.js"),
     "duel-compare": ("compare/index.html", "compare.js", "paired.js", "data.js", "data.json", "duel.css",
-                     "lib/experiment-lib.js", "lib/bench.js", "lib/i18n.js", "lib/tunables.js"),
+                     "lib/experiment-lib.js", "lib/bench.js", "lib/i18n.js", "lib/tunables.js", "lib/edits.js"),
 }
-LIB = ("experiment-lib.js", "bench.js", "i18n.js", "tunables.js")  # Experiment mode's statistics, from the game's js/
+LIB = ("experiment-lib.js", "bench.js", "i18n.js", "tunables.js", "edits.js")  # Experiment mode's statistics, from the game's js/
 
 
 def size(out: str, found: list[dict], budget: dict | None = None, page: str = "duel") -> dict:

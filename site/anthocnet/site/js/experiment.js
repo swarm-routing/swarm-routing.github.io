@@ -15,6 +15,7 @@ import { ns3Line } from './bench.js';
 import * as kit from './kit.js';
 import * as benchFile from './bench.js';
 import * as protocolFile from './protocol.js';
+import * as changesFile from './edits.js';
 import {
   METRICS, LIMITS, metric, paired, summary, verdict, suggest, checkSpec, valueOk, toHash, fromHash, toCsv, readPin,
   seedList, fieldOf, benchValue, BUILD,
@@ -61,7 +62,7 @@ const build = document.querySelector('meta[name="swarm-site-build"]')?.content |
 // The build of the run code this page belongs to; a Worker of another one is refused (stale()).
 // Beside it, the module that code imports, for the CSV: "<name>.js?v=<hash>".
 const [runBuild, moduleUrl = ''] = (document.querySelector('meta[name="swarm-run-build"]')?.content || '').split(' ');
-const sameBuild = [ENGINE, BUILD, kit.BUILD, benchFile.BUILD, protocolFile.BUILD].every((b) => b === runBuild);
+const sameBuild = [ENGINE, BUILD, kit.BUILD, benchFile.BUILD, protocolFile.BUILD, changesFile.BUILD].every((b) => b === runBuild);
 // On a build that names none: no version, but never another protocol's module (its id is its module's name).
 const [modFile, core] = moduleUrl ? moduleUrl.split('.js?v=') : [PROTOCOL.id, ''];
 // The CSV's caveat is the world's line in English, whatever the page's language.
@@ -71,7 +72,7 @@ const worldIds = WORLDS.map((w) => w.id);
 // --- what the form holds, and what was run --------------------------------------------
 // The ns-3 kit card is on a page whose protocol has the kit (AntHocNet's); elsewhere the page has no such card.
 const KIT = !!PROTOCOL.features.kit && !!$('expKit');
-const form = { world: 'manet', param: meta?.fields.some((f) => f.key === 'helloInterval') ? 'helloInterval' : meta?.fields[0]?.key, values: [], first: 1 };
+const form = { world: 'manet', param: meta?.fields.some((f) => f.key === 'helloInterval') ? 'helloInterval' : meta?.fields[0]?.key, values: [], first: 1, changes: '' };
 let spec = null;        // the experiment on screen (running or finished)
 let cells = [];         // cells[arm][k]: the core's counters, arm 0 = default
 let done = 0, running = false, runId = 0, tookMs = 0;
@@ -110,13 +111,19 @@ function renderValues() {
 
 function formSpec() {
   return checkSpec({
-    world: form.world, param: form.param, values: form.values, time: Number($('expTime').value),
+    world: form.world, param: form.param, values: form.values, time: Number($('expTime').value), changes: form.changes,
     seeds: [form.first, form.first + Number($('expSeeds').value) - 1],
   }, meta, worldIds);
 }
 
+/** The world on the form: its name, and that a player changed it. */
+const worldName = (s) => (s.changes ? t('experiment.changedWorld', { world: worldById(s.world).title, n: changesFile.parseEdits(s.changes).edits.length })
+  : worldById(s.world).title);
+
 function renderRun() {
-  const s = formSpec();
+  const s = formSpec(), { edits } = changesFile.parseEdits(form.changes);
+  $('expChanges').hidden = !edits.length;
+  if (edits.length) $('expChangesText').textContent = t('experiment.changes', { n: edits.length, t: num(edits.at(-1).t, 0) });
   $('expRun').textContent = running ? t('experiment.stop') : t('experiment.run', { n: s ? total(s) : '–' });
   $('expHonest').replaceChildren(
     worldById(form.world).honest, ' ', Object.assign(document.createElement('b'), { textContent: t('experiment.honest') }));
@@ -132,7 +139,7 @@ function addValue() {
 }
 
 function fillForm(s) {
-  form.world = s.world; form.param = s.param; form.values = [...s.values]; form.first = s.seeds[0];
+  form.world = s.world; form.param = s.param; form.values = [...s.values]; form.first = s.seeds[0]; form.changes = s.changes || '';
   $('expWorld').value = s.world; $('expParam').value = s.param;
   $('expSeeds').value = s.seeds[1] - s.seeds[0] + 1; $('expTime').value = s.time;
   renderValues();
@@ -194,7 +201,7 @@ function stale() {
 
 function refresh() {
   fetch(location.pathname, { cache: 'reload' }).catch(() => {});
-  for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit']) {
+  for (const f of ['experiment', 'experiment-worker', 'experiment-lib', 'engine', 'protocol', 'bench', 'tunables', 'kit', 'edits']) {
     fetch(new URL(`./${f}.js`, import.meta.url), { cache: 'reload' }).catch(() => {});
   }
 }
@@ -278,11 +285,11 @@ function kitChange() {
 }
 
 function sceneOf(seed) {
-  const w = worldById(spec.world), snap = snaps.get(seed);
+  const snap = snaps.get(seed);
   // sceneFrom reads a World; here it reads the Worker's copy of the same getters.
   const facade = Object.fromEntries(Object.keys(snap).map((k) => [k, () => snap[k]]));
   const { f, value } = kitChange();
-  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${w.title}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town' });
+  return kit.sceneFrom(facade, { samples: snap.samples }, { worldId: spec.world, seed, title: `${spec.world === 'satellite' ? worldById(spec.world).title : worldName(spec)}, ${f.key} = ${shown(f, value)}`, ranges: spec.world === 'town', off: changesFile.turnsOff(changesFile.parseEdits(spec.changes).edits) });
 }
 
 const kitScript = () => kit.pairedScript(sceneOf(spec.seeds[0]), kitChange().x);
@@ -363,7 +370,7 @@ function draw() {
   const m = METRICS[M], f = fieldOf(meta, spec.param), cols = columns(), seeds = seedList(spec);
   const unit = m.unit ? ` ${m.unit}` : '';
   $('expSub').textContent = `${t(m.up ? 'experiment.subUp' : 'experiment.subDown', { metric: metricName(m) })} `
-    + t('experiment.what', { world: worldById(spec.world).title, a: spec.seeds[0], b: spec.seeds[1], time: spec.time });
+    + t('experiment.what', { world: worldName(spec), a: spec.seeds[0], b: spec.seeds[1], time: spec.time });
   $('expKey').hidden = false; $('expTableBox').hidden = false;
 
   // Sized in real pixels, so the text stays readable on a phone; many values scroll sideways.
@@ -476,7 +483,8 @@ if (!meta) {
     });
     return b;
   }));
-  $('expWorld').addEventListener('change', (e) => { form.world = e.target.value; renderRun(); });
+  $('expWorld').addEventListener('change', (e) => { form.world = e.target.value; form.changes = ''; renderRun(); });
+  $('expUnchange').addEventListener('click', () => { form.changes = ''; renderRun(); $('expWorld').focus(); });
   $('expParam').addEventListener('change', (e) => { form.param = e.target.value; form.values = suggest(fieldOf(meta, form.param)); renderValues(); });
   $('expSeeds').addEventListener('input', renderRun);
   $('expTime').addEventListener('input', renderRun);
@@ -486,8 +494,9 @@ if (!meta) {
     e.preventDefault();
     if (running) { stop(); return; }
     const s = formSpec();
+    const last = changesFile.parseEdits(form.changes).edits.at(-1)?.t;
     if (s) start(s);
-    else say(t('experiment.invalid', LIMITS));
+    else say(last >= Number($('expTime').value) ? t('experiment.tooShort', { t: num(last, 2) }) : t('experiment.invalid', LIMITS));
   });
   if (KIT) $('expTake').addEventListener('change', () => { if (snaps.size) showScript(); });
   const copy = async (text, ok) => {
@@ -506,9 +515,51 @@ if (!meta) {
   // For the smoke and for a curious console: the finished experiment's CSV.
   window.experiment = { csv: () => (complete() ? csv() : null), get done() { return complete(); }, get ms() { return tookMs; } };
 
+  // Why a link's changes (#588) cannot be made in its world; '' when they can.
+  const changesRefused = async (world, x) => {
+    const { edits, error } = changesFile.parseEdits(x);
+    if (error || !worldIds.includes(world)) return t(`edits.${error || 'form'}`, changesFile.EDIT_LIMITS);
+    let w = null;
+    try {
+      w = new (await engine()).World(1, world);
+      return changesFile.editsApply(edits, w, world) ? '' : t('edits.form');
+    } catch (err) {
+      return t('experiment.failed', { err });
+    } finally {
+      w?.delete();
+    }
+  };
+  // "Experiment with this world" in free play: the world, its changes, its seeds and its time; the rest is chosen here.
+  const setUp = (q) => {
+    const field = fieldOf(meta, form.param), s = checkSpec({
+      world: q.get('w'), param: form.param, values: suggest(field), seeds: (q.get('seeds') || '1-20').split('-'),
+      time: q.get('t') || 120, changes: q.get('x') || '',
+    }, meta, worldIds);
+    if (!s) return false;
+    fillForm(s);
+    draw();
+    return true;
+  };
+  // A link that cannot be opened: its world, when there is one, with no changes and nothing running, and why.
+  const without = (why) => {
+    stop();
+    const world = new URLSearchParams(location.hash.slice(1)).get('w');
+    if (worldIds.includes(world)) form.world = world;
+    form.changes = '';
+    form.values = suggest(fieldOf(meta, form.param));
+    $('expWorld').value = form.world; $('expParam').value = form.param;
+    renderValues();
+    draw();
+    say(why);
+  };
   // A link is a whole experiment: open it and it runs.
-  const open = () => {
-    const from = fromHash(location.hash, meta, worldIds);
+  const open = async () => {
+    const asked = location.hash, q = new URLSearchParams(asked.slice(1));
+    const refused = q.get('x') ? await changesRefused(q.get('w'), q.get('x')) : '';
+    if (location.hash !== asked) return true;  // another link was opened meanwhile
+    if (refused) { without(refused); return true; }
+    if (q.has('w') && !q.has('p')) return setUp(q);
+    const from = fromHash(asked, meta, worldIds);
     if (!from) return false;
     // A link made before #110 carries the module's hash: the same hash is the same core.
     const sameCore = !from.core || from.core === pin?.id || from.core === core;
@@ -519,12 +570,9 @@ if (!meta) {
     start(from.spec);
     return true;
   };
-  window.addEventListener('hashchange', () => { if (!spec || location.hash !== toHash(spec, pin?.id, runBuild)) open(); });
-  if (!open()) {
-    if (location.hash.length > 1) say(t('experiment.badLink'));
-    form.values = suggest(fieldOf(meta, form.param));
-    $('expWorld').value = form.world; $('expParam').value = form.param;
-    renderValues();
-    draw();
-  }
+  window.addEventListener('hashchange', async () => {
+    if (spec && location.hash === toHash(spec, pin?.id, runBuild)) return;
+    if (!await open() && new URLSearchParams(location.hash.slice(1)).has('w')) without(t('experiment.badLink'));
+  });
+  if (!await open()) without(location.hash.length > 1 ? t('experiment.badLink') : '');
 }
