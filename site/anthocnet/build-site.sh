@@ -22,6 +22,10 @@ cp results/replay/*.jsonl "$OUT/replay/" 2>/dev/null || true
 python3 web/tools/config_fields.py json "$OUT/config-fields.json"
 # The site's one top bar (#627), shared with the docs and the API reference.
 python3 web/shell/inject.py game "$OUT"
+# The comments of the page's own scripts stay in the repository
+# (swarm-routing.github.io#647); before the rewrites below, whose text it keeps.
+node web/tools/strip-comments.mjs --self-test
+node web/tools/strip-comments.mjs "$OUT/js" "$OUT/shell" "$OUT/sw.js"
 # Cache-busting: the core and its glue must always arrive as a pair. Version
 # both URLs with the WASM's content hash, so a deploy can never serve a cached
 # old core to new JavaScript (GitHub Pages caches for 10 minutes).

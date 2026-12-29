@@ -61,6 +61,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL = os.path.join(ROOT, "site", "anthocnet", "site")
 ASSETS = os.path.join(ROOT, "site", "anthocnet", "shell")
 BUDGET = os.path.join(ROOT, "site", "anthocnet", "size-budget.json")  # data, one line per module (ADR-0002 item 4)
+STRIP = os.path.join(ROOT, "site", "anthocnet", "tools", "strip-comments.mjs")  # run by Node, on the built page
 # A block of the shell that is AntHocNet's; with a word after ONLY, one any protocol's page keeps when it
 # has that: "trails" is the module reporting routes (its inspect(), ADR-0002 item 7).
 ONLY = re.compile(r"[ \t]*<!--AHN-ONLY(?: (\w+))?-->\n?(.*?)<!--/AHN-ONLY-->\n", re.DOTALL)
@@ -176,7 +177,13 @@ def module_has(glue: str) -> frozenset:
     return frozenset(k for k, v in json.loads(r.stdout).items() if v)
 
 
-def build(name: str, module: str, out: str) -> None:
+def strip_comments(*paths: str) -> None:
+    """Take the comments out of the page's scripts, as AntHocNet's build-site.sh does (#647); needs the emsdk."""
+    if subprocess.run(["node", STRIP, *paths]).returncode:
+        sys.exit("protocol_page.py: the comments of the page's scripts were not removed (above)")
+
+
+def build(name: str, module: str, out: str, strip=strip_comments) -> None:
     low = name.lower()
     own = os.path.join(ROOT, "site", low, "site", "js", "protocol.js")
     for f in (own, os.path.join(module, f"{low}.js"), os.path.join(module, f"{low}.wasm")):
@@ -233,7 +240,9 @@ def build(name: str, module: str, out: str) -> None:
         f.write(html)
     print(f"protocol_page.py: /{name}/ in {out} (module {low}.wasm, {len(wasm) // 1024} KiB, v={v}; "
           f"it has: {', '.join(sorted(has)) or 'no routes to show'})")
+    strip(os.path.join(out, "js"), os.path.join(out, "shell"))  # before offline(): the build id is the files' hash
     precached = offline(name, out, v)
+    strip(os.path.join(out, "sw.js"))
     size_report(low, out, precached=precached)
 
 
@@ -399,9 +408,14 @@ def self_test() -> None:
     # The whole page, from a stand-in module: a glue that loads in Node and says what it has, and a .wasm of any bytes.
     with tempfile.TemporaryDirectory() as tmp:
         module, out = os.path.join(tmp, "a module#1"), os.path.join(tmp, "ARA")  # a path Node must not read as a fragment
+        stripped = []
+
+        def strip(*paths: str) -> None:  # the real one needs the emsdk; its own --self-test runs after the build
+            assert all(os.path.exists(p) for p in paths), paths
+            stripped.extend(os.path.relpath(p, out) for p in paths)
         os.makedirs(module)
         try:
-            build("ARA", module, out)
+            build("ARA", module, out, strip)
         except SystemExit as e:
             assert "ara.js is missing" in str(e), e
         else:
@@ -413,7 +427,7 @@ def self_test() -> None:
         with open(glue, "w", encoding="utf-8") as f:
             f.write("export default async () => ({ trails: 1 });\n")
         try:
-            build("ARA", module, out)
+            build("ARA", module, out, strip)
         except SystemExit as e:
             assert "ara.js does not name ara.wasm" in str(e), e
         else:
@@ -426,8 +440,9 @@ def self_test() -> None:
             f.write("<html>docs " + "x" * 4096 + "</html>")
         with open(os.path.join(out, "stale.txt"), "w", encoding="utf-8") as f:
             f.write("from an older page")
-        build("ARA", module, out)
+        build("ARA", module, out, strip)
         assert os.path.isfile(os.path.join(out, "docs", "index.html")) and not os.path.exists(os.path.join(out, "stale.txt"))
+        assert stripped == ["js", "shell", "sw.js"], stripped
         for file in ("index.html", "ara.wasm", "css/learn.css", "js/app.js", "i18n/en.json", "shell/tokens.css"):
             assert os.path.isfile(os.path.join(out, file)), file
         with open(os.path.join(out, "ara.js"), encoding="utf-8") as f:
@@ -479,7 +494,7 @@ def self_test() -> None:
         with open(glue, "w", encoding="utf-8") as f:
             f.write("throw new Error('ara.wasm would not load');\n")
         try:
-            build("ARA", module, out)
+            build("ARA", module, out, strip)
         except SystemExit as e:
             assert "did not load in Node" in str(e), e
         else:
