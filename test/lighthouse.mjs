@@ -73,9 +73,10 @@ const rows = [], failed = [];
 let version = '';
 for (const page of PAGES) {
   for (const device of ['phone', 'desktop']) {
-    // A new browser each time: no cache or service worker left from the page before.
-    const chrome = await launch({ chromePath: process.env.CHROMIUM, chromeFlags: ['--headless=new', '--no-sandbox'] });
+    let chrome;
     try {
+      // A new browser each time: no cache or service worker left from the page before.
+      chrome = await launch({ chromePath: process.env.CHROMIUM, chromeFlags: ['--headless=new', '--no-sandbox'] });
       const flags = { port: chrome.port, logLevel: 'error', onlyCategories: Object.keys(CATEGORIES), blockedUrlPatterns: TAGS };
       const { lhr } = await lighthouse(base + page, flags, device === 'desktop' ? desktopConfig : undefined);
       if (lhr.runtimeError) throw new Error(`${lhr.runtimeError.code}: ${lhr.runtimeError.message}`);
@@ -98,7 +99,7 @@ for (const page of PAGES) {
     } catch (e) {
       failed.push(`${page} (${device}): ${e.message}`);
     } finally {
-      chrome.kill();
+      chrome?.kill();
     }
   }
 }
