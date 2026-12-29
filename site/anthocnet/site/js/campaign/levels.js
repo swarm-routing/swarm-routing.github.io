@@ -90,14 +90,14 @@ export const TERMS = {
 };
 // The terms of each level, a line per chapter, in the order of its levels (#101).
 const LEVEL_TERMS = {
-  1: ['hello pheromone', 'reactive pheromone', 'stochastic multipath', 'proactive pheromone', 'multipath repair', 'nrl hello'],
-  2: ['reactive pheromone', 'proactive nrl', 'repair multipath', 'nrl multipath'],
-  3: ['repair regimes', 'hello regimes', 'hello regimes', 'repair reactive'],
-  4: ['hello regimes', 'repair regimes', 'repair reactive', 'hello repair'],
-  5: ['repair regimes', 'pheromone regimes', 'repair multipath', 'repair regimes', 'multipath regimes'],
-  6: ['reactive hello', 'repair multipath', 'proactive multipath'],
-  7: ['nrl hello', 'repair reactive', 'hello regimes'],
-  8: ['pheromone reactive', 'proactive pheromone', 'repair proactive'],
+  1: [['hello', 'pheromone'], ['reactive', 'pheromone'], ['stochastic', 'multipath'], ['proactive', 'pheromone'], ['multipath', 'repair'], ['nrl', 'hello']],
+  2: [['reactive', 'pheromone'], ['proactive', 'nrl'], ['repair', 'multipath'], ['nrl', 'multipath']],
+  3: [['repair', 'regimes'], ['hello', 'regimes'], ['hello', 'regimes'], ['repair', 'reactive']],
+  4: [['hello', 'regimes'], ['repair', 'regimes'], ['repair', 'reactive'], ['hello', 'repair']],
+  5: [['repair', 'regimes'], ['pheromone', 'regimes'], ['repair', 'multipath'], ['repair', 'regimes'], ['multipath', 'regimes']],
+  6: [['reactive', 'hello'], ['repair', 'multipath'], ['proactive', 'multipath']],
+  7: [['nrl', 'hello'], ['repair', 'reactive'], ['hello', 'regimes']],
+  8: [['pheromone', 'reactive'], ['proactive', 'pheromone'], ['repair', 'proactive']],
 };
 // The work a level's mechanism comes from, a key of AntHocNet's
 // docs/references.bib: the 2004 paper has the ants, the hellos and the repair;
@@ -614,7 +614,7 @@ export const LEVELS = [
   },
 ].map((l) => {
   l.ref = refOf(l.id);
-  l.terms = LEVEL_TERMS[l.chapter][l.id.split('.')[1] - 1].split(' ');
+  l.terms = LEVEL_TERMS[l.chapter][l.id.split('.')[1] - 1];
   const key = `level.${l.id.replace('.', '_')}`;
   localized(l, key, ['title', 'mechanism', 'story', 'hints']);
   Object.defineProperty(l.debrief, 'text', { get: () => t(`${key}.debrief`), enumerable: true });
