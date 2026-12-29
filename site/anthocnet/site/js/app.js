@@ -1076,6 +1076,8 @@ async function boot() {
   playground.campaign = F.campaign ? initCampaign(playground) : null;
   if (F.missions) initMissions(playground);
   playground.bench = F.bench ? await initBench(playground) : null;
+  document.body.classList.remove('booting');
+  $('hub').inert = false;
   hub(fresh);
   if (wantCampaign) playground.campaign.openFromHash();
   if (F.docs) {
@@ -1085,6 +1087,8 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 boot().catch((err) => {
+  document.body.classList.remove('booting', 'hub-open');
+  $('hub').hidden = true;  // it would cover the message, and no button of it works
   $('news').textContent = t('app.bootFail', { err });
   throw err;
 });
