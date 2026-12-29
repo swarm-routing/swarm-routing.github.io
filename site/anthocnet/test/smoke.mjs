@@ -701,6 +701,80 @@ const axeAll = async (p) => {
   await p.close();
 }
 
+// 2x. Feedback and the narrator (#95): a delivery, a loss and a device going down each draw a mark at their node;
+//     every line of The Daily Pheromone is a wording of an event that happened, at most one per kind in 4 s; under
+//     reduced motion a mark stands where it is and nothing flies.
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(`${base}#manet?seed=1`);
+  if (!await loaded(p)) errors.push('the world is not up after 15 s');
+  const r = await p.evaluate(async () => {
+    const { playground: g } = await import('./js/app.js');
+    const { Ev, DropReason } = await import('./js/engine.js');
+    const { t, num } = await import('./js/i18n.js');
+    const all = (kind, vars) => [t(`app.news.${kind}`, vars)].flat();
+    const wordings = new Map(); // a line -> its event kind
+    const expect = (kind, vars) => { for (const line of all(kind, vars)) wordings.set(line, kind); };
+    let delivered = g.stats.delivered;
+    g.on((e) => {
+      const n = e.node;
+      if (e.kind === Ev.TxAnt) expect('linkfail', { n });
+      if (e.kind === Ev.Deliver) { expect('firstDelivery', { id: e.a, n, ms: num(e.v * 1000) }); expect('delivered', { n: num(++delivered) }); }
+      if (e.kind === Ev.Drop) expect('drop', { n, why: t(DropReason[e.peer] || 'engine.drop.other') });
+      if (e.kind === Ev.TxFail) expect('txfail', { n, p: e.peer });
+      if (e.kind === Ev.NodeDown) expect('down', { n });
+      if (e.kind === Ev.NodeUp) expect('up', { n });
+    });
+    const news = document.getElementById('news'), lines = [];
+    new MutationObserver(() => lines.push([performance.now(), news.textContent])).observe(news, { childList: true });
+    for (const id of ['logHello', 'logData', 'logAnts', 'logRoutes']) document.getElementById(id).checked = id === 'logRoutes';
+    const logged = [];  // the page keeps only the latest entries of its log
+    new MutationObserver((list) => { for (const m of list) for (const li of m.addedNodes) logged.push(li.textContent); }).observe(document.getElementById('log'), { childList: true });
+    const R = g.renderer, marks = {}, misplaced = [];
+    const draw = R.drawMark;
+    R.drawMark = function (at, m) {
+      marks[m.fx] = (marks[m.fx] || 0) + 1;
+      const want = this.antenna(g.world.positions(), m.node);
+      if (Math.hypot(at[0] - want[0], at[1] - want[1]) > 1) misplaced.push(m.fx);
+      return draw.call(this, at, m);
+    };
+    g.setSpeed(10);
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    await wait(5000);
+    g.world.setNodeUp(3, false); await wait(4500);
+    g.world.setNodeUp(3, true); await wait(4500);
+    // What one mark draws, early and late in its life.
+    const shapes = (fx, progress) => {
+      const real = R.ctx, out = [];
+      R.ctx = new Proxy({}, { get: (_, k) => (...a) => { if (['arc', 'ellipse', 'fillText'].includes(k)) out.push([k, ...a.map((x) => (typeof x === 'number' ? Math.round(x * 10) : x))]); }, set: () => true });
+      draw.call(R, [100, 100], { fx, node: 0, progress }); R.ctx = real;
+      return JSON.stringify(out);
+    };
+    const still = {}, empty = [];
+    for (const fx of ['pop', 'spill', 'snap', 'down', 'up', 'found', 'lost']) { still[fx] = shapes(fx, 0.1) === shapes(fx, 0.7); if (shapes(fx, 0.1) === '[]') empty.push(fx); }
+    const told = lines.map(([at, line]) => [at, line, wordings.get(line)]);
+    const path = (line) => /n\d+(?: → n\d+)+/.exec(line)?.[0]; // a route switch: the log has the same path
+    const wrong = told.filter(([, line, kind]) => !kind && !(path(line) && logged.some((entry) => entry.includes(path(line))))).map((x) => x[1]);
+    const fast = told.filter(([at, , kind], i) => kind && told.slice(0, i).some(([a, , k]) => k === kind && at - a < 3900)).map((x) => x[1]);
+    return { marks, misplaced, still, empty, wrong, fast, kinds: [...new Set(told.map((x) => x[2]))], live: news.getAttribute('aria-live') };
+  });
+  const problems = errors.slice();
+  for (const fx of ['pop', 'spill', 'down', 'up']) if (!r.marks[fx]) problems.push(`no "${fx}" mark was drawn`);
+  if (r.misplaced.length) problems.push(`marks away from their node: ${[...new Set(r.misplaced)]}`);
+  if (r.empty.length) problems.push(`marks that draw nothing: ${r.empty}`);
+  const moving = Object.keys(r.still).filter((fx) => !r.still[fx]);
+  if (reducedMotion === 'reduce' ? moving.length : moving.length !== 7) problems.push(`marks that move: ${moving.join(', ') || 'none'}`);
+  if (r.wrong.length) problems.push(`lines that report nothing that happened: ${r.wrong.join(' | ')}`);
+  if (r.fast.length) problems.push(`a kind told twice in 4 s: ${r.fast.join(' | ')}`);
+  if (!r.kinds.includes('down') || !r.kinds.includes('up')) problems.push(`the narrator told only ${r.kinds.join(', ')}`);
+  if (r.live !== 'polite') problems.push('the ticker is not a polite live region');
+  if (problems.length) fail(`narrator (${reducedMotion}): ${problems.join('; ')}`);
+  else console.log(`ok: narrator (${reducedMotion}) — marks at their nodes (${Object.entries(r.marks).map(([k, n]) => `${k} ${n}`).join(', ')} draws), every line an event of the run (${r.kinds.filter(Boolean).join(', ')})`);
+  await p.close();
+}
+
 // 3. Accessibility: axe finds nothing on the front page or beside a running world (day and night).
 for (const scheme of ['light', 'dark']) {
   for (const [name, hash] of [['front page', ''], ['a running world', '#manet?seed=1']]) {

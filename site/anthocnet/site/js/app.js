@@ -278,6 +278,16 @@ function news(text, force = false) {
   newsAt = now;
   $('news').textContent = text;
 }
+/** The narrator (#95): an event kind's wordings (app.news.<kind>) in turn, the plain one after the others. All
+ *  state the same facts. One line per kind in 4 s: the ticker is a live region, and the log has every event. */
+const said = new Map();
+function say(kind, vars, force = false) {
+  const now = performance.now(), last = said.get(kind) || { n: 0, at: -Infinity };
+  if (now - last.at < 4000 || (!force && now - newsAt < 3500)) return;
+  said.set(kind, { n: last.n + 1, at: now });
+  const lines = [t(`app.news.${kind}`, vars)].flat();
+  news(lines[(last.n + 1) % lines.length], true);
+}
 
 function addFlow(src, dst) {
   if (playground.flows.length >= MAX_FLOWS) { toast(t('app.maxFlows', { n: MAX_FLOWS })); return -1; }
@@ -290,7 +300,7 @@ function addFlow(src, dst) {
   fillWatch();
   setWatch(dst);
   if (keep >= 0 && keep !== dst) setWatch(dst);
-  news(t('app.news.newFlow', { id, src, dst }), true);
+  say('newFlow', { id, src, dst }, true);
   return id;
 }
 
@@ -324,6 +334,11 @@ function heard(e, wallNow) {
   if (tx.to < 0) anim.flights.push({ from: e.peer, to: e.node, kind: tx.kind, t0: wallNow, dur: visualDuration(0), antId: tx.antId, echo: true });
 }
 
+/** What just happened, drawn where it happened (#95); one mark of a kind per node at a time. */
+function mark(node, fx, t0) {
+  if (!anim.marks.some((m) => m.node === node && m.fx === fx)) anim.marks.push({ node, fx, good: fx === 'pop', t0, dur: 900 });
+}
+
 const firstDelivery = new Set();
 function handle(e, wallNow) {
   const st = playground.stats;
@@ -343,7 +358,7 @@ function handle(e, wallNow) {
         if (kind !== 'hello' || checked('ovHello')) {
           anim.rings.push({ node: e.node, kind, radius: R.meta.range || 300, t0: wallNow, dur: Math.max(dur, 520), antId });
         }
-        if (kind === 'linkfail') news(t('app.news.linkfail', { n: e.node }));
+        if (kind === 'linkfail') say('linkfail', { n: e.node });
       } else {
         anim.flights.push({ from: e.node, to: e.peer, kind, t0: wallNow, dur, antId });
       }
@@ -361,36 +376,40 @@ function handle(e, wallNow) {
     case Ev.Deliver:
       st.delivered++;
       window10.push([e.t, 1]);
-      anim.marks.push({ node: e.node, good: true, t0: wallNow, dur: 900 });
+      mark(e.node, 'pop', wallNow);
       if (!firstDelivery.has(e.a)) {
         firstDelivery.add(e.a);
-        news(t('app.news.firstDelivery', { id: e.a, n: e.node, ms: num(e.v * 1000) }), true);
+        say('firstDelivery', { id: e.a, n: e.node, ms: num(e.v * 1000) }, true);
       } else if (st.delivered % 250 === 0) {
-        news(t('app.news.delivered', { n: num(st.delivered) }));
+        say('delivered', { n: num(st.delivered) });
       }
       log(e, 'data', 'data');
       break;
     case Ev.Drop:
       st.drops++;
       window10.push([e.t, 0]);
-      anim.marks.push({ node: e.node, good: false, t0: wallNow, dur: 900 });
-      news(t('app.news.drop', { n: e.node, why: dropReason(e.peer) }));
+      mark(e.node, 'spill', wallNow);
+      say('drop', { n: e.node, why: dropReason(e.peer) });
       log(e, 'linkfail', 'data');
       break;
     case Ev.TxFail:
-      anim.marks.push({ node: e.node, good: false, t0: wallNow, dur: 900 });
-      news(t('app.news.txfail', { n: e.node, p: e.peer }));
+      mark(e.node, 'snap', wallNow);
+      say('txfail', { n: e.node, p: e.peer });
       log(e, 'linkfail', 'routes');
       break;
     case Ev.NodeDown:
-      news(t('app.news.down', { n: e.node }), true);
+      mark(e.node, 'down', wallNow);
+      say('down', { n: e.node }, true);
       log(e, null, 'routes');
       break;
     case Ev.NodeUp:
-      news(t('app.news.up', { n: e.node }), true);
+      mark(e.node, 'up', wallNow);
+      say('up', { n: e.node }, true);
       log(e, null, 'routes');
       break;
     case Ev.RouteAdd: case Ev.RouteDel:
+      // Only routes toward a flow's destination: the table learns and forgets the others all the time.
+      if (e.a !== e.peer && playground.flows.some((f) => f.dst === e.a)) mark(e.node, e.kind === Ev.RouteAdd ? 'found' : 'lost', wallNow);
       log(e, null, 'routes');
       break;
     case Ev.Queue:
@@ -503,9 +522,9 @@ function updateRoutes(w, wallNow) {
     if (key && prev && key !== prev) {
       routeChanges++;
       r.changedAt = wallNow;
-      const text = t('app.news.routeSwitch', { id: r.flow, path: r.path.map((n) => 'n' + n).join(' → '), hops: r.path.length - 1 });
-      news(text);
-      log({ t: w.now(), kind: -1, text }, 'repair', 'routes');
+      const vars = { id: r.flow, path: r.path.map((n) => 'n' + n).join(' → '), hops: r.path.length - 1 };
+      say('routeSwitch', vars);
+      log({ t: w.now(), kind: -1, text: [t('app.news.routeSwitch', vars)].flat()[0] }, 'repair', 'routes');
     }
     if (key) routeKeys.set(r.flow, key);
   }
@@ -744,7 +763,7 @@ view.addEventListener('pointerdown', (ev) => {
       if (l) {
         w.cutIslLink(l[0], l[1]);
         changed(edit('c', w.now(), l[0], l[1]));
-        news(t('app.news.islCut', { a: l[0], b: l[1] }), true);
+        say('islCut', { a: l[0], b: l[1] }, true);
         for (const fn of playground.listeners) fn({ type: 'cut', a: l[0], b: l[1] });
       }
     }
@@ -759,7 +778,7 @@ view.addEventListener('pointerdown', (ev) => {
     const n = applyEdit(w, playground.worldId, e);
     changed(e);
     selectNode(n);
-    news(t('app.news.built', { n }), true);
+    say('built', { n }, true);
     return;
   }
   if (tool === 'flow' && i >= 0) pickFlowEnd(i);
