@@ -8,6 +8,15 @@
 (function () {
   'use strict';
   var pt = document.documentElement.lang === 'pt-BR';  // the page's own words are translated at build time (tools/translate_hub.py)
+  var PT = {
+    'Copied': 'Copiado', 'Could not copy: the text is selected below': 'Não foi possível copiar: o texto está selecionado abaixo',
+    'Filter: author, title, year…': 'Filtrar: autor, título, ano…', 'Filter the {n} references': 'Filtrar as {n} referências',
+    'Scenario': 'Cenário', 'Measure': 'Medida', 'Protocol': 'Protocolo', 'Against': 'Contra', 'All': 'Qualquer',
+    'Delivery': 'Entrega', '99th-percentile delay': 'Atraso no percentil 99', 'Routing load': 'Carga de roteamento',
+    'Showing {n} of {all} charts.': 'Mostrando {n} de {all} gráficos.',
+    'No recorded run pairs these two on that scenario.': 'Nenhuma execução registrada compara estes dois nesse cenário.'
+  };
+  function say(text) { return pt && PT[text] || text; }
   var card = document.getElementById('map-card');
   var places = document.querySelectorAll('.place');
   function show(a) {
@@ -47,12 +56,12 @@
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(range);
-      b.textContent = 'Could not copy: the text is selected below';
+      b.textContent = say('Could not copy: the text is selected below');
     }
     b.addEventListener('click', function () {
       if (!navigator.clipboard) { byHand(); return; }
       navigator.clipboard.writeText(b.getAttribute('data-copy')).then(function () {
-        b.textContent = 'Copied';
+        b.textContent = say('Copied');
         setTimeout(function () { b.textContent = label; }, 1400);
       }, byHand);
     });
@@ -62,8 +71,8 @@
     var items = sec.querySelectorAll('.refs li');
     if (items.length <= 10) return;
     var q = document.createElement('input');
-    q.type = 'search'; q.className = 'ref-q'; q.placeholder = 'Filter: author, title, year…';
-    q.setAttribute('aria-label', 'Filter the ' + items.length + ' references');
+    q.type = 'search'; q.className = 'ref-q'; q.placeholder = say('Filter: author, title, year…');
+    q.setAttribute('aria-label', say('Filter the {n} references').replace('{n}', items.length));
     q.addEventListener('input', function () {
       var t = q.value.toLowerCase();
       items.forEach(function (li) { li.hidden = li.textContent.toLowerCase().indexOf(t) < 0; });
@@ -85,10 +94,10 @@
       var opts = JSON.parse(pick.dataset[d[2]]);
       var lab = document.createElement('label');
       var sel = document.createElement('select');
-      lab.textContent = d[1];
+      lab.textContent = say(d[1]);
       sel.name = d[0];
-      sel.add(new Option('All', ''));
-      Object.keys(opts).forEach(function (k) { sel.add(new Option(opts[k], k)); });
+      sel.add(new Option(say('All'), ''));
+      Object.keys(opts).forEach(function (k) { sel.add(new Option(say(opts[k]), k)); });
       var want = asked.get(d[0]);
       // first visit: one scenario and one measure, every protocol
       sel.value = want === null ? (d[0] === 'family' ? Object.keys(opts)[0] : d[0] === 'metric' ? 'pdr' : '') : want;
@@ -106,8 +115,8 @@
         if (!c.hidden) n++;
       });
       document.querySelectorAll('.rs-fam').forEach(function (f) { f.hidden = !f.querySelector('.rs:not([hidden])'); });
-      document.getElementById('rs-say').textContent = n ? 'Showing ' + n + ' of ' + charts.length + ' charts.'
-        : 'No recorded run pairs these two on that scenario.';
+      document.getElementById('rs-say').textContent = n ? say('Showing {n} of {all} charts.').replace('{n}', n).replace('{all}', charts.length)
+        : say('No recorded run pairs these two on that scenario.');
       if (!byHand) return;
       // the choice replaces a link to one chart, which would win over it on a reload
       var at = location.hash && document.getElementById(location.hash.slice(1));

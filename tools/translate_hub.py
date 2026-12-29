@@ -273,8 +273,8 @@ def attributes(tag: str, book: Book, link) -> str:
 
 
 def labels(part: str, book: Book) -> str:
-    """A drawing's labels, single lines. A place's of the colony map label is the start of its spoken name (WCAG 2.5.3), so it
-    stays English when that name does."""
+    """A drawing's labels, single lines. On the colony map a place's label is the start of its spoken name (WCAG
+    2.5.3), so it stays English when that name does."""
     name = re.match(r'<a class="place[^>]* aria-label="([^"]*)"', part)
     if name and book.plain(html.unescape(name.group(1))) is None:
         return part.replace("<a ", '<a lang="en" ', 1)
@@ -307,7 +307,7 @@ def texts(page: str, book: Book, link) -> str:
             part.append(attributes(t, book, link))
         else:
             flush()
-            if m.group(1) == "svg":  # its name and its links; the drawing itself stays, but for the colony map's labels
+            if m.group(1) == "svg":  # its name and its links; the drawing itself stays, but for a chart's and the colony map's labels
                 if t.startswith('<svg class="rs-svg"'):  # a chart of /results/: its name, its sides, each seed's tooltip
                     t = labels(t, book)
                 elif t.startswith('<svg class="colony '):
@@ -443,7 +443,7 @@ def names() -> tuple[set[str], set[str]]:
         except (OSError, ValueError):
             return {}
     hub, runs = data("site", "hub", "projects.json"), data("data", "results.json")
-    inside = {p["name"] for p in hub["projects"] if p["kind"] == "protocol"} | {"ns-3 AODV"}  # render_hub.py REFERENCE
+    inside = {p.get("name", p["id"]) for p in hub["projects"] if p["kind"] == "protocol"} | {"ns-3 AODV"}  # render_hub.py REFERENCE
     inside |= {p["name"] for p in data("data", "images.json").get("packages", [])}
     for families in runs.get("runs", {}).values():
         inside |= {*families, *(arm.upper() for arms in families.values() for arm in arms)}
@@ -489,6 +489,19 @@ def self_test() -> None:
     assert parts.plain("ns3-x: v0.2 released, 4 epics of 5.") == "ns3-x: v0.2 lançada, 5: 4 épicos.", parts.missing
     assert parts.plain("ns3-x: v0.2 released, one more") is None and list(parts.missing) == ["ns3-x: v{1} released, one more"]
     assert t('<li><a href="#x" translate="no">Home</a><br><b>Home</b></li>') == '<li><a href="#x" translate="no">Home</a><br><b>Início</b></li>'
+    # The name of a protocol or a scenario in a line is a {n} of its entry; a name in a longer word is none.
+    held = Book({"{1} minus {2}": "{1} menos {2}", "{1}<1>{2}, against {3}</1>": "{1}<1>{2}, contra {3}</1>", "seed {1}": "semente {1}",
+                 "pin <1></1>": "fixe <1></1>", "{1} builds": "{1} builds", "run <1></1>": "execução <1></1>"}, (), {"ARA", "ns-3 AODV", "mesh", "mesh-hole-2"})
+    assert held.plain("ARA minus ns-3 AODV: seed 7") == "ARA menos ns-3 AODV: semente 7", held.missing
+    assert held.plain("ARA2 minus ARA") is None and held.plain("ARA: mesh-hole-2") == "ARA: mesh-hole-2", held.missing
+    assert texts("<th>ARA<span>mesh-hole-2, against ns-3 AODV</span></th>", held, here) == "<th>ARA<span>mesh-hole-2, contra ns-3 AODV</span></th>", held.missing
+    # A part of a line may hold tags of its own; one word with a number or a colon in it is a digest or a run.
+    line = '<p>pin <code>a1</code> · 2 builds · run <a href="https://e.org/r" translate="no">r</a>.</p>'
+    assert texts(line, held, here) == line.replace("pin", "fixe").replace("run", "execução"), texts(line, held, here)
+    assert held.plain("2026-01-02-ara-v0.3-x") and held.plain("sha256:1a2b") and held.plain("Warning:") is None, held.missing
+    # A chart's name, sides and tooltips.
+    assert texts('<svg class="rs-svg"><title>ARA minus mesh</title><circle><title>seed 3</title></circle></svg>', held, here) == (
+        '<svg class="rs-svg"><title>ARA menos mesh</title><circle><title>semente 3</title></circle></svg>')
     # Attributes, scripts, comments.
     assert t('<button title="Home" class="Home">12</button>') == '<button title="Início" class="Home">12</button>'
     assert t('<meta name="description" content="Home"><meta name="robots" content="Home">') == (

@@ -155,7 +155,7 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
         return names.get(arm.replace("-", "").lower()) or rh.REFERENCE.get(arm, arm.upper())
 
     def manifest(run: str) -> str:
-        return f'<a href="{src}/blob/{E(commit)}/runs/{E(run)}/manifest.json">{E(run)}</a>'
+        return f'<a href="{src}/blob/{E(commit)}/runs/{E(run)}/manifest.json" translate="no">{E(run)}</a>'
     rows = sorted(board["rows"], key=lambda r: (r["family"], r["reference"], r["protocol"]))
     seen: dict[tuple, dict] = {}
     for r in rows:
@@ -182,7 +182,7 @@ commit (<code>tools/results_data.py</code> writes it). The runs are in
                                 zip(run["seeds"], arms[r["protocol"]][k], arms[r["reference"]][k], ds, strict=True))
                 label = f' <span class="img-sub">{E(r["label"])}</span>' if r["label"] else ""
                 parts.append(f"""<article class="fig rs" id="{cid}" data-family="{E(fam)}" data-metric="{k}" data-a="{E(r["protocol"])}" data-b="{E(r["reference"])}">
-<h3>{E(a)} minus {E(b)}: {E(name.lower())}, {unit}{label}</h3>
+<h3><span>{E(a)} minus {E(b)}: {E(name.lower())}, {unit}</span>{label}</h3>
 <p class="rs-sum"><strong>{signed(m["delta"])}</strong> on average, 95 % interval {signed(m["ci95_lo"])} to {signed(m["ci95_hi"])}.
 {"Higher" if good > 0 else "Lower"} is better. All three measures together:
 <span class="chip {cls}">{E(words)}</span> <code class="rs-v">{E(r["verdict"])}</code></p>
@@ -194,7 +194,7 @@ run {manifest(r["run"])}</p>
 <tbody>{table}</tbody></table></div></details></article>""")
         words = rh.family_words(fam, params[fam])
         what = f' <span class="region-k">{E(words)}</span>' if words else ""
-        charts.append(f'<section class="img-pkg rs-fam" aria-labelledby="{E(fam)}-h"><h2 id="{E(fam)}-h">{E(fam)}{what}</h2>\n{"".join(parts)}</section>')
+        charts.append(f'<section class="img-pkg rs-fam" aria-labelledby="{E(fam)}-h"><h2 id="{E(fam)}-h"><span translate="no">{E(fam)}</span>{what}</h2>\n{"".join(parts)}</section>')
 
     cost = []
     for run in sorted(board["runs"], reverse=True):

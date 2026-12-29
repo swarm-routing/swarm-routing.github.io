@@ -128,7 +128,8 @@ async function axe(page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
 
-const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/', 'pt-BR/', 'pt-BR/pipeline/', 'pt-BR/search/'].concat(projects.map((p) => `projects/${p.id}/`));
+const urls = ['', 'pipeline/', 'projects/', 'references/', 'images/', 'leaderboard/', 'results/', 'search/', 'pt-BR/', 'pt-BR/pipeline/', 'pt-BR/search/', 'pt-BR/projects/', 'pt-BR/references/', 'pt-BR/images/',
+  'pt-BR/leaderboard/', 'pt-BR/results/'].concat(projects.map((p) => `projects/${p.id}/`));
 // At a desktop and a phone width (#373): a diagram or a table that fits at
 // 1280 px scrolls sideways at 390 px, and rules about scroll containers
 // (scrollable-region-focusable) only apply once it does.
@@ -346,6 +347,12 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
     await p.locator('.place').first().focus();
     const card = await p.locator('#map-card').innerText();
     if (!/Lugar/i.test(card) || !card.includes('Pressione Enter')) fail(`language: the map's card on /pt-BR/ says "${card}"`);
+    await p.goto(`${base}pt-BR/results/`, { waitUntil: 'load' });
+    if (await p.locator('.rs').count()) {
+      const said = `${await p.locator('#rs-pick').innerText()} ${await p.locator('#rs-say').innerText()}`;
+      if (!/Cenário/.test(said) || !/Atraso no percentil 99/.test(said) || !/Mostrando \d+ de \d+ gráficos/.test(said)) fail(`language: the selectors of /pt-BR/results/ say "${said}"`);
+    }
+    await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
     await p.click('a[data-lang="en"]');
     await expect('the switch back to English', '/ en en');
     await p.goto(`${base}pt-BR/`, { waitUntil: 'load' });
