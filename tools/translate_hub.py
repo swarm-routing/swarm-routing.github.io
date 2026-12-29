@@ -447,7 +447,7 @@ def pages(site: str, root: str = ROOT) -> tuple[str, ...]:
     built = [d for d in sorted(os.listdir(os.path.join(site, "projects"))) if d in ids]
     if len(built) != len(ids):
         raise SystemExit(f"translate_hub.py: {site} has no page of {', '.join(sorted(ids.difference(built)))}")
-    return (*PAGES, *(f"projects/{d}/" for d in built), *(p for p in DUEL if os.path.isfile(os.path.join(site, p, "index.html"))))
+    return (*PAGES, *(f"projects/{d}/" for d in built), *(duel for duel in DUEL if os.path.isfile(os.path.join(site, duel, "index.html"))))
 
 
 def names(root: str = ROOT) -> tuple[set[str], set[str]]:
