@@ -1,0 +1,10 @@
+{
+  "name": "site-lighthouse",
+  "private": true,
+  "description": "Pinned Lighthouse for test/lighthouse.mjs (#36); CI installs it with `npm ci` against package-lock.json.",
+  "license": "GPL-2.0-only",
+  "dependencies": {
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.9.1"
+  }
+}

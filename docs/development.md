@@ -134,6 +134,18 @@ each line starts with its lane's name. For one of them alone, run its script
 from the same directory, such as `node "$repo/test/hub-smoke.mjs"
 "$repo/build/site"`.
 
+Lighthouse (#36) scores five pages of the built site, on a phone and a
+desktop. CI puts the table in the summary of the `Lighthouse (report)` job and
+the HTML reports in its `lighthouse` artifact, kept for seven days. It is a
+report: no score fails it. Locally, in a scratch directory of its own:
+
+```bash
+repo=$PWD; lh=$(mktemp -d)
+cp test/lighthouse/package.json test/lighthouse/package-lock.json "$lh/"
+(cd "$lh" && npm ci --ignore-scripts --no-audit --no-fund \
+  && CHROMIUM=/path/to/chrome node "$repo/test/lighthouse.mjs" "$repo/build/site" "$lh/report")
+```
+
 `make test` and the hub crawl run with Python alone; parity, the web tests
 and the smokes need the full build. On `main`, CI also deploys and then
 smoke-tests the live site.
@@ -212,6 +224,7 @@ There is no code formatter for the site's HTML, CSS and JavaScript.
 | Workflow | Job (check name) | What it checks | Required |
 | --- | --- | --- | --- |
 | `pages.yml` | `Build, parity, crawl, smoke + axe` | the self-tests, the full build at the pinned AntHocNet commit, parity, AntHocNet's web tests, the crawls, the browser smokes with axe | yes |
+| `pages.yml` | `Lighthouse (report)` | performance, accessibility, best practices and SEO scores of five pages, in the job's summary (not in the merge queue) | no |
 | `pages.yml` | `Deploy to Pages`, `Smoke the live site` | on `main` only: deploy, then smoke the live pages (a red live smoke opens an issue) | no |
 | `licence.yml` | `headers / licence` | licence headers | yes |
 | `images-data.yml` | | daily: regenerate `data/images.json` from the registry (`tools/images_data.py`), proposed in the `bot/images-data` PR | no (scheduled) |
