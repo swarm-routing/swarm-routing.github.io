@@ -67,7 +67,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 .place:focus { outline: none; }
 .place:focus-visible .pad, .place:hover .pad { fill: var(--accent); opacity: .5; }
 .place .tag rect { fill: var(--tag); stroke: var(--border); }
-.tag-t { font: 700 15px var(--font); fill: var(--ink); text-anchor: middle; }
+.tag-t { font: 700 13.5px var(--font); fill: var(--ink); text-anchor: middle; }
 .tag-s { font: 11.5px var(--font); fill: var(--ink-2); text-anchor: middle; }
 .st-lock .bld { opacity: .55; filter: grayscale(.7); }
 .padlock rect { fill: var(--lock); } .padlock path { fill: none; stroke: var(--lock); stroke-width: 3; }

@@ -304,7 +304,8 @@ MAP_ROWS = {  # regions side by side in a row, top to bottom
     "narrow": [["Protocols"], ["Core"], ["Adapters"], ["Infra"], ["Others"], ["AI"]],
 }
 MAP_COLS = {"wide": 5, "narrow": 2}  # a region wraps its places after this many, so each tag keeps room for its text
-TAG_W = 170  # a place's name tag: room for the longest repository name (ns3-upstream-report)
+TAG_W = 178  # a place's name tag: room for the widest repository name (swarm-adapter-omnet) in a wide font (170 in DejaVu Sans)
+TAG_H = 52  # its three lines: the name, the place, the status (#663: the last two on one line ran over its border)
 TRAILS = [  # pheromone trails = the dependency graph (diagrams.ORG_EDGES)
     (a, b) for a, b, _ in dg.ORG_EDGES
 ]
@@ -329,7 +330,7 @@ def region_layout(places, cols=None, width=1200, rows=None):
     number of places (a region with none takes one cell); within a region the place with the most trails
     to the others goes in the middle, so its trails stay short."""
     rows = rows or MAP_ROWS["wide"]
-    m, gap, head, cell = 16, 16, 30, 150
+    m, gap, head, cell = 16, 16, 30, 164
     links = {}
     for a, b in TRAILS:
         links.setdefault(a, set()).add(b)
@@ -400,9 +401,10 @@ def colony_svg(projects, site, layout: str) -> str:
             f'<a class="place {cls}" href="{E(href)}" data-id="{E(p["id"])}" data-status="{p["status"]}" aria-label="{E(aria)}">'
             f'<g transform="translate({x},{y})"><ellipse class="pad" cx="0" cy="24" rx="64" ry="18"/>'
             f'<g class="bld">{glyph(p["glyph"])}</g>{scaffold}{lockmark}'
-            f'<g class="tag"><rect x="-{TAG_W // 2}" y="40" width="{TAG_W}" height="38" rx="9"/>'
+            f'<g class="tag"><rect x="-{TAG_W // 2}" y="40" width="{TAG_W}" height="{TAG_H}" rx="9"/>'
             f'<text x="0" y="57" class="tag-t">{E(p["name"])}</text> '
-            f'<text x="0" y="71" class="tag-s">{E(p["place"])} · {E(label)}</text></g></g></a>')
+            f'<text x="0" y="71" class="tag-s">{E(p["place"])}</text> '
+            f'<text x="0" y="85" class="tag-s tag-status">{E(label)}</text></g></g></a>')
     return (
         f'<svg class="colony colony-{layout}" viewBox="0 0 {w} {h}" role="group" '
         f'aria-label="The colony map: every swarm-routing project as a place, in six regions '
@@ -2747,9 +2749,9 @@ def self_test_status() -> None:
         assert set(boxes) == set(REGIONS) and len(at) == len(ps), layout
         for p in ps:
             (x, y), (bx, by, bw, bh) = at[p["id"]], boxes[p["group"]]
-            assert bx + TAG_W // 2 <= x <= bx + bw - TAG_W // 2 and by + 52 <= y - 30 and y + 80 <= by + bh <= h, (layout, p["id"])
-        spots = list(at.values())  # no two places' tags (TAG_W wide) or buildings (150 a row) overlap
-        assert all(abs(a[0] - b[0]) >= TAG_W or abs(a[1] - b[1]) >= 140 for i, a in enumerate(spots) for b in spots[i + 1:]), layout
+            assert bx + TAG_W // 2 <= x <= bx + bw - TAG_W // 2 and by + 52 <= y - 30 and y + 40 + TAG_H <= by + bh <= h, (layout, p["id"])
+        spots = list(at.values())  # no two places' tags (TAG_W wide, from 40 below the centre) or buildings (to 60 above it) overlap
+        assert all(abs(a[0] - b[0]) >= TAG_W or abs(a[1] - b[1]) >= 100 + TAG_H for i, a in enumerate(spots) for b in spots[i + 1:]), layout
     # The org graph: every project has a box in its own region's frame, and no edge runs through a box it does
     # not join. Each region's frame holds its projects' boxes.
     assert set(dg.ORG_NODES) == {p["id"] for p in real_data["projects"]} | {"site"}, set(dg.ORG_NODES) ^ {p["id"] for p in real_data["projects"]}
