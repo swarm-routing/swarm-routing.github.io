@@ -456,6 +456,13 @@ def self_test() -> None:  # noqa: C901 (one scenario, checked step by step)
     finally:
         PACKAGES = saved
     assert readme_paragraph("# t\n\n[![b](x)](y)\n\n") == ""
+    # the release is the label up to its first "-", when no tag names one: ns3-dev's label is the release alone,
+    # ns3-protocol-dev's the image's own tag (swarm-routing/sim-containers#269)
+    for label in ("3.49", "3.49-debug-adapter2.2.4-swarmcore2.3.0-routingbench1.3.0"):
+        img = {"labels": {L + "version": label}, "notes": {}, "created": None, "size": 0}
+        for named in ([], ["3.49-debug"]):
+            r = row_of({}, D["a"], ["latest-debug", *named], img, set())
+            assert (r["version"], r["profile"]) == ("3.49", "debug"), (label, r)
     # a version that prefixes another sorts below it; base and profile stay in their order
     rs = [{"version": v, "base": b, "profile": p, "digest": d} for v, b, p, d in (
         ("v1.0", "ubuntu", "debug", "1"), ("v1.0.1", "ubuntu", "optimized", "2"), ("v1.0.1", "ubuntu", "debug", "3"),
