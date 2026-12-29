@@ -1342,10 +1342,17 @@ def sitemaps(paths, others, day) -> dict:
             "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n"}
 
 
+def arena_file(name: str) -> str:
+    """Where a file of /arena/ is copied from: the sources, or for a script the directory ARENA_JS names, where the
+    full build has put the scripts without their comments (#647, tools/build-site.sh)."""
+    built = os.environ.get("ARENA_JS")
+    return os.path.join(built if built and name.endswith(".js") else HUB if name.startswith("arena.") else SHELL, name)
+
+
 def asset(name: str) -> str:
     """A file of /arena/ under the hash of its content, so a new page never runs with a cached old style sheet or
     script (#34; the game's module has the same `?v=`). check_hub.py compares each hash with the file."""
-    with open(os.path.join(HUB if name.startswith("arena.") else SHELL, name), "rb") as f:
+    with open(arena_file(name), "rb") as f:
         return f"{name}?v={hashlib.sha256(f.read()).hexdigest()[:12]}"
 
 
@@ -2810,10 +2817,9 @@ def main(argv) -> int:
     apply_status(data, load_hub())
     pins = lock.read()
     os.makedirs(os.path.join(out, "arena"), exist_ok=True)
-    for name in ("arena.css", "arena.js"):
-        shutil.copyfile(os.path.join(HUB, name), os.path.join(out, "arena", name))
-    for name in SHELL_ASSETS + ("docs.css", "find.js"):  # copied, so the hub also works without /AntHocNet/ beside it
-        shutil.copyfile(os.path.join(SHELL, name), os.path.join(out, "arena", name))  # docs.css: /<id>/docs/ (#437)
+    # The shell's are copied, so the hub also works without /AntHocNet/ beside it; docs.css: /<id>/docs/ (#437).
+    for name in ("arena.css", "arena.js") + SHELL_ASSETS + ("docs.css", "find.js"):
+        shutil.copyfile(arena_file(name), os.path.join(out, "arena", name))
     with open(os.path.join(SHELL, "tokens.css"), encoding="utf-8") as f:
         tokens = f.read()
     with open(os.path.join(HUB, "arena.css"), encoding="utf-8") as f:

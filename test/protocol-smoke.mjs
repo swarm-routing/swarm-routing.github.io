@@ -96,7 +96,8 @@ const axe = async (p) => {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join('; ')));
 };
 // The start card is there from the first paint, inert until the game has loaded (#643): ready is a card that works.
-const READY = '#hub:not([inert]) #hubPlay';
+// An address with a #world shows no card, so nothing is inert there: `booting` is on every page that still loads.
+const READY = 'body:not(.booting) #hub:not([inert]) #hubPlay';
 /** A page that records what went wrong on it. */
 async function open(options, url = base, ready = READY) {
   const ctx = await browser.newContext(options);
