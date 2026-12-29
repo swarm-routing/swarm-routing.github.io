@@ -188,8 +188,9 @@ The script writes no tool version down: it reads each from the file CI reads
 `tools/dev-setup.sh` again; it installs only what changed. It also sets up an
 Ubuntu 24.04 machine or container of your own: the tools go to
 `~/.cache/site-dev`, and one line in `~/.bashrc` puts them on the `PATH`. In a
-shell other than Bash, run `source ~/.cache/site-dev/env.sh` first. Checkouts
-at different pins need a directory each: `SITE_DEV=<dir> tools/dev-setup.sh`.
+shell other than Bash, start `bash` first. Checkouts at different pins need a
+directory each: `SITE_DEV=<dir> tools/dev-setup.sh`. A new shell has the tools
+of the one set up last; for another, run `source <dir>/env.sh`.
 
 `make shell` opens another container, `ghcr.io/swarm-routing/ns3-dev:latest-debug`
 with this checkout at `/src`: Python and a C++ toolchain, but not emsdk.

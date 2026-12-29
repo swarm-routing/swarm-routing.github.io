@@ -788,22 +788,32 @@ for (const name of ['llms.txt', 'llms-full.txt']) {
     const at = [];
     const seen = (r) => { if (r.url().includes(word)) at.push(r.url()); };
     p.on('request', seen);
-    if (late) await p.route('**/search_index.json', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
     await p.goto(`${base}AntHocNet/docs/`);
     const first = late && !escape ? await p.evaluate(async (w) => {
       const { search } = await import('/AntHocNet/docs/assets/ahn/shell.js?first');  // its own copy: the page's has no index yet
       const { root } = document.querySelector('.ahn-search').dataset;
       return new URL(`${root}docs/${(await search(root, w))[0].location}`, location.href).href;
     }, word) : p.url();
+    let release;  // the index waits for the keys, however slow the runner is
+    const pressed = new Promise((ok) => { release = ok; });
+    if (late) await p.route('**/search_index.json', async (r) => { await pressed; await r.continue(); });
     await p.locator('#ahn-q').pressSequentially(word);
     if (!late) await p.locator('.ahn-results small').first().waitFor();
     await p.keyboard.press('Enter');
     if (escape) await p.keyboard.press('Escape');
-    await p.waitForTimeout(1500);
+    release();
+    // Where nothing may open, ask the page's own copy the same: its pending search is answered first. (A page that leaves breaks this off.)
+    const ended = late && !escape ? p.waitForURL(first, { timeout: 10000 }) : p.evaluate(async (w) => {
+      const { search } = await import('/AntHocNet/docs/assets/ahn/shell.js');
+      await search(document.querySelector('.ahn-search').dataset.root, w);
+      await new Promise((ok) => setTimeout(ok, 300));
+    }, word);
+    const done = await ended.then(() => true, () => false);
     const shown = escape && await p.locator('.ahn-results').isVisible();
-    if (at.length || p.url() !== first || shown) fail(`docs search "${word}"${late ? ' before its index' : ''}${escape ? ', then Escape' : ''}: at ${p.url()}, not ${first}${shown ? ', the results open' : ''}; sent: ${at.join(' ') || 'nothing'}`);
+    if (!done || at.length || p.url() !== first || shown) fail(`docs search "${word}"${late ? ' before its index' : ''}${escape ? ', then Escape' : ''}: at ${p.url()}, not ${first}${shown ? ', the results open' : ''}${done ? '' : escape || !late ? ', a page was opening' : ', it did not open in 10 s'}; sent: ${at.join(' ') || 'nothing'}`);
     else console.log(`ok: docs search "${word}"${escape ? ' before its index, then Escape: stays' : late ? ' before its index, opened the first result' : ', no result'} — in no address or request`);
     p.off('request', seen);
+    if (late) await p.unroute('**/search_index.json');
   }
   await p.close();
   // The game and the docs have the same bar: Search opens the box over them too.
