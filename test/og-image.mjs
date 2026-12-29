@@ -49,7 +49,8 @@ try {
     for (const e of map.querySelectorAll('.padlock, .scaffold')) e.remove();
     for (const e of map.querySelectorAll('.ants')) e.replaceChildren();
     for (const e of map.querySelectorAll('[class]')) for (const c of [...e.classList]) if (c.startsWith('st-') || c === 'trail-live') e.classList.remove(c);
-    for (const e of map.querySelectorAll('.tag-s')) e.textContent = e.textContent.split(' · ')[0];
+    for (const e of map.querySelectorAll('.tag-status')) e.remove();
+    for (const e of map.querySelectorAll('.tag rect')) e.setAttribute('height', '38');  // the name and the place alone
     const [, , vw, vh] = map.getAttribute('viewBox').split(/\s+/).map(Number);
     const mapW = Math.round((H * vw) / vh);
     document.body.replaceChildren();

@@ -172,6 +172,23 @@ for (const [name, viewport] of [['1280 px', { width: 1280, height: 900 }], ['390
   else if (px < 11) fail(`map at 375 px: a place name is ${px.toFixed(1)} px tall`);
   else console.log(`ok: map at 375 px — the narrow drawing, ${m} places, names ${px.toFixed(1)} px tall`);
   await ph.close();
+  // Every line of a name tag fits its tag, on both drawings, in English and in Portuguese (#663).
+  for (const [at, width] of ['', 'pt-BR/'].flatMap((u) => [[u, 1280], [u, 390]])) {
+    const q = await browser.newPage({ viewport: { width, height: 800 } });
+    await q.goto(`${base}${at}index.html`);
+    const got = await q.evaluate(async () => {
+      await document.fonts.ready;
+      const lines = [...document.querySelectorAll('.colony .tag text')].filter((t) => t.getClientRects().length);
+      const over = lines.filter((t) => {
+        const box = t.parentNode.querySelector('rect').getBBox(), b = t.getBBox();
+        return b.x < box.x + 2 || b.x + b.width > box.x + box.width - 2 || b.y + b.height > box.y + box.height;
+      });
+      return { lines: lines.length, over: over.map((t) => `"${t.textContent}" ${Math.round(t.getBBox().width)}`) };
+    });
+    if (got.lines !== 3 * (projects.length + 1) || got.over.length) fail(`map tags on /${at} at ${width} px: ${got.lines} lines, outside their tag: ${got.over.join(', ') || 'none'}`);
+    else console.log(`ok: map tags on /${at} at ${width} px — ${got.lines} lines, each inside its tag`);
+    await q.close();
+  }
 }
 // 3a. The 404 page (#32). Pages serves one 404.html for every missing address,
 // as this test's server does: an unknown address gets the site's top bar and
