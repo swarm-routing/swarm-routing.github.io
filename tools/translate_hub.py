@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
 # SPDX-License-Identifier: MIT OR GPL-2.0-only
-"""The hub in Portuguese (#37): each page of PAGES (and DUEL) a second time under /pt-BR/, translated from the finished
+"""The hub in Portuguese (#37): each page of pages() a second time under /pt-BR/, translated from the finished
 English page, so no page is written twice.
 
 site/hub/i18n/pt-BR.json maps an English text to its translation. A text is what a reader takes as one: a
@@ -9,7 +9,7 @@ paragraph, a heading, a list item, a button, or an attribute read aloud or shown
 inside the text is <1>...</1> (<1/> without content), numbered from the left, and a number is {1}, {2}, ...:
 one entry serves every page and every count, and a translation may move them, but keeps each. A line put together
 from parts (PIECE: "Under construction: no release, {1} epics in progress") needs only its parts. The name of a
-protocol, a scenario or an image is a {1} too: "{1} minus {2}". A text without
+project, a scenario or an image is a {1} too: "{1} minus {2}". A text without
 an entry stays English and is marked lang="en"; `--missing` lists them. Not translated: the UML diagrams, code, the names
 in site/hub/projects.json, and what a page marks translate="no".
 
@@ -31,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(ROOT, "site", "hub", "i18n", "pt-BR.json")
 SITE = "https://swarm-routing.github.io"
 LANG = "pt-BR"
-PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/")  # addresses under the site root; every other link leads to the English page
+PAGES = ("", "pipeline/", "search/", "projects/", "references/", "images/", "leaderboard/", "results/")  # addresses under the site root, with each project's page (pages()); every other link leads to the English page
 DUEL = ("duel/", "duel/compare/")  # only in a build with two protocols' play pages (tools/duel_page.py)
 
 TOKEN = re.compile(r"<!--.*?-->|<(script|style|pre|svg)\b.*?</\1>|<[^>]+>|[^<]+", re.DOTALL)
@@ -59,7 +59,7 @@ class Book:
 
     def __init__(self, entries: dict[str, str], names=(), inside=()):
         """`names`: a project's or repository's, the same in every language. `inside`: the names a line may hold (a
-        protocol, a scenario, an image), each a {n} of its entry, as a number is: "{1} minus {2}"."""
+        project, a scenario, an image), each a {n} of its entry, as a number is: "{1} minus {2}"."""
         self.entries = entries
         self.names = {number(n, [])[0] for n in {*names, *inside}}
         held = sorted({r"\{\d+\}".join(map(re.escape, re.split(r"\{\d+\}", number(n, [])[0]))) for n in inside}, key=len, reverse=True)
@@ -80,7 +80,7 @@ class Book:
         return got
 
     def look(self, key: str) -> str | None:
-        if key in self.names or not WORD.search(MARK.sub("", key)) or IDENT.fullmatch(key):
+        if re.sub(r"</?\d+/?>", "", key).strip() in self.names or not WORD.search(MARK.sub("", key)) or IDENT.fullmatch(key):
             return key
         if key in self.entries:
             self.used.add(key)
@@ -439,8 +439,19 @@ def load() -> dict[str, str]:
     return entries
 
 
+def pages(site: str, root: str = ROOT) -> tuple[str, ...]:
+    """The addresses to translate in this build: PAGES, each project's page, and the duel where the build has it."""
+    with open(os.path.join(root, "site", "hub", "projects.json"), encoding="utf-8") as f:
+        ids = {p["id"] for p in json.load(f)["projects"]}
+    # The addresses are the build's own directories, never an id joined to a path; the others there are redirects.
+    built = [d for d in sorted(os.listdir(os.path.join(site, "projects"))) if d in ids]
+    if len(built) != len(ids):
+        raise SystemExit(f"translate_hub.py: {site} has no page of {', '.join(sorted(ids.difference(built)))}")
+    return (*PAGES, *(f"projects/{d}/" for d in built), *(duel for duel in DUEL if os.path.isfile(os.path.join(site, duel, "index.html"))))
+
+
 def names(root: str = ROOT) -> tuple[set[str], set[str]]:
-    """The names of the pages' data: the projects and repositories; and what a line may hold, the protocols, the
+    """The names of the pages' data: the projects and repositories; and what a line may hold, the projects, the
     scenarios and the image packages. Without a data file, or with one that is none, its page says so, and holds no name."""
     def data(*path: str) -> dict:
         try:
@@ -450,11 +461,12 @@ def names(root: str = ROOT) -> tuple[set[str], set[str]]:
             return {}
         return got if isinstance(got, dict) else {}
     hub, runs = data("site", "hub", "projects.json"), data("data", "results.json")
-    inside = {p.get("name", p["id"]) for p in hub["projects"] if p["kind"] == "protocol"} | {"ns-3 AODV"}  # render_hub.py REFERENCE
+    projects = {p.get("name", p["id"].replace("org-commons", "Org commons")) for p in hub["projects"]}  # as render_hub.py
+    inside = projects | {"ns-3 AODV"}  # render_hub.py REFERENCE
     inside |= {p["name"] for p in data("data", "images.json").get("packages", []) if p.get("name")}
     for families in runs.get("runs", {}).values():
         inside |= {*families, *(arm.upper() for arms in families.values() for arm in arms)}
-    return {p.get("name", p["id"]) for p in hub["projects"]} | {r["repo"] for r in hub["repos"]}, inside
+    return projects | {r["repo"] for r in hub["repos"]}, inside
 
 
 # -- self-test ------------------------------------------------------------------------
@@ -556,12 +568,22 @@ def self_test() -> None:
             with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
                 json.dump(what, f)
         put("site/hub/projects.json", {"projects": [{"id": "ARA", "kind": "protocol"}, {"id": "x", "name": "Bench", "kind": "infra"}], "repos": [{"repo": "ns3-x"}]})
-        assert names(root) == ({"ARA", "Bench", "ns3-x"}, {"ARA", "ns-3 AODV"}), names(root)
+        assert names(root) == ({"ARA", "Bench", "ns3-x"}, {"ARA", "Bench", "ns-3 AODV"}), names(root)
+        put("projects/ARA/index.html", "")
+        put("projects/was/index.html", "")  # a redirect from an old address
+        try:
+            raise AssertionError(pages(root, root))
+        except SystemExit as e:
+            assert str(e).endswith("no page of x"), e
+        put("projects/x/index.html", "")
+        assert pages(root, root) == (*PAGES, "projects/ARA/", "projects/x/"), pages(root, root)
+        put("duel/index.html", "")
+        assert pages(root, root)[-1] == "duel/", pages(root, root)
         put("data/results.json", [])
         put("data/images.json", {"packages": [{}, {"name": "ns3-dev"}]})
-        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev"}, names(root)
+        assert names(root)[1] == {"ARA", "Bench", "ns-3 AODV", "ns3-dev"}, names(root)
         put("data/results.json", {"runs": {"ARA": {"mesh": {"dsdv": {}}}}})
-        assert names(root)[1] == {"ARA", "ns-3 AODV", "ns3-dev", "mesh", "DSDV"}, names(root)
+        assert names(root)[1] == {"ARA", "Bench", "ns-3 AODV", "ns3-dev", "mesh", "DSDV"}, names(root)
     print("translate_hub.py: self-test ok")
 
 
@@ -574,15 +596,15 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     book = Book(load(), *names())
-    pages = PAGES + tuple(p for p in DUEL if os.path.isfile(os.path.join(argv[-1], p, "index.html")))
+    todo = pages(argv[-1])
     if report:
-        for here in pages:
+        for here in todo:
             with open(os.path.join(argv[1], here, "index.html"), encoding="utf-8") as f:
                 texts(f.read(), book, lambda url: url)
         print(json.dumps(dict.fromkeys(book.missing, ""), ensure_ascii=False, indent=1))
         return 0
-    done = write(argv[0], book, pages)
-    print(f"translate_hub.py: {len(pages)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
+    done = write(argv[0], book, todo)
+    print(f"translate_hub.py: {len(todo)} pages in {LANG}, {len(done)} for search engines, {len(book.missing)} texts left in English")
     for key in book.missing:
         print(f"  not translated: {key}")
     unused = sorted(set(book.entries) - book.used)

@@ -173,10 +173,10 @@ the page: never put it into an address, the analytics tag reads those. A page's 
 an `id`. `check_hub.py` fails a dead address or a file over 100 KB gzipped.
 
 The hub in Portuguese (`/pt-BR/`, #37) is made by `tools/translate_hub.py`
-from the finished English pages (those in its `PAGES`) and
+from the finished English pages (those of its `pages()`) and
 `site/hub/i18n/pt-BR.json`, which maps each English text to its translation.
 In both, `<1>…</1>` is a tag (a link, code) and `{1}` a number or a date, so a
-new count needs no new entry; nor does a protocol, a scenario or an image
+new count needs no new entry; nor does a project, a scenario or an image
 (`{1} minus {2}`). When you change an English sentence, change its
 key and its translation too; `python3 tools/translate_hub.py --missing
 <site>` prints the texts without one (on a build without the step, such as

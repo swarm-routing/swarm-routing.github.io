@@ -4,7 +4,8 @@
 .duel-intro { max-width: 72ch; }
 .duel-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0 4px;
   padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg); }
-.duel-bar label { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--ink-2); }
+.duel-bar label { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--ink-2); max-width: 100%; }
+.duel-bar select { max-width: 100%; }
 .duel-bar select, .duel-bar input { font: inherit; color: var(--ink); background: var(--bg); padding: 6px 8px;
   border: 1px solid var(--border); border-radius: var(--r-sm); min-width: 7.5em; }
 .duel-bar input { width: 6em; min-width: 0; }
