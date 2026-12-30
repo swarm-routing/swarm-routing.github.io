@@ -71,9 +71,11 @@ Rules (AGENTS.md "Golden rules"):
 - a change in the repository's structure may change its diagram in
   `tools/render_hub.py` / `tools/diagrams.py`: change it there, never draw it
   by hand;
-- a changed sentence needs its Portuguese: change its key and its text in
-  `site/hub/i18n/pt-BR.json` too (`python3 tools/translate_hub.py --missing <site>`
-  lists what lacks one; without it the page keeps the English there, marked);
+- a changed sentence needs its Portuguese: add the new sentence and its text to
+  `site/hub/i18n/pt-BR.json`, and drop the old one only when `site/hub/projects.json`
+  and `tools/` no longer hold it (several projects share some sentences).
+  `python3 tools/translate_hub.py --missing <site>` lists the sentences without a
+  Portuguese text, which the page keeps in English, marked;
 - a sentence that names another repository's release (a lock such as
   `swarm-core.lock`, `swarm-adapter-ns3.lock`, `ns3-tools.lock`) goes stale
   when that lock moves, on this page or on the page of the repository it

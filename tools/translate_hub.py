@@ -363,7 +363,7 @@ def switch(here: str, translated: bool) -> str:
     at = f"/{LANG}/{here}" if translated else f"/{here}"
     to, name = ("en", "English") if translated else (LANG, "Português (Brasil)")
     return (f'<p class="ahn-lang"><a href="{posixpath.relpath(url, at)}/" hreflang="{to}" lang="{to}" '
-            f'data-lang="{to}">{name}</a></p>\n')
+            f'data-lang="{to}" translate="no">{name}</a></p>\n')
 
 
 def once(text: str, old: str, new: str) -> str:
@@ -547,6 +547,9 @@ def self_test() -> None:
         assert want in got, (want, got)
     assert 'href="../pt-BR/a/" hreflang="pt-BR"' in switch("a/", False) and 'href="pt-BR/"' in switch("", False), switch("", False)
     assert 'href="../"' in switch("", True)
+    # A built page holds the switch: its language's name is no text to translate, so --missing never lists it.
+    seen = Book({})
+    assert texts(switch("a/", False), seen, here) and not seen.missing, seen.missing
     # A page with little English in it says so and is listed; one with much is not: no address of its own, no pair.
     some, listed = translate(page.replace("</main>", "<p>Play now</p>" * 10 + "<p>Extra</p></main>"), "a/", book, {"", "a/"})
     assert listed and "ainda está em inglês" in some and 'hreflang="x-default"' in some, some
