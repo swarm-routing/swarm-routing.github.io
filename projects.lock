@@ -7,3 +7,6 @@
 swarm-core swarm-routing/swarm-core da601f31f88c42574b65530b8e6f8fed1f546351 v2.3.0
 swarm-adapter-ns3 swarm-routing/swarm-adapter-ns3 8181a491cff4dbde8b0fdd7b11278fc022b0a172 v2.2.4
 sim-tools swarm-routing/sim-tools c0b32385ade735dc4a8cb1bf802e104c4e385713 v1.3.0
+POSANT swarm-routing/POSANT 836b8d7bcd13ef69d84dbc1efd8adefa760bd738 v0.1.0
+BeeSensor swarm-routing/BeeSensor abc12f60f2db787706c407e3b4d49e4a894141cf v0.1.0
+Q-Swarm swarm-routing/Q-Swarm 6b5fec26b6e03cab962babdd98eaeba2a8ff5d93 v0.1.0
